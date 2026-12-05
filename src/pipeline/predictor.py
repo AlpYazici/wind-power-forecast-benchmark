@@ -173,10 +173,7 @@ def _compute_percentiles(
     return result
 
 
-def _compute_daily_energy(
-    power_kw_p50: np.ndarray,
-    hours_per_step: float = 1.0,
-) -> list[float]:
+def _compute_daily_energy(power_kw_p50: np.ndarray) -> list[float]:
     """Compute daily energy in MWh from hourly P50 power (kW).
 
     Expects FORECAST_HOURS = 168 hourly values (7 days). Returns 7 daily totals.
@@ -187,7 +184,7 @@ def _compute_daily_energy(
         start = d * 24
         end = start + 24
         chunk = power_kw_p50[start:end]
-        energy_kwh = np.sum(chunk) * hours_per_step
+        energy_kwh = np.sum(chunk)  # hourly values: kW summed over hours = kWh
         energy_mwh = energy_kwh / 1000.0
         daily.append(round(float(energy_mwh), 3))
     return daily

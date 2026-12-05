@@ -17,7 +17,6 @@ import json
 import functools
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 
@@ -124,14 +123,13 @@ def _parse_turbine(entry: dict) -> TurbineSpec:
 
 
 @functools.lru_cache(maxsize=1)
-def load_specs(path: Optional[str] = None) -> dict[str, TurbineSpec]:
-    """Load turbine specifications from JSON and return a dict keyed by full
-    model name (``'Manufacturer Model'``).
+def load_specs() -> dict[str, TurbineSpec]:
+    """Load turbine specifications from TURBINE_SPECS_PATH and return a dict
+    keyed by full model name (``'Manufacturer Model'``).
 
     Results are cached after the first call.
     """
-    specs_path = Path(path) if path else TURBINE_SPECS_PATH
-    with open(specs_path, "r") as fh:
+    with open(TURBINE_SPECS_PATH, "r") as fh:
         raw = json.load(fh)
 
     specs: dict[str, TurbineSpec] = {}

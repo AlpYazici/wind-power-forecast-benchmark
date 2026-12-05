@@ -123,11 +123,6 @@ DATASET_REGISTRY = {
     },
 }
 
-# Aliases for convenience (e.g. "sdwpf_test" -> "sdwpf")
-DATASET_ALIASES = {
-    "sdwpf_test": "sdwpf",
-}
-
 BOOTSTRAP_BLOCK_HOURS = 336  # windows whose origins fall in the same 14 days are resampled together
 N_BOOTSTRAP = 2000
 
@@ -759,15 +754,14 @@ def main():
 
     pred_horizons = [int(h.strip()) for h in args.pred_horizons.split(",")]
 
-    # Parse comma-separated datasets and resolve aliases
+    # Parse comma-separated datasets
     raw_datasets = [d.strip() for d in args.datasets.split(",") if d.strip()]
     datasets = []
     for d in raw_datasets:
-        resolved = DATASET_ALIASES.get(d, d)
-        if resolved not in DATASET_REGISTRY:
+        if d not in DATASET_REGISTRY:
             print(f"WARNING: unknown dataset '{d}' -- skipping")
             continue
-        datasets.append(resolved)
+        datasets.append(d)
 
     print("WindSight Evaluation Runner")
     print(f"  Model       : {model_path}")
