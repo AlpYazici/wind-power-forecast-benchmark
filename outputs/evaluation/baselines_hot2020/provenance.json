@@ -25,11 +25,6 @@
     "hot_2020_hourly.pkl": "output of hot_process.py (hot_loader.load_zip -> clean -> resample_hourly on 2020.zip), copied",
     "hot_2019_hourly.pkl": "process_ref.py on data/hill_of_towie/raw/2019/2019.zip (same three loader functions)"
   },
-  "extra_check": {
-    "file": "old_windows_check.json",
-    "what": "persistence and climatology MAE on the 50 windows per horizon behind the published results_windfm.json",
-    "command": "python -I -B <helper dir>/old_windows_check.py outputs/evaluation/baselines_hot2020/old_windows_check.json (same interpreter, from the repo root)"
-  },
   "calibrated_band_reference": {
     "what": "y and 50 samples iid U(0,1), 400000 draws, seed 0, bands by np.percentile (linear)",
     "coverage_5_95": 0.8654575,
