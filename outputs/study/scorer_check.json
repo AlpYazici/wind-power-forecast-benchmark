@@ -1,0 +1,51 @@
+{
+ "command": "python scripts/study_score.py --check_stored --out outputs/study/scorer_check.json",
+ "git_commit": "d0470256f041d7a49077fc697a62f469ddeace24",
+ "git_dirty": false,
+ "inputs_md5": {
+  "data/study/processed/windows.parquet": "a960f401e4db69661d7fa418cd9bb883",
+  "data/study/processed/predictions/persistence/test.parquet": "cf6277c9d924b24be2e16dc9e638a772",
+  "data/study/processed/predictions/climatology/test.parquet": "473bcf52cc4258efee7496c8d9e822d1",
+  "data/study/processed/predictions/blend/test.parquet": "dca5e0f449163b4e58ce0dd6353c02fb",
+  "data/study/processed/predictions/nwp_library/test.parquet": "b83de5ad138ba4cbba2c9a1c9df621db",
+  "data/study/processed/predictions/climatological_distribution/test.parquet": "15001447603723687de4ae7fd47c14bf"
+ },
+ "outputs_md5": {},
+ "what": "Largest absolute difference over the four horizons between this scorer's numbers on the baseline predictions of the Kelmarsh and Penmanshiel 2024 test windows with an issued run and those stored by evaluate_nwp.py. climatological_distribution's median is evaluate.py's climatology_median. Climatology and blend are fitted on the study's hourly table, whose hour of 00:00 on 1 January pools the records of two year files; the stored ones on the 2023 file alone.",
+ "farms": {
+  "kelmarsh": {
+   "stored": "outputs/evaluation/kelmarsh_2024/nwp_baseline/results_nwp.json",
+   "n_windows": 39,
+   "max_abs_diff": {
+    "persistence mae (% of rated)": 1.0658141036401503e-14,
+    "persistence rmse (% of rated)": 7.105427357601002e-15,
+    "climatology mae (% of rated)": 0.0003663062186447519,
+    "climatology rmse (% of rated)": 0.00021332104374849337,
+    "blend mae (% of rated)": 0.0003090520197126523,
+    "blend rmse (% of rated)": 0.00013573769205521558,
+    "nwp_library mae (% of rated)": 5.329070518200751e-15,
+    "nwp_library rmse (% of rated)": 3.552713678800501e-15,
+    "climatological_distribution mae (% of rated)": 7.105427357601002e-15,
+    "climatological_distribution rmse (% of rated)": 3.552713678800501e-15,
+    "nwp_library vs persistence, MAE skill and 95% interval": 5.551115123125783e-16
+   }
+  },
+  "penmanshiel": {
+   "stored": "outputs/evaluation/penmanshiel_2024/nwp_baseline/results_nwp.json",
+   "n_windows": 35,
+   "max_abs_diff": {
+    "persistence mae (% of rated)": 7.105427357601002e-15,
+    "persistence rmse (% of rated)": 1.4210854715202004e-14,
+    "climatology mae (% of rated)": 7.278273538702251e-05,
+    "climatology rmse (% of rated)": 5.755209202362721e-05,
+    "blend mae (% of rated)": 6.984438941515236e-05,
+    "blend rmse (% of rated)": 3.308342194330294e-05,
+    "nwp_library mae (% of rated)": 7.105427357601002e-15,
+    "nwp_library rmse (% of rated)": 7.105427357601002e-15,
+    "climatological_distribution mae (% of rated)": 1.4210854715202004e-14,
+    "climatological_distribution rmse (% of rated)": 7.105427357601002e-15,
+    "nwp_library vs persistence, MAE skill and 95% interval": 4.440892098500626e-16
+   }
+  }
+ }
+}
