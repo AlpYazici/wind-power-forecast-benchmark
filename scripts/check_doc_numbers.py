@@ -396,6 +396,10 @@ def claims() -> list[tuple[str, str]]:
     without = {x: forecast[x]["windows_without_forecast"] for x in NEW_FARMS}
     first_run = min(x["run"] for x in probe["single_runs_availability"]
                     if x["model"] == "ecmwf_ifs" and "error" not in x)
+    old_runs = {}  # ECMWF IFS runs of 2017 and 2020 by site; every one must be unavailable
+    for x in j("farm_data/open_meteo_single_runs_2017_2020.json")["single_runs_availability"]:
+        assert x["model"] == "ecmwf_ifs" and "error" in x
+        old_runs.setdefault(x["site"], []).append(x)
     crps_verdicts = [nsk(x, h, c, "crps")["verdict"] for x in (KN, PN) for c in pe.NWP for h in HORIZONS]
     hot_vs_persistence = robust(HR, "persistence", "24")["pooled_over_seeds"]
     kelmarsh_blend = robust(KR, "blend", "24")["pooled_over_seeds"]
@@ -615,7 +619,12 @@ def claims() -> list[tuple[str, str]]:
         f"the skills moved by at most\n  {max(seed_skill_moves):.3f}",
         f"at 48 h at Kelmarsh, {cell(nsk(KN, '48', metric='crps'))} (tie) with seed 0\n  and "
         f"{cell(nsk(nwp('kelmarsh', 1)['results'], '48', metric='crps'))} (loss) with seed 1",
-        f"no whole runs before {day_month(first_run)}\n  2024",
+        "the ECMWF IFS runs of {} and {} 2020 at Hill of".format(
+            ", ".join(day_month(x["run"]) for x in old_runs["hill_of_towie"][:-1]),
+            day_month(old_runs["hill_of_towie"][-1]["run"])),
+        f"in 2024 the first run it has is that of {day_month(first_run)}.",
+        "the ECMWF IFS run of {}\n  2017 is not archived".format(
+            one_value(day_month(x["run"]) for x in old_runs["la_haute_borne"])),
         f"wind at lead\n  days {jma_lead_days('hill_of_towie')} (Previous Runs API)",
         f"wind at lead days {jma_lead_days('la_haute_borne')}.",
         f"{nf['kelmarsh']} and {nf['penmanshiel']} windows, from\n  mid-March 2024 on. The intervals are wide "

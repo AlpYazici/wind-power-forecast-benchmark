@@ -229,7 +229,10 @@ What each endpoint is:
   initialisation time. For 2024 only ECMWF IFS HRES 9 km (`ecmwf_ifs`) is
   archived: the 2024-03-13 00 UTC run is missing, runs from 2024-03-14
   00 UTC are present, and the 2024-06-01 06 UTC run is missing. Other models
-  start on 2026-04-02 according to Open-Meteo.
+  start on 2026-04-02 according to Open-Meteo. A separate request for the
+  ECMWF IFS runs of 2020-01-01, 2020-06-01 and 2020-12-31 at Hill of Towie
+  and of 2017-06-01 at La Haute Borne found none of them
+  ([`open_meteo_single_runs_2017_2020.json`](../outputs/evaluation/farm_data/open_meteo_single_runs_2017_2020.json)).
 
 First day with data in the Previous Runs API, and lead days present on
 probed days in 2024 (10 m wind; 100 m behaves the same unless noted):
@@ -270,6 +273,7 @@ python -m src.data.la_haute_borne_loader --year 2017 --out eval.parquet
 python scripts/farm_data_coverage.py --out outputs/evaluation/farm_data/coverage.json
 python scripts/check_la_haute_borne.py --out outputs/evaluation/farm_data/la_haute_borne_checks.json
 python scripts/probe_forecast_archive.py --out outputs/evaluation/farm_data/open_meteo_forecast_archive.json
+python scripts/probe_forecast_archive.py --runs hill_of_towie,ecmwf_ifs,2020-01-01T00:00 hill_of_towie,ecmwf_ifs,2020-06-01T00:00 hill_of_towie,ecmwf_ifs,2020-12-31T00:00 la_haute_borne,ecmwf_ifs,2017-06-01T00:00 --out outputs/evaluation/farm_data/open_meteo_single_runs_2017_2020.json
 ```
 
 Each loader run takes about 20 s.

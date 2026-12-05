@@ -1294,14 +1294,19 @@ Skill of the app without forecast-hour weather. The JSON has more pairs.
 
 ### Hill of Towie and La Haute Borne
 
-- **Hill of Towie 2020.** Open-Meteo has no whole runs before 14 March
-  2024. The only archived forecast for 2020 is JMA GSM's 10 m wind at lead
+- **Hill of Towie 2020.** Open-Meteo's single-run archive does not have
+  the ECMWF IFS runs of 1 January, 1 June and 31 December 2020 at Hill of
+  Towie
+  ([`open_meteo_single_runs_2017_2020.json`](../outputs/evaluation/farm_data/open_meteo_single_runs_2017_2020.json));
+  in 2024 the first run it has is that of 14 March. The only archived
+  forecast found for 2020 is JMA GSM's 10 m wind at lead
   days 1–4 (Previous Runs API). It has no 80 m wind, so hub height would
   need an assumed shear exponent; it is a coarse global model; and it does
   not reach 168 h. It was not used, and the archive row stays the
   comparison there, labelled an approximate upper bound.
 - **La Haute Borne 2017** has no window that qualifies
-  ([above](#la-haute-borne-is-not-scored)); its only archived forecast is
+  ([above](#la-haute-borne-is-not-scored)); the ECMWF IFS run of 1 June
+  2017 is not archived either, and the only archived forecast found is
   JMA GSM's 10 m wind at lead days 1–2.
 
 ### Caveats for this comparison

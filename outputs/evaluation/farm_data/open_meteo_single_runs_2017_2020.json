@@ -1,0 +1,63 @@
+{
+ "command": "python scripts/probe_forecast_archive.py --runs hill_of_towie,ecmwf_ifs,2020-01-01T00:00 hill_of_towie,ecmwf_ifs,2020-06-01T00:00 hill_of_towie,ecmwf_ifs,2020-12-31T00:00 la_haute_borne,ecmwf_ifs,2017-06-01T00:00 --out outputs/evaluation/farm_data/open_meteo_single_runs_2017_2020.json",
+ "checked_on": "2026-12-05",
+ "endpoints": {
+  "archive": "https://archive-api.open-meteo.com/v1/archive",
+  "historical_forecast": "https://historical-forecast-api.open-meteo.com/v1/forecast",
+  "previous_runs": "https://previous-runs-api.open-meteo.com/v1/forecast",
+  "single_runs": "https://single-runs-api.open-meteo.com/v1/forecast"
+ },
+ "sites": {
+  "kelmarsh": [
+   52.4015,
+   -0.9431
+  ],
+  "penmanshiel": [
+   55.9037,
+   -2.292
+  ],
+  "la_haute_borne": [
+   48.4516,
+   5.5879
+  ],
+  "hill_of_towie": [
+   57.5058,
+   -3.0684
+  ]
+ },
+ "single_runs_availability": [
+  {
+   "site": "hill_of_towie",
+   "model": "ecmwf_ifs",
+   "run": "2020-01-01T00:00",
+   "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=57.5058&longitude=-3.0684&run=2020-01-01T00%3A00&hourly=wind_speed_10m%2Cwind_speed_100m&models=ecmwf_ifs&wind_speed_unit=ms&timezone=UTC&forecast_days=9",
+   "error": "The requested model run is not available. Model: ecmwf_ifs, run: 2020-01-01T00:00Z",
+   "valid_time_range_wind_speed_100m": null
+  },
+  {
+   "site": "hill_of_towie",
+   "model": "ecmwf_ifs",
+   "run": "2020-06-01T00:00",
+   "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=57.5058&longitude=-3.0684&run=2020-06-01T00%3A00&hourly=wind_speed_10m%2Cwind_speed_100m&models=ecmwf_ifs&wind_speed_unit=ms&timezone=UTC&forecast_days=9",
+   "error": "The requested model run is not available. Model: ecmwf_ifs, run: 2020-06-01T00:00Z",
+   "valid_time_range_wind_speed_100m": null
+  },
+  {
+   "site": "hill_of_towie",
+   "model": "ecmwf_ifs",
+   "run": "2020-12-31T00:00",
+   "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=57.5058&longitude=-3.0684&run=2020-12-31T00%3A00&hourly=wind_speed_10m%2Cwind_speed_100m&models=ecmwf_ifs&wind_speed_unit=ms&timezone=UTC&forecast_days=9",
+   "error": "The requested model run is not available. Model: ecmwf_ifs, run: 2020-12-31T00:00Z",
+   "valid_time_range_wind_speed_100m": null
+  },
+  {
+   "site": "la_haute_borne",
+   "model": "ecmwf_ifs",
+   "run": "2017-06-01T00:00",
+   "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=48.4516&longitude=5.5879&run=2017-06-01T00%3A00&hourly=wind_speed_10m%2Cwind_speed_100m&models=ecmwf_ifs&wind_speed_unit=ms&timezone=UTC&forecast_days=9",
+   "error": "The requested model run is not available. Model: ecmwf_ifs, run: 2017-06-01T00:00Z",
+   "valid_time_range_wind_speed_100m": null
+  }
+ ],
+ "n_requests": 4
+}
