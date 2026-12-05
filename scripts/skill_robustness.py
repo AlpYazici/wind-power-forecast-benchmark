@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-How much do the Hill of Towie skill results depend on WindFM's sampling seed
-and on the bootstrap block length?
+How much do the skill results of evaluate.py (and of evaluate_app.py, which
+runs on Hill of Towie only) depend on WindFM's sampling seed and on the
+bootstrap block length?
 
 The 95% intervals of evaluate.py and evaluate_app.py resample forecast windows
 only; WindFM's own Monte-Carlo noise is not in them, because each run uses one
@@ -15,17 +16,22 @@ store (no model is run) for several seeds and
     42-day blocks of forecast origins.
 
 Skill = 1 - error(model) / error(reference). Pass the files in seed order; the
-i-th --measured file is paired with the i-th --app file.
+i-th --measured file is paired with the i-th --app file. Each --measured file
+must hold one dataset. Without --app only WindFM on measured history is
+compared with the baselines.
 
 Usage (from the repository root):
     python scripts/skill_robustness.py \\
         --measured outputs/evaluation/baselines_hot2020/results_windfm.json \\
                    outputs/evaluation/seed_check/measured_seed1/results_windfm.json \\
-                   outputs/evaluation/seed_check/measured_seed2/results_windfm.json \\
         --app outputs/evaluation/app_pipeline_hot2020/results_app_pipeline.json \\
               outputs/evaluation/seed_check/app_seed1/results_app_pipeline.json \\
-              outputs/evaluation/seed_check/app_seed2/results_app_pipeline.json \\
         --output outputs/evaluation/seed_check/skill_robustness.json
+
+    python scripts/skill_robustness.py \\
+        --measured outputs/evaluation/kelmarsh_2024/results_windfm.json \\
+                   outputs/evaluation/kelmarsh_2024/seed1/results_windfm.json \\
+        --output outputs/evaluation/kelmarsh_2024/skill_robustness.json
 """
 
 import argparse
@@ -43,7 +49,6 @@ if str(PROJECT_ROOT / "scripts") not in sys.path:
 
 import evaluate as ev  # noqa: E402
 
-DATASET = "hill_of_towie"
 BASELINES = ["persistence", "climatology", "climatology_median", "blend"]
 BLOCK_DAYS = [14, 28, 42]
 
@@ -64,45 +69,51 @@ COMPARISONS = (
 def load(path: str, source: str) -> dict:
     d = json.loads((PROJECT_ROOT / path).read_text())
     if source == "measured":
-        windows, protocol = d["windows"][DATASET], d["protocol"][DATASET]
+        if len(d["windows"]) != 1:
+            raise ValueError(f"{path} holds {len(d['windows'])} datasets; pass files with one")
+        dataset = next(iter(d["windows"]))
+        windows, protocol = d["windows"][dataset], d["protocol"][dataset]
         seed = d["seed"]
     else:
+        dataset = None
         windows, protocol = d["windows"], d["protocol"]
         seed = d["settings"]["seed"]
     key = {(w["turbine"], w["origin"]): w for w in windows}
-    return {"path": path, "data": d, "seed": seed, "by_window": key, "t0": protocol["t0"]}
+    return {"path": path, "data": d, "dataset": dataset, "seed": seed, "by_window": key, "t0": protocol["t0"]}
 
 
 def stored_skill(run: dict, source: str, label_model: str, ref: str, h: str, metric: str):
     res = run["data"]["results"]
     if source == "measured":
-        return res[DATASET][h]["skill"].get(ref, {}).get(metric)
+        return res[run["dataset"]][h]["skill"].get(ref, {}).get(metric)
     return res[h]["skill"].get(label_model, {}).get(ref, {}).get(metric)
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("--measured", nargs="+", required=True)
-    p.add_argument("--app", nargs="+", required=True)
-    p.add_argument("--output", required=True)
-    args = p.parse_args()
-    if len(args.measured) != len(args.app):
+def robustness(measured: list[str], app: list[str]) -> dict:
+    """Per-seed and pooled skills for the result files of one dataset.
+
+    *measured* are evaluate.py files and *app* evaluate_app.py files (may be
+    empty), one per seed in the same order. Returns the content of the output
+    file without its command.
+    """
+    if app and len(measured) != len(app):
         raise ValueError("Pass one --measured and one --app file per seed")
 
-    runs = {"measured": [load(f, "measured") for f in args.measured],
-            "app": [load(f, "app") for f in args.app]}
+    runs = {"measured": [load(f, "measured") for f in measured],
+            "app": [load(f, "app") for f in app]}
     windows = sorted(runs["measured"][0]["by_window"])
     for src, lst in runs.items():
         for r in lst:
             if sorted(r["by_window"]) != windows:
                 raise ValueError(f"{r['path']} was computed on different windows")
     seeds = [r["seed"] for r in runs["measured"]]
-    if seeds != [r["seed"] for r in runs["app"]] or len(set(seeds)) != len(seeds):
+    if (app and seeds != [r["seed"] for r in runs["app"]]) or len(set(seeds)) != len(seeds):
         raise ValueError("Expected one measured and one app file per distinct seed, in the same order")
 
     t0 = pd.Timestamp(runs["measured"][0]["t0"])
     origins = pd.to_datetime([o for _, o in windows])
     turbines = np.array([t for t, _ in windows])
+    n_turbines = len(np.unique(turbines))
     hours_since_t0 = (origins - t0) / pd.Timedelta(hours=1)
     blocks = {d: (hours_since_t0 // (24 * d)).to_numpy().astype(int) for d in BLOCK_DAYS}
     stored_blocks = np.array([runs["measured"][0]["by_window"][w]["block"] for w in windows])
@@ -117,6 +128,8 @@ def main():
     out = {}
     max_check_diff = 0.0
     for label, msrc, mkey, rsrc, rkey, kinds in COMPARISONS:
+        if not (runs[msrc] and runs[rsrc]):
+            continue
         out[label] = {}
         for h in horizons:
             out[label][h] = {}
@@ -144,7 +157,7 @@ def main():
                     pooled[f"{d}d"] = {"ci95": s["ci95"], "verdict": s["verdict"],
                                        "n_blocks": int(len(np.unique(blocks[d])))}
                 pooled["skill"] = s["skill"]
-                pooled["per_turbine_n_positive_of_21"] = s["per_turbine"]["n_positive"]
+                pooled[f"per_turbine_n_positive_of_{n_turbines}"] = s["per_turbine"]["n_positive"]
                 vals = [e["skill"] for e in per_seed]
                 out[label][h][metric] = {
                     "per_seed": per_seed,
@@ -158,36 +171,52 @@ def main():
     errors = {}
     for src, key, name in (("measured", "windfm", "windfm_measured"), ("app", "windfm_app_clip", "app_clip"),
                            ("app", "windfm_weather", "windfm_weather")):
+        if not runs[src]:
+            continue
         errors[name] = {
             h: {"mae_per_seed": [float(sums(r, key, "abs_err_sum", h).sum() / n_ts[h]) for r in runs[src]],
                 "rmse_per_seed": [float(np.sqrt(sums(r, key, "sq_err_sum", h).sum() / n_ts[h])) for r in runs[src]]}
             for h in horizons
         }
 
-    payload = {
-        "command": shlex.join(["python", "scripts/skill_robustness.py", *sys.argv[1:]]),
-        "what": ("Skill = 1 - error(model)/error(reference). per_seed: each sampling seed's run. "
-                 "pooled_over_seeds: per-window error sums averaged over the seeds, then the skill with "
-                 "95% block-bootstrap intervals (2000 resamples, bootstrap seed 0) for 14-, 28- and 42-day "
-                 "blocks of forecast origins. RMSE skill compares root mean squared errors. "
-                 "app_clip is the app pipeline with clipping only (no weather of the forecast hours)."),
+    if max_check_diff > 1e-12:
+        raise ValueError(f"Recomputed skill differs from the stored values by {max_check_diff}")
+    what = ("Skill = 1 - error(model)/error(reference). per_seed: each sampling seed's run. "
+            "pooled_over_seeds: per-window error sums averaged over the seeds, then the skill with "
+            "95% block-bootstrap intervals (2000 resamples, bootstrap seed 0) for 14-, 28- and 42-day "
+            "blocks of forecast origins. RMSE skill compares root mean squared errors.")
+    if app:
+        what += " app_clip is the app pipeline with clipping only (no weather of the forecast hours)."
+    return {
+        "what": what,
         "seeds": seeds,
-        "files": {"measured": args.measured, "app": args.app},
+        "files": {"measured": measured, "app": app},
         "n_windows": len(windows),
         "check_max_abs_diff_vs_stored_14d": max_check_diff,
         "errors_mw": errors,
         "skill": out,
     }
-    if max_check_diff > 1e-12:
-        raise ValueError(f"Recomputed skill differs from the stored values by {max_check_diff}")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("--measured", nargs="+", required=True)
+    p.add_argument("--app", nargs="*", default=[])
+    p.add_argument("--output", required=True)
+    args = p.parse_args()
+
+    payload = {
+        "command": shlex.join(["python", "scripts/skill_robustness.py", *sys.argv[1:]]),
+        **robustness(args.measured, args.app),
+    }
     out_path = PROJECT_ROOT / args.output
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(payload, indent=2) + "\n")
     print(f"Saved {args.output}")
 
-    for label in out:
-        for h in horizons:
-            for metric, e in out[label][h].items():
+    for label, by_horizon in payload["skill"].items():
+        for h, by_metric in by_horizon.items():
+            for metric, e in by_metric.items():
                 pooled = e["pooled_over_seeds"]
                 print(f"{label:<45} {h:>4}h {metric:<5} seeds {e['seed_min']:+.3f}..{e['seed_max']:+.3f}  "
                       f"pooled {pooled['skill']:+.3f} "
