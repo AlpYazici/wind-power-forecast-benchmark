@@ -19,7 +19,6 @@ from src.api.weather import (
     extrapolate_wind,
     fetch_historical,
     fetch_forecast,
-    geocode,
     get_elevation,
     _hourly_to_windfm,
 )
@@ -284,40 +283,6 @@ class TestFetchForecast(unittest.TestCase):
         df = fetch_forecast(41.0, 29.0, hub_height=80.0)
 
         self.assertTrue(df["power"].isna().all())
-
-
-class TestGeocode(unittest.TestCase):
-    """Test geocode with mocked HTTP."""
-
-    @patch("src.api.weather._get_json")
-    def test_returns_results(self, mock_get_json):
-        mock_get_json.return_value = {
-            "results": [
-                {
-                    "name": "Istanbul",
-                    "latitude": 41.0082,
-                    "longitude": 28.9784,
-                    "country": "Turkey",
-                    "elevation": 39.0,
-                }
-            ]
-        }
-        # Clear the lru_cache so our mock is hit
-        geocode.cache_clear()
-
-        results = geocode("Istanbul")
-
-        self.assertEqual(len(results), 1)
-        self.assertAlmostEqual(results[0]["latitude"], 41.0082)
-        self.assertEqual(results[0]["country"], "Turkey")
-
-    @patch("src.api.weather._get_json")
-    def test_no_results_raises(self, mock_get_json):
-        mock_get_json.return_value = {"results": []}
-        geocode.cache_clear()
-
-        with self.assertRaises(ValueError):
-            geocode("XYZNONEXISTENT999")
 
 
 class TestGetElevation(unittest.TestCase):

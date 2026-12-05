@@ -1,6 +1,6 @@
 """End-to-end wind power prediction pipeline.
 
-Takes a location (lat/lon or city name) and a turbine model, fetches weather
+Takes a location (lat/lon) and a turbine model, fetches weather
 data, generates synthetic power for the historical window, draws N sampled
 futures from WindFM, post-processes each sample, and returns a structured
 ``ForecastResult`` whose P50 is the median and P5/P25/P75/P95 the empirical
@@ -18,7 +18,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from src.api.weather import fetch_weather, geocode, get_elevation
+from src.api.weather import fetch_weather, get_elevation
 from src.data.turbine_db import get_turbine, TurbineSpec
 from src.models.windfm_wrapper import WindFMWrapper
 from src.pipeline.synthetic_power import generate_synthetic_power, apply_physical_constraints
@@ -56,7 +56,7 @@ WINDFM_FEATURES = [
 class ForecastResult:
     """Container for a complete wind-power forecast."""
 
-    location: dict  # lat, lon, elevation_m, city (if geocoded)
+    location: dict  # lat, lon, elevation_m
     turbine: dict  # model, manufacturer, rated_power_kw, hub_height_m
     timestamps: list  # UTC timestamps for each forecast hour
     power_kw: dict  # P5, P25, P50, P75, P95 arrays (in kW), percentiles across the samples
@@ -70,12 +70,8 @@ class ForecastResult:
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
-def _build_location_info(
-    lat: float,
-    lon: float,
-    city: Optional[str] = None,
-) -> dict:
-    """Build the location metadata dict, fetching elevation."""
+def _build_location_info(lat: float, lon: float) -> dict:
+    """Build the location metadata dict, fetching elevation (m above sea level)."""
     try:
         elevation = get_elevation(lat, lon)
     except Exception:
@@ -86,7 +82,6 @@ def _build_location_info(
         "lat": lat,
         "lon": lon,
         "elevation_m": elevation,
-        "city": city,
     }
 
 
@@ -346,7 +341,6 @@ def predict(
     lon: float,
     turbine_model: str,
     model_path: Optional[str] = None,
-    city_name: Optional[str] = None,
     sample_count: int = SAMPLE_COUNT,
 ) -> ForecastResult:
     """Run the full prediction pipeline.
@@ -360,9 +354,6 @@ def predict(
     model_path : str, optional
         Path to a fine-tuned WindFM checkpoint. When *None*, the default
         pre-trained weights are used.
-    city_name : str, optional
-        If the call originates from ``predict_from_city``, this is passed
-        through so the result includes the city name.
     sample_count : int
         Number of futures sampled from WindFM; at least ``MIN_SAMPLE_COUNT``.
 
@@ -432,7 +423,7 @@ def predict(
     capacity_factor = _compute_capacity_factor(p50_kw, spec.rated_power_kw)
 
     # ---- 12. Build result ---------------------------------------------------
-    location_info = _build_location_info(lat, lon, city=city_name)
+    location_info = _build_location_info(lat, lon)
     turbine_info = _build_turbine_info(spec)
 
     forecast_timestamps = [t.isoformat() for t in y_timestamps]
@@ -468,51 +459,3 @@ def predict(
     )
 
     return result
-
-
-# ---------------------------------------------------------------------------
-# City-based entry point
-# ---------------------------------------------------------------------------
-def predict_from_city(
-    city_name: str,
-    turbine_model: str,
-    model_path: Optional[str] = None,
-) -> ForecastResult:
-    """Geocode a city name and run the prediction pipeline.
-
-    Parameters
-    ----------
-    city_name : str
-        City name to geocode (e.g. ``"Istanbul"``).
-    turbine_model : str
-        Turbine model name.
-    model_path : str, optional
-        Path to a fine-tuned WindFM checkpoint.
-
-    Returns
-    -------
-    ForecastResult
-    """
-    logger.info("Geocoding city: %s", city_name)
-    try:
-        results = geocode(city_name, count=1)
-    except Exception as exc:
-        raise ValueError(f"Geocoding failed for '{city_name}': {exc}") from exc
-
-    top = results[0]
-    lat = top["latitude"]
-    lon = top["longitude"]
-    resolved_name = top.get("name", city_name)
-
-    logger.info(
-        "Resolved '%s' -> %s (%.4f, %.4f)",
-        city_name, resolved_name, lat, lon,
-    )
-
-    return predict(
-        lat=lat,
-        lon=lon,
-        turbine_model=turbine_model,
-        model_path=model_path,
-        city_name=resolved_name,
-    )

@@ -9,7 +9,6 @@ Endpoints (no API key required):
 - Historical: https://archive-api.open-meteo.com/v1/archive
 - Forecast:   https://api.open-meteo.com/v1/forecast
 - Elevation:  https://api.open-meteo.com/v1/elevation
-- Geocoding:  https://geocoding-api.open-meteo.com/v1/search
 """
 
 import math
@@ -48,7 +47,6 @@ H_REF_HIGH = 80.0
 URL_HISTORICAL = "https://archive-api.open-meteo.com/v1/archive"
 URL_FORECAST = "https://api.open-meteo.com/v1/forecast"
 URL_ELEVATION = "https://api.open-meteo.com/v1/elevation"
-URL_GEOCODING = "https://geocoding-api.open-meteo.com/v1/search"
 
 # Cache: LRU with max 64 entries.  Since lru_cache does not support TTL
 # natively, we round the current time to 15-min buckets and include that
@@ -80,33 +78,6 @@ def _get_json(url: str, params: dict, timeout: int = 30) -> dict:
         reason = data.get("reason", "unknown error")
         raise ValueError(f"Open-Meteo API error: {reason}")
     return data
-
-
-# ---------------------------------------------------------------------------
-# Geocoding
-# ---------------------------------------------------------------------------
-@lru_cache(maxsize=_CACHE_MAXSIZE)
-def geocode(city: str, count: int = 1) -> list[dict]:
-    """Resolve a city name to geographic coordinates.
-
-    Parameters
-    ----------
-    city : str
-        City name (e.g. ``"Istanbul"``).
-    count : int
-        Maximum number of results to return.
-
-    Returns
-    -------
-    list[dict]
-        Each dict has at least ``name``, ``latitude``, ``longitude``,
-        ``country``, and ``elevation`` keys.
-    """
-    data = _get_json(URL_GEOCODING, {"name": city, "count": count})
-    results = data.get("results", [])
-    if not results:
-        raise ValueError(f"No geocoding results for '{city}'")
-    return results
 
 
 # ---------------------------------------------------------------------------
