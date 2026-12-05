@@ -7,7 +7,6 @@ Resolution: 10-min → resampled to 1-hour
 """
 
 import pandas as pd
-import numpy as np
 from pathlib import Path
 
 RAW_PATH = Path("data/sdwpf/raw/sdwpf_full.parquet")

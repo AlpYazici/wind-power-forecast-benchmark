@@ -16,7 +16,6 @@ import math
 import logging
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
-from typing import Optional
 
 import numpy as np
 import pandas as pd

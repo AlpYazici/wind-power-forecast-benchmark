@@ -14,14 +14,11 @@ Usage:
 
 import argparse
 import json
-import math
 import os
 import sys
 import time
 from pathlib import Path
 
-import numpy as np
-import pandas as pd
 import torch
 from torch.utils.data import DataLoader
 
@@ -31,7 +28,7 @@ _WINDFM_DIR = _PROJECT_ROOT / "WindFM"
 if str(_WINDFM_DIR) not in sys.path:
     sys.path.insert(0, str(_WINDFM_DIR))
 
-from model.windfm import WindFM, WindFMTokenizer, calc_time_stamps  # noqa: E402
+from model.windfm import WindFM, WindFMTokenizer  # noqa: E402
 
 # Reuse dataset and scheduler from main finetune script
 from src.training.finetune import WindFMFinetuneDataset, CosineWarmupScheduler, run_epoch  # noqa: E402

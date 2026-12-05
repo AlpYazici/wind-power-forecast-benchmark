@@ -28,7 +28,6 @@ Usage examples:
 
 import argparse
 import json
-import os
 import shlex
 import sys
 import time
@@ -48,7 +47,7 @@ if str(WINDFM_DIR) not in sys.path:
 if str(PROJECT_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from model.windfm import WindFM, WindFMTokenizer, WindFMPredictor, calc_time_stamps  # noqa: E402
+from model.windfm import WindFM, WindFMTokenizer, WindFMPredictor  # noqa: E402
 from models.windfm_wrapper import select_device  # noqa: E402
 from evaluation.metrics import (  # noqa: E402
     block_bootstrap,

@@ -8,10 +8,8 @@ Loads pre-trained weights from local safetensors files and provides:
 """
 
 import sys
-import os
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import torch
 
@@ -23,7 +21,7 @@ _WINDFM_DIR = _PROJECT_ROOT / "WindFM"
 if str(_WINDFM_DIR) not in sys.path:
     sys.path.insert(0, str(_WINDFM_DIR))
 
-from model.windfm import WindFM, WindFMTokenizer, WindFMPredictor, calc_time_stamps  # noqa: E402
+from model.windfm import WindFM, WindFMTokenizer, WindFMPredictor  # noqa: E402
 
 
 # Default local weight paths (relative to project root)
@@ -68,7 +66,6 @@ class WindFMWrapper:
 
         # Load model: supports both HF directories and .pt checkpoints
         if model_path.is_file() and model_path.suffix in (".pt", ".pth"):
-            import torch
             self.model: WindFM = WindFM.from_pretrained(str(_DEFAULT_MODEL_PATH))
             state_dict = torch.load(str(model_path), map_location="cpu", weights_only=False)
             self.model.load_state_dict(state_dict, strict=False)

@@ -13,9 +13,7 @@ No atmospheric pressure — derived from elevation.
 """
 
 import pandas as pd
-import numpy as np
 import zipfile
-import io
 from pathlib import Path
 
 RAW_DIR = Path("data/hill_of_towie/raw")

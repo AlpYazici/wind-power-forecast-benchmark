@@ -56,7 +56,7 @@ def apply_lora(model: nn.Module, rank: int = 8, alpha: float = 16.0) -> nn.Modul
 
     # Apply to transformer self-attention layers
     if hasattr(model, 'transformer'):
-        for i, layer in enumerate(model.transformer):
+        for layer in model.transformer:
             if hasattr(layer, 'self_attn'):
                 attn = layer.self_attn
                 attn.q_proj = LoRALinear(attn.q_proj, rank=rank, alpha=alpha)

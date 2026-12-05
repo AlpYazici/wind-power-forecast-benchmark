@@ -106,7 +106,6 @@ class TestEstimatePower:
             assert estimate_power(name, 0.0) == 0.0
 
     def test_zero_above_cut_out(self):
-        ts = get_turbine("Vestas V90-2.0")
         # Well above cut-out (25 m/s)
         assert estimate_power("Vestas V90-2.0", 50.0) == 0.0
 

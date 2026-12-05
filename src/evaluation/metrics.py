@@ -58,7 +58,7 @@ def crps(y_true: np.ndarray, y_samples: np.ndarray) -> float:
 
     Returns the mean CRPS across all observations.
     """
-    n_timesteps, n_samples = y_samples.shape
+    n_samples = y_samples.shape[1]
     sorted_samples = np.sort(y_samples, axis=1)
 
     # Term 1: E|X - y| = (1/N) * sum_j |x_j - y|

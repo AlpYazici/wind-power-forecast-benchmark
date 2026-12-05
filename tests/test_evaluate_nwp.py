@@ -230,7 +230,7 @@ def _score(measured=None, app=None):
 
 class TestScore:
     def test_only_windows_with_an_issued_forecast_are_scored(self):
-        df, _, (results, records) = _score()
+        _, _, (results, records) = _score()
         assert [(r["turbine"], r["origin"]) for r in records] == [(t, o) for t, o, _ in (WINDOWS[0], WINDOWS[2])]
         assert results["168"]["n_windows"] == 2 and results["168"]["n_timesteps"] == 2 * H
 
@@ -292,7 +292,7 @@ class TestScore:
             _score(measured)
 
     def test_wind_check_compares_with_the_nacelle_wind_by_forecast_day(self):
-        df, ref_df = _tables()
+        df, _ = _tables()
         df["wind_speed"] = 3.0 + df["power"]
         nwp, archive = _winds()
         records = [{"turbine": t, "origin": o} for t, o in nwp]

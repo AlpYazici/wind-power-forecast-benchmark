@@ -21,7 +21,6 @@ import logging
 import math
 import os
 import random
-from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -31,7 +30,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from src.data.turbine_db import get_turbine, list_turbines, TurbineSpec
-from src.api.weather import geocode, get_elevation, fetch_forecast
+from src.api.weather import get_elevation, fetch_forecast
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +40,7 @@ logger = logging.getLogger(__name__)
 _PIPELINE_AVAILABLE = False
 _PIPELINE_ERROR: Optional[str] = None
 try:
-    from src.pipeline.predictor import predict, ForecastResult  # noqa: F401
+    from src.pipeline.predictor import predict
     _PIPELINE_AVAILABLE = True
 except Exception as exc:
     _PIPELINE_ERROR = f"{type(exc).__name__}: {exc}"

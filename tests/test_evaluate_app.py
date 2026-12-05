@@ -101,7 +101,7 @@ def _measured_payload(records):
 class TestWeatherCache:
     def test_cached_response_is_used_without_network(self):
         with tempfile.TemporaryDirectory() as tmp:
-            weather_df, raw, path = _cached_weather(Path(tmp))
+            weather_df, raw, _ = _cached_weather(Path(tmp))
         expected = EA.weather._hourly_to_windfm(json.loads(FIXTURE.read_text()), SPEC.hub_height_m)
         pd.testing.assert_frame_equal(weather_df, expected)
         assert len(weather_df) == 240 and raw["latitude"] == 57.5
@@ -146,7 +146,7 @@ class TestAppBacktest:
             np.testing.assert_allclose(ctx["power"], generate_synthetic_power(wind[hours], TURBINE))
 
     def test_errors_match_hand_computation(self):
-        df, weather_df, fake, _, records, _ = _run()
+        df, weather_df, _, _, records, _ = _run()
         wind = weather_df.set_index("time")["wind_speed"]
         rated = SPEC.rated_power_kw / 1000.0
         n_calm = 0
@@ -201,7 +201,7 @@ class TestAppBacktest:
 class TestMeasuredHistoryResults:
     def test_attached_when_windows_and_baselines_match(self):
         *_, records, _ = _run()
-        *_, results, records2, protocol = _run(_measured_payload(records))
+        *_, results, _, protocol = _run(_measured_payload(records))
         assert protocol["measured_results_consistency"]["windows_match"]
         m = results["24"]["methods"]["windfm_measured"]
         assert m["mae"] == 0.123
