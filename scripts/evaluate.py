@@ -38,18 +38,17 @@ import pandas as pd
 import torch
 
 # ---------------------------------------------------------------------------
-# Resolve project root and make WindFM importable
+# Resolve project root and make WindFM and src importable
 # ---------------------------------------------------------------------------
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 WINDFM_DIR = PROJECT_ROOT / "WindFM"
-if str(WINDFM_DIR) not in sys.path:
-    sys.path.insert(0, str(WINDFM_DIR))
-if str(PROJECT_ROOT / "src") not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT / "src"))
+for _path in (WINDFM_DIR, PROJECT_ROOT):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 from model.windfm import WindFM, WindFMTokenizer, WindFMPredictor  # noqa: E402
-from models.windfm_wrapper import select_device  # noqa: E402
-from evaluation.metrics import (  # noqa: E402
+from src.models.windfm_wrapper import select_device  # noqa: E402
+from src.evaluation.metrics import (  # noqa: E402
     block_bootstrap,
     compute_all_metrics,
     coverage,
@@ -60,7 +59,7 @@ from evaluation.metrics import (  # noqa: E402
     rmse,
     skill_score,
 )
-from evaluation.baselines import (  # noqa: E402
+from src.evaluation.baselines import (  # noqa: E402
     blend_forecast,
     climatology_crps,
     climatology_forecast,
