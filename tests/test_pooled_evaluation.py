@@ -22,6 +22,14 @@ def test_reproduces_the_stored_file():
     assert json.loads(json.dumps(pe.pooled())) == stored
 
 
+def test_docs_tables_match_the_stored_results():
+    stored = json.loads(STORED.read_text())
+    doc = (ROOT / "docs" / "evaluation.md").read_text()
+    for table in pe.markdown_tables(stored):
+        assert table in doc, f"table not in docs/evaluation.md:\n{table}"
+    assert pe.readme_table(stored) in (ROOT / "README.md").read_text()
+
+
 def _windows(abs_err: list[tuple[float, float]], blocks: list[int]) -> list[dict]:
     """Windows of a 24 h horizon with given absolute-error sums of WindFM and persistence,
     the error being the same in every hour."""

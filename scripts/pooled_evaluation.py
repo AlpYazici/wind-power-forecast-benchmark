@@ -374,6 +374,26 @@ def markdown_tables(result: dict) -> list[str]:
     return tables
 
 
+README_ROWS = [("all_windows", "persistence", "mae"), ("all_windows", "climatology", "mae"),
+               ("all_windows", "blend", "mae"), ("all_windows", "blend", "rmse"),
+               ("issued_forecast", "nwp_library", "mae")]
+
+
+def readme_table(result: dict) -> str:
+    """The short pooled table of README.md: day-ahead and 7-day skill of the main comparisons."""
+    rows = ["| WindFM on measured history vs | Metric | Horizon | Farms: beats / ties / loses "
+            "| Pooled by window | Farm average |",
+            "|---|---|---|---|---|---|"]
+    for table, ref, metric in README_ROWS:
+        for h in ("24", "168"):
+            s = result["seeds"]["0"][table]["skill"][ref][metric][h]
+            t = s["farms"]
+            rows.append(f"| {METHODS[ref]} | {metric.upper()} | {h} h | {t['beats']} / {t['ties']} / {t['loses']} | "
+                        + " | ".join(f"{et.signed(s[w]['skill'])} {s[w]['verdict']}"
+                                     for w in ("by_window", "farm_average")) + " |")
+    return "\n".join(rows)
+
+
 def pooled() -> dict:
     """The content of the output file without its command."""
     coverage = json.loads((PROJECT_ROOT / COVERAGE).read_text())["farms"]
@@ -430,7 +450,7 @@ def main():
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(payload, indent=2) + "\n")
     print(f"Saved {args.output}\n")
-    print("\n\n".join(markdown_tables(payload)))
+    print("\n\n".join([*markdown_tables(payload), readme_table(payload)]))
 
 
 if __name__ == "__main__":
