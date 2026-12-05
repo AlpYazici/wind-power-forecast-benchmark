@@ -18,7 +18,7 @@ import pandas as pd
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
 OUTPUT_DIR = PROJECT_ROOT / "outputs" / "study"
-WINDOWS_PATH = DATA_DIR / "study" / "windows.parquet"
+WINDOWS_PATH = DATA_DIR / "study" / "processed" / "windows.parquet"
 WEATHER_DIR = DATA_DIR / "open_meteo" / "raw"
 
 # ---------------------------------------------------------------------------
