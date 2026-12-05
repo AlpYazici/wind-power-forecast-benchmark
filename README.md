@@ -321,8 +321,7 @@ the per-farm verdicts, out of the farms with a result):
   curves, and the rotor diameters, hub heights and cut-out speeds in
   `data/turbine_specs.json` have no cited source.
 - **Response time.** One forecast takes about 9 s on an Apple M5 Pro (MPS) and
-  about 28 s on its CPU. The `/forecast` endpoint is `async` but calls the
-  blocking model, so the server handles one forecast at a time.
+  about 28 s on its CPU.
 - **Frontend.** The charts do not yet show the number of samples or the demo
   label; the API response carries both.
 

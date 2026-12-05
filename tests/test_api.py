@@ -1,13 +1,15 @@
 """Failure behaviour of the FastAPI service: when the model cannot run, /forecast
 must answer with an error and no numbers; demo data only appears when demo mode
-is switched on, and is labelled. The endpoints are called directly, so neither
-the model nor the network is used."""
+is switched on, and is labelled; a running forecast does not hold up other
+requests. The endpoints are called directly or through the ASGI app in-process,
+so neither the model nor the network is used."""
 
 import asyncio
 import importlib.util
 import os
 import sys
 import tempfile
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -38,9 +40,9 @@ def _call(coro):
     return asyncio.run(coro)
 
 
-def _http_error(coro) -> HTTPException:
+def _http_error(endpoint, *args) -> HTTPException:
     try:
-        asyncio.run(coro)
+        endpoint(*args)
     except HTTPException as exc:
         return exc
     raise AssertionError("no HTTPException raised")
@@ -65,7 +67,7 @@ class TestForecastFailure:
                 mock.patch.object(api, "_PIPELINE_AVAILABLE", True), \
                 mock.patch.object(api, "predict", side_effect=RuntimeError("Failed to load WindFM model: boom")), \
                 mock.patch.object(api, "_generate_mock_forecast", demo):
-            err = _http_error(api.forecast(REQUEST))
+            err = _http_error(api.forecast, REQUEST)
         assert err.status_code == 503
         assert "boom" in err.detail
         demo.assert_not_called()
@@ -76,7 +78,7 @@ class TestForecastFailure:
                 mock.patch.object(api, "_PIPELINE_AVAILABLE", False), \
                 mock.patch.object(api, "_PIPELINE_ERROR", "ModuleNotFoundError: No module named 'torch'"), \
                 mock.patch.object(api, "_generate_mock_forecast", demo):
-            err = _http_error(api.forecast(REQUEST))
+            err = _http_error(api.forecast, REQUEST)
         assert err.status_code == 503
         assert "No module named 'torch'" in err.detail
         demo.assert_not_called()
@@ -93,7 +95,7 @@ class TestForecastFailure:
 
     def test_unknown_turbine_returns_404(self):
         req = api.ForecastRequest(lat=0.0, lon=0.0, turbine_model="FakeTurbine XYZ-9000")
-        assert _http_error(api.forecast(req)).status_code == 404
+        assert _http_error(api.forecast, req).status_code == 404
 
 
 class TestModelLoadMessage:
@@ -132,13 +134,70 @@ class TestForecastSuccess:
                 mock.patch.object(api, "_PIPELINE_AVAILABLE", True), \
                 mock.patch.object(api, "predict", return_value=_fake_result()), \
                 mock.patch.object(api, "get_elevation", return_value=250.0):
-            resp = _call(api.forecast(REQUEST))
+            resp = api.forecast(REQUEST)
         assert resp.source == "windfm"
         assert resp.notice is None
         assert len(resp.forecast) == 168
         assert resp.forecast[0].p50 == 1000.0
         assert resp.n_samples == 30
         assert "median" in resp.band_method and "30 sampled WindFM forecasts" in resp.band_method
+
+
+async def _asgi_request(method: str, path: str, body: bytes = b"") -> tuple[int, bytes]:
+    """Send one HTTP request through the ASGI app in-process; return (status, body)."""
+    pending = [{"type": "http.request", "body": body, "more_body": False}]
+    done = asyncio.Event()
+    status, chunks = [], []
+
+    async def receive():
+        if pending:
+            return pending.pop()
+        await done.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        if message["type"] == "http.response.start":
+            status.append(message["status"])
+        elif message["type"] == "http.response.body":
+            chunks.append(message.get("body", b""))
+            if not message.get("more_body", False):
+                done.set()
+
+    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method,
+             "scheme": "http", "path": path, "raw_path": path.encode(), "root_path": "",
+             "query_string": b"", "client": ("test", 0), "server": ("test", 80),
+             "headers": [(b"host", b"test"), (b"content-type", b"application/json")]}
+    await api.app(scope, receive, send)
+    return status[0], b"".join(chunks)
+
+
+class TestForecastDoesNotBlock:
+    def test_other_requests_are_answered_while_a_forecast_runs(self):
+        """predict() blocks for seconds; meanwhile the server must keep answering
+        other requests, so it may not run predict() on the event loop."""
+        started, health_answered = threading.Event(), threading.Event()
+
+        def slow_predict(*args, **kwargs):
+            started.set()
+            if not health_answered.wait(timeout=5):
+                raise RuntimeError("/health was not answered while predict() ran")
+            return _fake_result()
+
+        async def scenario():
+            forecast = asyncio.create_task(
+                _asgi_request("POST", "/forecast", REQUEST.model_dump_json().encode()))
+            await asyncio.to_thread(started.wait, 5)
+            health = await _asgi_request("GET", "/health")
+            health_answered.set()
+            return health, await forecast
+
+        with mock.patch.object(api, "DEMO_MODE", False), \
+                mock.patch.object(api, "_PIPELINE_AVAILABLE", True), \
+                mock.patch.object(api, "predict", side_effect=slow_predict), \
+                mock.patch.object(api, "get_elevation", return_value=250.0):
+            health, forecast = asyncio.run(scenario())
+        assert health[0] == 200
+        assert forecast[0] == 200, forecast[1]
 
 
 class TestDemoMode:
@@ -157,7 +216,7 @@ class TestDemoMode:
                 mock.patch.object(api, "predict", model), \
                 mock.patch.object(api, "fetch_forecast", side_effect=RuntimeError("offline")), \
                 mock.patch.object(api, "get_elevation", side_effect=RuntimeError("offline")):
-            resp = _call(api.forecast(REQUEST))
+            resp = api.forecast(REQUEST)
         model.assert_not_called()
         assert resp.source == "demo"
         assert resp.notice and resp.notice.startswith("DEMO DATA")

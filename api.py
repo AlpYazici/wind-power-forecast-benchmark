@@ -273,8 +273,11 @@ async def turbines():
 
 
 @app.post("/forecast", response_model=ForecastResponse)
-async def forecast(req: ForecastRequest):
-    """Generate a 7-day wind power forecast for a location and turbine model."""
+def forecast(req: ForecastRequest):
+    """Generate a 7-day wind power forecast for a location and turbine model.
+
+    A plain def: FastAPI runs it in a worker thread, so the blocking weather
+    requests and model inference do not stall other requests."""
     # Validate turbine model
     try:
         turbine = get_turbine(req.turbine_model)
