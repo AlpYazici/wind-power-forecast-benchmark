@@ -1,0 +1,125 @@
+{
+ "command": "python scripts/check_la_haute_borne.py --out outputs/evaluation/farm_data/la_haute_borne_checks.json",
+ "archive_requests": [
+  "https://archive-api.open-meteo.com/v1/archive?latitude=48.4516&longitude=5.5879&start_date=2016-01-01&end_date=2017-12-31&hourly=wind_speed_100m&wind_speed_unit=ms&timezone=UTC",
+  "https://archive-api.open-meteo.com/v1/archive?latitude=52.4015&longitude=-0.9431&start_date=2023-01-01&end_date=2023-12-31&hourly=wind_speed_100m&wind_speed_unit=ms&timezone=UTC"
+ ],
+ "la_haute_borne_with_offset": {
+  "winter_nov_feb": {
+   "hours": 5095,
+   "correlation_by_lag": {
+    "-3h": 0.776,
+    "-2h": 0.812,
+    "-1h": 0.8464,
+    "+0h": 0.8755,
+    "+1h": 0.8924,
+    "+2h": 0.8865,
+    "+3h": 0.8589
+   },
+   "best_lag": "+1h"
+  },
+  "summer_may_aug": {
+   "hours": 5115,
+   "correlation_by_lag": {
+    "-3h": 0.4759,
+    "-2h": 0.5285,
+    "-1h": 0.5822,
+    "+0h": 0.6337,
+    "+1h": 0.6823,
+    "+2h": 0.7167,
+    "+3h": 0.7158
+   },
+   "best_lag": "+2h"
+  }
+ },
+ "la_haute_borne_clock_time_as_utc": {
+  "winter_nov_feb": {
+   "hours": 5094,
+   "correlation_by_lag": {
+    "-3h": 0.8118,
+    "-2h": 0.8462,
+    "-1h": 0.8753,
+    "+0h": 0.8923,
+    "+1h": 0.8864,
+    "+2h": 0.8588,
+    "+3h": 0.8222
+   },
+   "best_lag": "+0h"
+  },
+  "summer_may_aug": {
+   "hours": 5117,
+   "correlation_by_lag": {
+    "-3h": 0.583,
+    "-2h": 0.6344,
+    "-1h": 0.6829,
+    "+0h": 0.7173,
+    "+1h": 0.7162,
+    "+2h": 0.6788,
+    "+3h": 0.6273
+   },
+   "best_lag": "+0h"
+  }
+ },
+ "kelmarsh_2023_utc": {
+  "winter_nov_feb": {
+   "hours": 2880,
+   "correlation_by_lag": {
+    "-3h": 0.8402,
+    "-2h": 0.878,
+    "-1h": 0.9107,
+    "+0h": 0.9297,
+    "+1h": 0.9272,
+    "+2h": 0.9021,
+    "+3h": 0.867
+   },
+   "best_lag": "+0h"
+  },
+  "summer_may_aug": {
+   "hours": 2947,
+   "correlation_by_lag": {
+    "-3h": 0.7295,
+    "-2h": 0.7798,
+    "-1h": 0.8262,
+    "+0h": 0.858,
+    "+1h": 0.8587,
+    "+2h": 0.8262,
+    "+3h": 0.7802
+   },
+   "best_lag": "+1h"
+  }
+ },
+ "la_haute_borne_2017_archive_wind_in_present_and_absent_hours": {
+  "R80711": {
+   "hours_present": 7367,
+   "hours_absent": 1393,
+   "mean_wind_present_m_s": 6.54,
+   "mean_wind_absent_m_s": 3.32,
+   "share_below_4_m_s_present": 0.167,
+   "share_below_4_m_s_absent": 0.714
+  },
+  "R80721": {
+   "hours_present": 7085,
+   "hours_absent": 1675,
+   "mean_wind_present_m_s": 6.67,
+   "mean_wind_absent_m_s": 3.29,
+   "share_below_4_m_s_present": 0.141,
+   "share_below_4_m_s_absent": 0.731
+  },
+  "R80736": {
+   "hours_present": 7036,
+   "hours_absent": 1724,
+   "mean_wind_present_m_s": 6.64,
+   "mean_wind_absent_m_s": 3.5,
+   "share_below_4_m_s_present": 0.148,
+   "share_below_4_m_s_absent": 0.684
+  },
+  "R80790": {
+   "hours_present": 7211,
+   "hours_absent": 1549,
+   "mean_wind_present_m_s": 6.53,
+   "mean_wind_absent_m_s": 3.66,
+   "share_below_4_m_s_present": 0.162,
+   "share_below_4_m_s_absent": 0.679
+  }
+ }
+}
