@@ -78,7 +78,9 @@ from evaluation.baselines import (  # noqa: E402
 #   reference, so only persistence is scored.
 # turbine_model, site_lat_lon: the turbine model in data/turbine_specs.json and
 #   the mean of the evaluated turbines' coordinates; used by the weather-driven
-#   backtest scripts/evaluate_app.py.
+#   backtests (scripts/evaluate_app.py, scripts/evaluate_nwp.py).
+# hub_heights_m: each turbine's hub height from the dataset's static file
+#   (scripts/evaluate_nwp.py).
 DATASET_REGISTRY = {
     "sdwpf": {
         "path": PROJECT_ROOT / "data" / "sdwpf" / "processed" / "test.parquet",
@@ -96,6 +98,7 @@ DATASET_REGISTRY = {
         "reference_path": PROJECT_ROOT / "data" / "kelmarsh" / "processed" / "reference.parquet",
         "turbine_model": "Senvion MM92",
         "site_lat_lon": (52.4015, -0.9431),
+        "hub_heights_m": {"KWF1": 78.5, "KWF2": 78.5, "KWF3": 68.5, "KWF4": 78.5, "KWF5": 78.5, "KWF6": 68.5},
     },
     "penmanshiel": {
         "path": PROJECT_ROOT / "data" / "penmanshiel" / "processed" / "eval.parquet",
@@ -106,6 +109,7 @@ DATASET_REGISTRY = {
         "reference_path": PROJECT_ROOT / "data" / "penmanshiel" / "processed" / "reference.parquet",
         "turbine_model": "Senvion MM82",
         "site_lat_lon": (55.9048, -2.2836),
+        "hub_heights_m": {"T11": 59.0, "T12": 59.0, "T13": 59.0, "T14": 59.0, "T15": 59.0},
     },
     "hill_of_towie": {
         "path": PROJECT_ROOT / "data" / "hill_of_towie" / "processed" / "eval.parquet",
