@@ -35,7 +35,7 @@ narrow. Details are in
 
 | Part | Source |
 |---|---|
-| Forecasting model | [WindFM](https://github.com/shiyu-coder/WindFM) (Shi et al., 2025). The code is a git submodule (`WindFM/`); the weights are downloaded from Hugging Face (`NeoQuasar/WindFM`, `NeoQuasar/WindFM-Tokenizer`). The app uses the published weights as they are; nothing in this repository trains or changes them. |
+| Forecasting model | [WindFM](https://github.com/shiyu-coder/WindFM) (Shi et al., 2025). The code is a git submodule (`WindFM/`); the weights are downloaded from Hugging Face (`NeoQuasar/WindFM`, `NeoQuasar/WindFM-Tokenizer`). The app and the evaluation use the published weights as they are; the fine-tuning scripts in `src/training/` are not used by either. |
 | Weather and elevation | [Open-Meteo](https://open-meteo.com/) forecast API (past 10 days and the next 7), historical archive API and single-runs API (archived forecasts; both for the backtest) and elevation API. No API key. |
 | Power curves | 6 published curves from the Open Energy Database turbine library (ODbL-1.0), 1 curve fitted here to Hill of Towie SCADA, 6 generic placeholders. See [Available turbines](#available-turbines). |
 | Evaluation data | Hill of Towie, Kelmarsh and Penmanshiel wind farm open datasets (Zenodo records 22662930, 16807551 and 16807304, CC-BY-4.0). Not included in the repository. |
@@ -590,7 +590,7 @@ windsight/
 ├── scripts/pooled_evaluation.py # All scored farms pooled: errors, skill, farm counts
 ├── scripts/evaluation_tables.py # Result tables of docs/evaluation.md from an evaluate.py file
 ├── scripts/check_doc_numbers.py # Numbers quoted for the new farms traced to the result files
-├── scripts/fit_power_curve.py   # Empirical SWT-2.3-VS-82 curve from Hill of Towie SCADA
+├── scripts/fit_power_curve.py   # Method-of-bins curve fit (Hill of Towie; new farms via evaluate_nwp.py)
 ├── scripts/time_app_forecast.py # Forecast time and band repeatability vs sample count
 ├── scripts/farm_data_coverage.py   # Hours present and evaluation windows per farm
 ├── scripts/probe_forecast_archive.py # Archived weather forecasts on Open-Meteo per farm

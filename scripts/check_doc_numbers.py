@@ -16,6 +16,11 @@ Numbers in inline code and link targets are not checked. Every claim must
 appear in its file. The script prints what it cannot trace and exits with
 status 1.
 
+Limits: the passages in claims() repeat the docs' wording, so rewording a
+checked sentence means updating its passage here. Only numbers are traced;
+words such as "beats", "ties" or "every horizon" are not checked, and
+SETTINGS accepts protocol values by pattern, not from a stored file.
+
 Usage (from the repository root):
     python scripts/check_doc_numbers.py
 """
