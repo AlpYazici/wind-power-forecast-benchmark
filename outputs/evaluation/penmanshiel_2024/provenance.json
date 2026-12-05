@@ -1,0 +1,77 @@
+{
+  "what": "Provenance of the penmanshiel 2024 evaluation of WindFM on measured history against the naive baselines (scripts/evaluate.py, Hill of Towie protocol). Assembled after the runs from the result files, md5/sha256 of the inputs and the interpreter's version strings.",
+  "runs": {
+    "seed0": {
+      "file": "results_windfm.json",
+      "command": "python scripts/evaluate.py --datasets penmanshiel --n_samples 50 --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device mps --output_dir outputs/evaluation/penmanshiel_2024",
+      "wall_time_seconds": 573.81
+    },
+    "seed1": {
+      "file": "seed1/results_windfm.json",
+      "command": "python scripts/evaluate.py --datasets penmanshiel --n_samples 50 --pred_horizons 24,48,72,168 --origin_stride 720 --seed 1 --device mps --output_dir outputs/evaluation/penmanshiel_2024/seed1",
+      "wall_time_seconds": 573.74
+    }
+  },
+  "seed_summary": {
+    "file": "skill_robustness.json",
+    "command": "python scripts/skill_robustness.py --measured outputs/evaluation/penmanshiel_2024/results_windfm.json outputs/evaluation/penmanshiel_2024/seed1/results_windfm.json --output outputs/evaluation/penmanshiel_2024/skill_robustness.json"
+  },
+  "hourly_tables_built_with": [
+    "python -m src.data.greenbyte_loader penmanshiel --year 2023 --zips data/penmanshiel/raw/Penmanshiel_SCADA_2023_WT_11-15_5964.zip --out reference.parquet",
+    "python -m src.data.greenbyte_loader penmanshiel --year 2024 --zips data/penmanshiel/raw/Penmanshiel_SCADA_2024_WT_11-15_5966.zip --out eval.parquet"
+  ],
+  "data": {
+    "source": "Penmanshiel wind farm data, Zenodo record 16807304 (doi 10.5281/zenodo.16807304), CC BY 4.0",
+    "reference_year": {
+      "raw_file": "Penmanshiel_SCADA_2023_WT_11-15_5964.zip",
+      "md5": "813ad4635cf50b9d96b253ee53175086",
+      "hourly_table": {
+        "path": "data/penmanshiel/processed/reference.parquet",
+        "sha256": "8db3f24302e1806af875ea6215bda9a0cfdabea16e1d48e67d35da47a8501210",
+        "rows": 43614,
+        "turbines": [
+          "T11",
+          "T12",
+          "T13",
+          "T14",
+          "T15"
+        ],
+        "first_hour": "2023-01-01T00:00:00+00:00",
+        "last_hour": "2024-01-01T00:00:00+00:00"
+      }
+    },
+    "test_year": {
+      "raw_file": "Penmanshiel_SCADA_2024_WT_11-15_5966.zip",
+      "md5": "e0a700cad1d45f4130272feaef244b12",
+      "hourly_table": {
+        "path": "data/penmanshiel/processed/eval.parquet",
+        "sha256": "485862ac114af7a23b1c12406905ae00d5b477892a299f9b88373998ecbf07c5",
+        "rows": 43195,
+        "turbines": [
+          "T11",
+          "T12",
+          "T13",
+          "T14",
+          "T15"
+        ],
+        "first_hour": "2024-01-01T00:00:00+00:00",
+        "last_hour": "2025-01-01T00:00:00+00:00"
+      }
+    },
+    "note": "The sha256 of a parquet file depends on the writer version; rows and time range identify the table too."
+  },
+  "code_commit_at_run": "161d9da; scripts/evaluate.py, src/ and the WindFM submodule are unchanged up to the commit that added these results",
+  "model_weights": {
+    "models/windfm/model.safetensors": "24f8989654c41d06444e9f783e60ae1514c7bed3f6ccbaf9631e6927c8132055",
+    "models/windfm-tokenizer/model.safetensors": "5e02f9f5bee945e1b0d9dbd82c2826bd45e9163f13771fbb3b0df997881116dc"
+  },
+  "windfm_submodule_commit": "f0fc5ec210c3f11caf06948c75a9e42503d114e3",
+  "environment": "python 3.12.13 torch 2.15.0 pandas 3.1.2 numpy 2.5.5 pyarrow 26.0.1 einops 0.8.1 safetensors 0.8.0 huggingface_hub 2.6.0 mps_available True",
+  "environment_note": "Existing project interpreter, not a fresh install of requirements.txt. The Hill of Towie seed-0 run used torch 2.13.0 and pandas 3.0.5 (outputs/evaluation/baselines_hot2020/provenance.json).",
+  "device": "Apple M5 Pro, MPS; the four runs (two farms, two seeds) ran one after another",
+  "calibrated_band_reference": {
+    "coverage_5_95": 0.8647058823529412,
+    "coverage_25_75": 0.4803921568627451,
+    "formula": "p(N-1)/(N+1) for the central p band of N=50 samples taken by np.percentile (linear), as in outputs/evaluation/baselines_hot2020/provenance.json"
+  }
+}
