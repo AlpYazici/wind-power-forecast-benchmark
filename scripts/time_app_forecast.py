@@ -30,14 +30,11 @@ import torch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+import evaluate as ev  # noqa: E402
 from src.api.weather import fetch_weather  # noqa: E402
 from src.data.turbine_db import get_turbine  # noqa: E402
 from src.models import windfm_wrapper as W  # noqa: E402
 from src.pipeline import predictor as P  # noqa: E402
-
-
-def _git(*args: str) -> str:
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True).stdout.strip()
 
 
 def _timed_predict(args, n: int, seed: int, device: str) -> dict:
@@ -145,8 +142,7 @@ def main() -> None:
                               capture_output=True, text=True).stdout.strip()
     record = {
         "command": "python " + " ".join(sys.argv),
-        "git_commit": _git("rev-parse", "HEAD"),
-        "git_dirty": bool(_git("status", "--porcelain", "--untracked-files=no")),
+        **ev.git_state(),
         "what_is_timed": "src.pipeline.predictor.predict() for one 168-hour forecast: model load, "
                          "feature preparation, WindFM sampling, post-processing, live elevation "
                          "lookup. Weather is fetched once and reused (fetch time below).",

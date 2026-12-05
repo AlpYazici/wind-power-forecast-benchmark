@@ -48,11 +48,9 @@ its results on the same windows):
 """
 
 import argparse
-import hashlib
 import json
 import platform
 import shlex
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -349,7 +347,7 @@ def _attach_measured(records: list[dict], measured: dict, pred_horizons: list[in
         s = stored[(r["turbine"], r["origin"])]
         for h in map(str, pred_horizons):
             for kind in ("abs_err_sum", "sq_err_sum"):
-                for m in ("persistence", "climatology", "climatology_median", "blend"):
+                for m in ev.BASELINES:
                     max_diff = max(max_diff, abs(r[h][kind][m] - s[h][kind][m]))
                 r[h][kind]["windfm_measured"] = s[h][kind]["windfm"]
             r[h]["crps_sum"]["windfm_measured"] = s[h]["crps_sum"]["windfm"]
@@ -384,10 +382,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--weather_cache", type=str, default=str(WEATHER_CACHE_DIR.relative_to(PROJECT_ROOT)))
     parser.add_argument("--output_dir", type=str, required=True)
     return parser.parse_args()
-
-
-def _git(*args: str) -> str:
-    return subprocess.run(["git", *args], cwd=PROJECT_ROOT, capture_output=True, text=True).stdout.strip()
 
 
 def main():
@@ -451,7 +445,7 @@ def main():
             "grid_cell": {k: raw_weather.get(k) for k in ("latitude", "longitude", "elevation")},
             "hub_height_m": spec.hub_height_m,
             "cache_file": str(cache_path.relative_to(PROJECT_ROOT)),
-            "cache_sha256": hashlib.sha256(cache_path.read_bytes()).hexdigest(),
+            "cache_sha256": ev.file_sha256(cache_path),
             "n_hours": int(len(weather_df)),
             "n_missing_values": int(weather_df.drop(columns=["power"]).isna().sum().sum()),
         },
@@ -467,8 +461,7 @@ def main():
             "numpy": np.__version__,
             "pandas": pd.__version__,
             "machine": platform.machine(),
-            "git_commit": _git("rev-parse", "HEAD"),
-            "git_dirty": bool(_git("status", "--porcelain", "--untracked-files=no")),
+            **ev.git_state(),
         },
         "results": results,
         "protocol": protocol,

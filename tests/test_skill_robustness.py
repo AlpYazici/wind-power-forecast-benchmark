@@ -39,7 +39,7 @@ def _results_file(folder: Path, seed: int, datasets=("farm",)) -> str:
         origin = t0 + pd.Timedelta(hours=240 + 100 * i)
         record = {"turbine": f"T{i % 3}", "origin": origin.isoformat(), "block": (240 + 100 * i) // 336}
         for h in ("24", "168"):
-            methods = ["windfm", *sr.BASELINES]
+            methods = ["windfm", *sr.ev.BASELINES]
             record[h] = {
                 "abs_err_sum": {m: float(rng.uniform(5, 20)) for m in methods},
                 "sq_err_sum": {m: float(rng.uniform(5, 20)) for m in methods},
@@ -66,7 +66,7 @@ def test_measured_files_alone_give_the_measured_comparisons():
     assert out["files"] == {"measured": files, "app": []}
     assert list(out["errors_mw"]) == ["windfm_measured"]
     assert all(label.startswith("windfm_measured vs ") for label in out["skill"])
-    assert len(out["skill"]) == len(sr.BASELINES) + 1
+    assert len(out["skill"]) == len(sr.ev.BASELINES) + 1
     pooled = out["skill"]["windfm_measured vs blend"]["168"]["mae"]["pooled_over_seeds"]
     assert "per_turbine_n_positive_of_3" in pooled
     assert "app_clip" not in out["what"]

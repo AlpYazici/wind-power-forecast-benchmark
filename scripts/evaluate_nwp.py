@@ -54,7 +54,6 @@ evaluate_app.py, the runs are cached in the same folder):
 """
 
 import argparse
-import hashlib
 import json
 import platform
 import shlex
@@ -100,7 +99,6 @@ SKILL_REFS = {
     "nwp_empirical": ["persistence", "blend"],
 }
 CRPS_SKILL_REFS = {"windfm": NWP, "windfm_app_clip": NWP}
-BASELINES = ["persistence", "climatology", "climatology_median", "blend"]
 
 
 # ---------------------------------------------------------------------------
@@ -226,7 +224,7 @@ def score(
             err = {m: y[: int(h)] - pt[: int(h)] for m, pt in points.items()}
             abs_sum = {m: float(np.abs(e).sum()) for m, e in err.items()}
             sq_sum = {m: float((e ** 2).sum()) for m, e in err.items()}
-            for m in BASELINES:
+            for m in ev.BASELINES:
                 max_diff = max(max_diff, abs(abs_sum[m] - w[h]["abs_err_sum"][m]),
                                abs(sq_sum[m] - w[h]["sq_err_sum"][m]))
             stored = {"windfm": w, "windfm_app_clip": None if app is None else app[key]}
@@ -374,10 +372,6 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def main():
     args = parse_args()
     info = ev.DATASET_REGISTRY[args.dataset]
@@ -460,13 +454,13 @@ def main():
             "runs_requested_not_archived": sorted(i.isoformat() for i, r in runs.items() if r.get("error")),
             "windows": issued,
             "windows_without_forecast": not_issued,
-            "cache_files_sha256": {str(f.relative_to(PROJECT_ROOT)): _sha256(f)
+            "cache_files_sha256": {str(f.relative_to(PROJECT_ROOT)): ev.file_sha256(f)
                                    for f in (run_path(lat, lon, i, cache_dir) for i in used)},
         },
         "archive": {
             "source": "Open-Meteo Historical Weather API (archive), the request of scripts/evaluate_app.py",
             "cache_file": str(archive_path.relative_to(PROJECT_ROOT)),
-            "cache_sha256": _sha256(archive_path),
+            "cache_sha256": ev.file_sha256(archive_path),
         },
         "power_curves": {
             "library": {"type": spec.power_curve_type, "source": spec.power_curve_source,
@@ -487,8 +481,7 @@ def main():
             "numpy": np.__version__,
             "pandas": pd.__version__,
             "machine": platform.machine(),
-            "git_commit": ea._git("rev-parse", "HEAD"),
-            "git_dirty": bool(ea._git("status", "--porcelain", "--untracked-files=no")),
+            **ev.git_state(),
         },
         "results": results,
         "windows": records,

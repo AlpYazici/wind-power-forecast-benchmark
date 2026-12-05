@@ -251,7 +251,7 @@ class TestScore:
                         # a point forecast's CRPS is its absolute error
                         assert r[h]["crps_sum"][f"{prefix}_{name}"] == r[h]["abs_err_sum"][f"{prefix}_{name}"]
                 for kind in ("abs_err_sum", "sq_err_sum"):
-                    for m in ("windfm", *EN.BASELINES):
+                    for m in ("windfm", *EN.ev.BASELINES):
                         np.testing.assert_allclose(r[h][kind][m], stored[h][kind][m], rtol=1e-12)
         mae = sum(r["168"]["abs_err_sum"]["nwp_library"] for r in records) / (2 * H)
         np.testing.assert_allclose(results["168"]["methods"]["nwp_library"]["mae"], mae, rtol=1e-12)

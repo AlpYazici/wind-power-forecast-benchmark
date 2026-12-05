@@ -48,7 +48,6 @@ if str(PROJECT_ROOT / "scripts") not in sys.path:
 
 import evaluate as ev  # noqa: E402
 
-BASELINES = ["persistence", "climatology", "climatology_median", "blend"]
 BLOCK_DAYS = [14, 28, 42]
 
 # (label, model source, model key, reference source, reference key, kinds)
@@ -57,9 +56,9 @@ BLOCK_DAYS = [14, 28, 42]
 POINT = (("mae", "abs_err_sum", False), ("rmse", "sq_err_sum", True))
 CRPS = (("crps", "crps_sum", False),)
 COMPARISONS = (
-    [(f"windfm_measured vs {b}", "measured", "windfm", "measured", b, POINT) for b in BASELINES]
+    [(f"windfm_measured vs {b}", "measured", "windfm", "measured", b, POINT) for b in ev.BASELINES]
     + [("windfm_measured vs climatological distribution", "measured", "windfm", "measured", "climatology", CRPS)]
-    + [(f"app_clip vs {b}", "app", "windfm_app_clip", "app", b, POINT) for b in BASELINES]
+    + [(f"app_clip vs {b}", "app", "windfm_app_clip", "app", b, POINT) for b in ev.BASELINES]
     + [("app_clip vs climatological distribution", "app", "windfm_app_clip", "app", "climatology", CRPS)]
     + [("windfm_weather vs windfm_measured", "app", "windfm_weather", "measured", "windfm", POINT + CRPS)]
 )

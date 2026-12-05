@@ -85,11 +85,10 @@ METHODS = {  # key in the per-window records -> name in the tables
     "nwp_library": "NWP forecast → library curve",
     "nwp_empirical": "NWP forecast → empirical curve",
 }
-BASELINES = ["persistence", "climatology", "climatology_median", "blend"]
-POINT_METHODS = ["windfm", "windfm_app_clip", *BASELINES]
+POINT_METHODS = ["windfm", "windfm_app_clip", *ev.BASELINES]
 NWP = ["nwp_library", "nwp_empirical"]
 # (reference, metric); the CRPS reference "climatology" is the climatological distribution
-COMPARISONS = [(b, m) for b in BASELINES for m in ("mae", "rmse")] + [("climatology", "crps")]
+COMPARISONS = [(b, m) for b in ev.BASELINES for m in ("mae", "rmse")] + [("climatology", "crps")]
 NWP_COMPARISONS = [(n, m) for n in NWP for m in ("mae", "rmse", "crps")]
 KIND = {"mae": ("abs_err_sum", False), "rmse": ("sq_err_sum", True), "crps": ("crps_sum", False)}
 TOLERANCE = 1e-9

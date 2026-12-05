@@ -27,8 +27,10 @@ Usage examples:
 """
 
 import argparse
+import hashlib
 import json
 import shlex
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -244,6 +246,10 @@ def turbine_windows(
         offset = round(turb_idx * stride / len(turbine_ids))
         positions, n_grid = select_windows(turb_df, t0, lookback, horizon, stride, offset)
         yield turb_id, turb_df, offset, positions, n_grid
+
+
+# The point forecasts of baseline_points, in the order the result files list them.
+BASELINES = ["persistence", "climatology", "climatology_median", "blend"]
 
 
 def baseline_points(context_power: np.ndarray, ref: dict | None, horizon: int) -> dict:
@@ -722,6 +728,20 @@ def parse_args() -> argparse.Namespace:
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+
+def git_state() -> dict:
+    """The repository's HEAD commit and whether tracked files differ from it,
+    as recorded in the environment block of the result files."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=PROJECT_ROOT, capture_output=True, text=True).stdout.strip()
+    return {"git_commit": git("rev-parse", "HEAD"),
+            "git_dirty": bool(git("status", "--porcelain", "--untracked-files=no"))}
+
+
+def file_sha256(path: Path) -> str:
+    """Hex SHA-256 of a file's bytes, recorded for each cached input file."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
 
 def _relative_to_root(path: Path) -> str:
     """Path as stored in the results file: relative to the project root when
