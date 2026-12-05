@@ -123,7 +123,7 @@ the first 30 of them.
 | Persistence (last measured hour, repeated) | 0.479 (20.8%) | 0.557 (24.2%) | 0.600 (26.1%) | 0.646 (28.1%) |
 | Climatology (turbine's 2019 mean) | 0.576 (25.0%) | 0.573 (24.9%) | 0.575 (25.0%) | 0.572 (24.9%) |
 | Persistence-to-climatology blend | 0.459 (20.0%) | 0.504 (21.9%) | 0.527 (22.9%) | 0.549 (23.9%) |
-| Weather only: archive wind of the forecast hours through the power curve (upper bound, not a forecast) | 0.251 (10.9%) | 0.250 (10.9%) | 0.251 (10.9%) | 0.250 (10.9%) |
+| Weather only: archive wind of the forecast hours through the power curve (approximate upper bound, not a forecast) | 0.251 (10.9%) | 0.250 (10.9%) | 0.251 (10.9%) | 0.250 (10.9%) |
 
 **Root mean squared error, MW:**
 
@@ -134,13 +134,15 @@ the first 30 of them.
 | Persistence | 0.710 | 0.792 | 0.840 | 0.884 |
 | Climatology (2019 mean) | 0.698 | 0.698 | 0.702 | 0.697 |
 | Persistence-to-climatology blend | 0.589 | 0.634 | 0.658 | 0.675 |
-| Weather only (upper bound, not a forecast) | 0.392 | 0.386 | 0.387 | 0.389 |
+| Weather only (approximate upper bound, not a forecast) | 0.392 | 0.386 | 0.387 | 0.389 |
 
 The blend is a standard reference for wind power forecasts
 (climatology + ρ(k) × (last value − climatology), with ρ(k) the lag-k
 autocorrelation of the turbine's 2019 power). The weather-only row uses
-analysed wind of the forecast hours, which no forecast has; a real 1–7 day
-wind forecast would be expected to do worse.
+analysed wind of the forecast hours, which no forecast has. It is only an
+approximate upper bound: at Kelmarsh and Penmanshiel an issued forecast
+through the library curve did better than the analysed wind from 24 to
+72 h ([docs/evaluation.md](docs/evaluation.md#an-issued-weather-forecast-and-the-app-pipeline-at-kelmarsh-and-penmanshiel)).
 
 **What this shows at Hill of Towie** (skill = 1 − error of WindFM / error
 of the reference; 95% block-bootstrap intervals over forecast windows):

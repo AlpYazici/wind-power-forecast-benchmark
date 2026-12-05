@@ -34,10 +34,11 @@ Methods (the WindFM point forecast is the median of its samples):
                       As in evaluate.py (from measured power).
   archive_wind_curve  The archive wind of the forecast hours through the power
                       curve, no neural network. NOT A FORECAST: it uses the
-                      analysed weather of the forecast hours, so it is an upper
-                      bound for a forecast driven by weather. The same curve
-                      applied to issued weather forecasts is scored by
-                      scripts/evaluate_nwp.py.
+                      analysed weather of the forecast hours. It was meant as an
+                      upper bound for a forecast driven by weather, but issued
+                      forecasts through the same curve, scored by
+                      scripts/evaluate_nwp.py, did better at Kelmarsh and
+                      Penmanshiel from 24 to 72 h, so the bound is approximate.
 
 Usage (from the repository root; needs the parquet files of evaluate.py and
 its results on the same windows):

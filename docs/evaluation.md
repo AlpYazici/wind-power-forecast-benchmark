@@ -353,8 +353,9 @@ here, has 10 m wind forecasts at lead days 1 to 4 on every probed day of
 
 The requests and answers are in
 [`open_meteo_coverage.json`](../outputs/evaluation/app_pipeline_hot2020/open_meteo_coverage.json).
-This is why the weather-driven baseline below uses archive wind and is an
-upper bound.
+This is why the weather-driven baseline below uses archive wind. It was
+meant as an upper bound, but that bound is only approximate
+([below](#an-issued-weather-forecast-and-the-app-pipeline-at-kelmarsh-and-penmanshiel)).
 
 **Turbine and windows.** All 21 turbines are modelled as SWT-2.3-VS-82 at one
 grid cell, so they all get the same weather. The windows, origins, reference
@@ -375,7 +376,7 @@ the same samples.
 | App, no forecast-hour weather | The same samples clipped to [0, 2.3 MW]. It uses no weather of the forecast hours, so it is the fair estimate of the app. |
 | App as coded | Clipped, and set to 0 where the forecast-hour wind is below cut-in (3 m/s) or above cut-out (25 m/s), as `predict()` does. Here that wind is the archive wind; in the live app it is a forecast. So this row is optimistic. The archive wind was below cut-in in 10.8% of the 2020 hours, and in those hours the farm's measured power averaged 0.017 MW. |
 | persistence, climatology, blend | As above, from measured power. |
-| archive wind → power curve | The power curve applied to the archive wind of the forecast hours. This is the calculation the app does for its history. **Not a forecast:** it uses analysed weather of the forecast hours, so it is an upper bound for a forecast driven by weather. A real 1–7 day wind forecast would do worse, and worse still at longer lead times. |
+| archive wind → power curve | The power curve applied to the archive wind of the forecast hours. This is the calculation the app does for its history. **Not a forecast:** it uses analysed weather of the forecast hours, which no forecast has, so it was meant as an upper bound for a forecast driven by weather. At Kelmarsh and Penmanshiel an issued forecast through the library curve did better from 24 to 72 h, so the bound is only approximate ([below](#an-issued-weather-forecast-and-the-app-pipeline-at-kelmarsh-and-penmanshiel)). |
 
 ### Results
 
@@ -392,7 +393,7 @@ MAE in MW (and as a share of the 2.3 MW rating), 216 windows, 21 turbines.
 | climatology (2019 mean) | 0.576 (25.0%) | 0.573 (24.9%) | 0.575 (25.0%) | 0.572 (24.9%) |
 | climatology (2019 median) | 0.546 (23.7%) | 0.546 (23.7%) | 0.551 (23.9%) | 0.542 (23.6%) |
 | blend | 0.459 (20.0%) | 0.504 (21.9%) | 0.527 (22.9%) | 0.549 (23.9%) |
-| archive wind → power curve (upper bound, not a forecast) | 0.251 (10.9%) | 0.250 (10.9%) | 0.251 (10.9%) | 0.250 (10.9%) |
+| archive wind → power curve (approximate upper bound, not a forecast) | 0.251 (10.9%) | 0.250 (10.9%) | 0.251 (10.9%) | 0.250 (10.9%) |
 
 RMSE in MW.
 
@@ -407,7 +408,7 @@ RMSE in MW.
 | climatology (2019 mean) | 0.698 | 0.698 | 0.702 | 0.697 |
 | climatology (2019 median) | 0.758 | 0.760 | 0.766 | 0.755 |
 | blend | 0.589 | 0.634 | 0.658 | 0.675 |
-| archive wind → power curve (upper bound, not a forecast) | 0.392 | 0.386 | 0.387 | 0.389 |
+| archive wind → power curve (approximate upper bound, not a forecast) | 0.392 | 0.386 | 0.387 | 0.389 |
 
 Bands: 5–95% coverage / 25–75% coverage (mean 5–95% width). A calibrated
 band would cover about 86.5% / 48% with 50 samples and about 84% / 47% with
@@ -966,7 +967,7 @@ label (both explained below).
   cancel or add.
   These rows are therefore labelled as analysed weather, not as an upper
   bound. At Hill of Towie, which has no issued forecast, the archive row
-  keeps its upper-bound label, but this shows the bound is approximate.
+  is labelled an approximate upper bound for this reason.
 
 So the defensible sentence is: *at Kelmarsh and Penmanshiel in 2024, an
 ECMWF IFS HRES wind forecast issued 12 h before each window, put through
@@ -1297,8 +1298,7 @@ Skill of the app without forecast-hour weather. The JSON has more pairs.
   days 1–4 (Previous Runs API). It has no 80 m wind, so hub height would
   need an assumed shear exponent; it is a coarse global model; and it does
   not reach 168 h. It was not used, and the archive row stays the
-  comparison there, labelled as an upper bound that, as above, is only
-  approximate.
+  comparison there, labelled an approximate upper bound.
 - **La Haute Borne 2017** has no window that qualifies
   ([above](#la-haute-borne-is-not-scored)); its only archived forecast is
   JMA GSM's 10 m wind at lead days 1–2.
