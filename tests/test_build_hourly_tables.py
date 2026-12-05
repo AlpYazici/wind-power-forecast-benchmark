@@ -57,6 +57,21 @@ def test_table_ends_with_the_last_study_year(two_year_farm):
     assert report["years"]["2024"]["coverage"]["share_present"] == 1.0
 
 
+def test_each_turbine_ends_with_its_last_year():
+    def year_records(farm, year):
+        ends = pd.date_range(f"{year}-01-01 00:10", f"{year + 1}-01-01 00:00", freq="10min")
+        turbines = ["A", "B"] if year == 2023 else ["A"]  # B has no 2024 file
+        return pd.concat([_records(ends, turbine=t) for t in turbines], ignore_index=True)
+
+    cfg = {"rated_mw": 3.0, "years": [2023, 2024]}
+    with mock.patch.dict(study.FARMS, {"synthetic": cfg}), mock.patch.object(bht, "year_records", year_records):
+        table, report = bht.build_farm("synthetic")
+    last = table.groupby("TurbID")["time"].max()
+    assert last["A"] == pd.Timestamp("2024-12-31 23:00", tz=UTC)
+    assert last["B"] == pd.Timestamp("2023-12-31 23:00", tz=UTC)  # not the 2024-01-01 00:00 hour of one record
+    assert report["years"]["2024"]["coverage"]["turbines"] == 1
+
+
 def test_exact_repeats_are_kept_once_and_conflicting_ones_dropped():
     ends = ["2024-01-01 00:10", "2024-01-01 00:20", "2024-01-01 00:30"]
     rec = _records(ends, power=[1.0, 1.0, 1.0])

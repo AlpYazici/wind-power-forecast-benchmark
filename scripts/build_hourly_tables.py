@@ -6,8 +6,9 @@ pooled, exact repeats of a record are kept once, and the records are averaged
 into hours once by scada.hourly_means: the cleaning and hour labels of
 docs/data.md, directions averaged on the circle, and a turbine and period that
 still occur twice (with different values) dropped. Hours missing any feature
-are dropped and nothing is filled. The table ends with the last hour of the
-farm's last study year.
+are dropped and nothing is filled. Each turbine's rows end with the last hour
+of its last year with a file (2022 for Penmanshiel T01-T10, whose 2023 files
+are not used), so no hour is left holding only one year's last record.
 
 Pooling first matters at year ends: the hour labelled 00:00 on 1 January
 holds the last period of one year file and the first five of the next. Exact
@@ -131,7 +132,9 @@ def build_farm(farm: str) -> tuple[pd.DataFrame, dict]:
         "conflicting_repeats_dropped": int(valid.duplicated(subset=["TurbID", "period_end"], keep=False).sum()),
     }
     averaged = hourly_means(records.drop(columns="actual_wind_direction", errors="ignore"), rated_mw)
-    averaged = averaged[averaged["time"] < pd.Timestamp(f"{cfg['years'][-1] + 1}-01-01", tz="UTC")]
+    last_year = {t: year for year in cfg["years"] for t in turbines[year]}
+    end = averaged["TurbID"].map(lambda t: pd.Timestamp(f"{last_year[t] + 1}-01-01", tz="UTC"))
+    averaged = averaged[averaged["time"] < end]
     complete = averaged.dropna().reset_index(drop=True)
     report["hours_missing_each_feature"] = {f: int(n) for f, n in averaged.isna().sum().items() if n}
     report["rows"] = int(len(complete))
