@@ -35,7 +35,7 @@ narrow. Details are in
 
 | Part | Source |
 |---|---|
-| Forecasting model | [WindFM](https://github.com/shiyu-coder/WindFM) (Shi et al., 2025). The code is a git submodule (`WindFM/`); the weights are downloaded from Hugging Face (`NeoQuasar/WindFM`, `NeoQuasar/WindFM-Tokenizer`). The app and the evaluation use the published weights as they are. |
+| Forecasting model | [WindFM](https://github.com/shiyu-coder/WindFM) (Fan et al., 2025). The code is a git submodule (`WindFM/`); the weights are downloaded from Hugging Face (`NeoQuasar/WindFM`, `NeoQuasar/WindFM-Tokenizer`). The app and the evaluation use the published weights as they are. |
 | Weather and elevation | [Open-Meteo](https://open-meteo.com/) forecast API (past 10 days and the next 7), historical archive API and single-runs API (archived forecasts; both for the backtest) and elevation API. No API key. |
 | Power curves | 6 published curves from the Open Energy Database turbine library (ODbL-1.0), 1 curve fitted here to Hill of Towie SCADA, 6 generic placeholders. See [Available turbines](#available-turbines). |
 | Evaluation data | Hill of Towie, Kelmarsh and Penmanshiel wind farm open datasets (Zenodo records 22662930, 16807551 and 16807304, CC-BY-4.0). Not included in the repository. |
@@ -460,13 +460,17 @@ print(f"7-day energy: {sum(result.daily_energy_mwh):.1f} MWh")
 
 ## WindFM
 
-[WindFM](https://github.com/shiyu-coder/WindFM) (Shi et al., 2025) is an
+[WindFM](https://github.com/shiyu-coder/WindFM) (Fan et al., 2025) is an
 8.1M-parameter model for wind power: a BSQ tokenizer (3.96M parameters) and
 an autoregressive transformer (4.1M parameters). It takes six features per
 hour (wind speed in m/s, wind direction in degrees, power in MW, air density
 in kg/m³, temperature in K, pressure in Pa), normalises each input window by
 its own mean and spread, accepts up to 512 hours of context and generates the
 future token by token. WindSight uses it with temperature 1 and top-p 1.
+
+Hang Fan, Yu Shi, Zongliang Fu, Shuo Chen, Wei Wei, Wei Xu and Jian Li
+(2025). WindFM: An Open-Source Foundation Model for Zero-Shot Wind Power
+Forecasting. arXiv:2509.06311.
 
 ## Available turbines
 
