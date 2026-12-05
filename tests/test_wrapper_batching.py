@@ -36,7 +36,7 @@ class TestWrapperBatching:
     def _sample(self, pred_len: int, sample_count: int) -> pd.DataFrame:
         wrapper = object.__new__(W.WindFMWrapper)
         wrapper.model = wrapper.tokenizer = None
-        wrapper.device, wrapper.max_context, wrapper.clip = "cpu", 512, 5.0
+        wrapper.device = "cpu"
         FakePredictor.calls = []
         with mock.patch.object(W, "WindFMPredictor", FakePredictor):
             return wrapper.predict(df=None, x_timestamp=None, y_timestamp=None,

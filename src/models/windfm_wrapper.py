@@ -50,15 +50,8 @@ def select_device(device: str | None = None) -> str:
 class WindFMWrapper:
     """High-level wrapper that owns a WindFM AR model + tokenizer pair."""
 
-    def __init__(
-        self,
-        device: str | None = None,
-        max_context: int = MAX_CONTEXT,
-        clip: float = CLIP,
-    ):
+    def __init__(self, device: str | None = None):
         self.device = select_device(device)
-        self.max_context = max_context
-        self.clip = clip
 
         self.tokenizer: WindFMTokenizer = WindFMTokenizer.from_pretrained(
             str(_DEFAULT_TOKENIZER_PATH)
@@ -106,8 +99,8 @@ class WindFMWrapper:
             model=self.model,
             tokenizer=self.tokenizer,
             device=self.device,
-            max_context=self.max_context,
-            clip=self.clip,
+            max_context=MAX_CONTEXT,
+            clip=CLIP,
         )
 
         batch_size = min(self._SAMPLES_PER_BATCH, pred_len)
