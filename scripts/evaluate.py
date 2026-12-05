@@ -88,13 +88,17 @@ DATASET_REGISTRY = {
         "path": PROJECT_ROOT / "data" / "kelmarsh" / "processed" / "eval.parquet",
         "name": "Kelmarsh",
         "rated_mw": 2.05,
-        "reference_path": None,
+        # Test year 2024, reference year 2023 (docs/data.md), built with
+        # python -m src.data.greenbyte_loader kelmarsh --year 2023 --zips <2023 zip> --out reference.parquet
+        "reference_path": PROJECT_ROOT / "data" / "kelmarsh" / "processed" / "reference.parquet",
     },
     "penmanshiel": {
         "path": PROJECT_ROOT / "data" / "penmanshiel" / "processed" / "eval.parquet",
         "name": "Penmanshiel",
         "rated_mw": 2.05,
-        "reference_path": None,
+        # Turbines T11-T15, test year 2024, reference year 2023 (docs/data.md), built with
+        # python -m src.data.greenbyte_loader penmanshiel --year 2023 --zips <2023 zip> --out reference.parquet
+        "reference_path": PROJECT_ROOT / "data" / "penmanshiel" / "processed" / "reference.parquet",
     },
     "hill_of_towie": {
         "path": PROJECT_ROOT / "data" / "hill_of_towie" / "processed" / "eval.parquet",
