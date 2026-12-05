@@ -16,15 +16,16 @@ could not be scored. In short: given each turbine's own measured
 history, WindFM's mean absolute error one day ahead was significantly lower
 than persistence's only at Hill of Towie. Pooled over the three farms with each
 farm weighted equally, it was significantly lower than persistence's only 3
-and 7 days ahead; it beat climatology up to 3 days ahead, tied a standard
-persistence-to-climatology reference on MAE and lost to that reference on
-RMSE at every horizon. At Kelmarsh and Penmanshiel a plain physical
-forecast, an ECMWF weather forecast issued before each window with its
+and 7 days ahead; it beat climatology on MAE up to 3 days ahead but lost
+to it on RMSE 7 days ahead, tied a standard persistence-to-climatology
+reference on MAE and lost to that reference on RMSE at every horizon. At
+Kelmarsh and Penmanshiel a plain physical forecast, an ECMWF weather forecast issued before each window with its
 hub-height wind put through the power curve, beat WindFM on MAE and RMSE at
 every horizon up to 7 days. The app's own pipeline, which builds WindFM's
 history from weather, had no significantly lower MAE than WindFM on
-measured history at any farm and a significantly higher one at Kelmarsh,
-and its bands are too narrow. Details are in
+measured history at any farm, a significantly higher one at Kelmarsh at
+every horizon and at Penmanshiel 3 days ahead, and its bands are too
+narrow. Details are in
 [How well it works](#how-well-it-works) and
 [docs/evaluation.md](docs/evaluation.md).
 
@@ -191,6 +192,9 @@ block-bootstrap interval decides the verdict) and 5–95% band coverage:
 - **Persistence:** the Hill of Towie advantage did not carry over. WindFM
   ties persistence at every horizon at Kelmarsh; at Penmanshiel it beats
   persistence only at 72 h with seed 0, a tie with a second seed.
+- **Climatology:** at Penmanshiel WindFM never beat the climatological mean
+  on MAE; it lost to it on RMSE at 72 and 168 h and, as a probabilistic
+  forecast, on CRPS against the climatological distribution at 168 h.
 - **Blend:** Kelmarsh's day-ahead MAE win (+0.084, 95% CI +0.007 to +0.159
   over two seeds) is the only MAE win over the blend on the three farms. On
   RMSE WindFM loses to the blend at every horizon at Hill of Towie and
@@ -205,7 +209,7 @@ block-bootstrap interval decides the verdict) and 5–95% band coverage:
 **Against an issued weather forecast.** For 2024 Open-Meteo keeps whole
 ECMWF IFS HRES runs from 14 March on, so Kelmarsh (39 windows) and
 Penmanshiel (35) could also be scored against the usual physical reference:
-the run issued 12 h before each window's origin (leads 12–179 h), its wind
+the run initialised 12 h before each window's origin (leads 12–179 h), its wind
 brought to each turbine's hub height and put through a power curve
 (`scripts/evaluate_nwp.py`). MAE in MW (share of the 2.05 MW rating) on
 those windows:
@@ -254,6 +258,9 @@ the per-farm verdicts, out of the farms with a result):
   that is mostly Hill of Towie. With the farms weighted equally the
   day-ahead and 48 h differences are not significant (24 h: +0.029, 95% CI
   −0.024 to +0.076); WindFM is ahead from 72 h on.
+- **Climatology:** in both weightings WindFM beats it on MAE up to 72 h but
+  loses to it on RMSE at 168 h, as it does at Hill of Towie and Penmanshiel
+  on their own.
 - **Blend:** in both weightings WindFM ties it on MAE and loses to it on
   RMSE at every horizon.
 - **Error level:** WindFM's pooled day-ahead MAE is 19.4% of the rating by
@@ -276,9 +283,10 @@ the per-farm verdicts, out of the farms with a result):
   The app runs for any location Open-Meteo covers, but its accuracy
   elsewhere is unknown.
 - **A plain weather forecast does better.** At Kelmarsh and Penmanshiel an
-  issued ECMWF forecast through the power curve beat WindFM at every
-  horizon, so the app's current use of WindFM, which ignores the forecast
-  weather apart from calm and storm hours, is not the better forecast there.
+  issued ECMWF forecast through the power curve beat WindFM on MAE and
+  RMSE at every horizon, so the app's current use of WindFM, which ignores
+  the forecast weather apart from calm and storm hours, is not the better
+  forecast there.
 - **Conditions favour the app in the Hill of Towie backtest.** The
   SWT-2.3-VS-82 power curve was fitted on 2019 SCADA from the same turbines
   (out-of-sample only in time). The history is archive (analysis) weather,

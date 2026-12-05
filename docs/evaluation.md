@@ -7,8 +7,8 @@ Raw numbers: [`outputs/evaluation/baselines_hot2020/`](../outputs/evaluation/bas
 The same comparison on two more farms, Kelmarsh and Penmanshiel in 2024, is
 in [Two more farms](#two-more-farms-kelmarsh-and-penmanshiel-2024); it does
 not confirm WindFM's advantage over persistence. On those two farms an
-issued weather forecast put through the power curve beats WindFM at every
-horizon
+issued weather forecast put through the power curve beats WindFM on MAE
+and RMSE at every horizon
 ([below](#an-issued-weather-forecast-and-the-app-pipeline-at-kelmarsh-and-penmanshiel)).
 [All farms pooled](#all-farms-pooled) combines the three farms; a fourth,
 La Haute Borne, could not be scored.
@@ -56,8 +56,8 @@ La Haute Borne, could not be scored.
   **loses to it on MAE and RMSE at every horizon** up to 168 h (24 h MAE
   skill −0.50 and −0.47). On CRPS it ties in 12 of the 16 comparisons
   (two farms, two curves, four horizons) and loses in 4. The app's own
-  pipeline was worse than WindFM on measured history at Kelmarsh and no
-  better at Penmanshiel. See
+  pipeline had a higher MAE than WindFM on measured history at Kelmarsh at
+  every horizon and at Penmanshiel at 72 h. See
   [An issued weather forecast](#an-issued-weather-forecast-and-the-app-pipeline-at-kelmarsh-and-penmanshiel).
 
 - **All farms pooled** (312 windows, 69% of them Hill of Towie's): pooled
@@ -916,8 +916,8 @@ label (both explained below).
 
 ### Result
 
-- **The issued forecast beats WindFM at every horizon on both farms.** On
-  the windows that have one (39 of 51 at Kelmarsh, 35 of 45 at
+- **The issued forecast beats WindFM on MAE and RMSE at every horizon on
+  both farms.** On the windows that have one (39 of 51 at Kelmarsh, 35 of 45 at
   Penmanshiel), ECMWF IFS HRES wind through the app's library power curve
   had a day-ahead MAE of 0.217 MW (10.6% of the rating) at Kelmarsh and
   0.288 MW (14.0%) at Penmanshiel. On the same windows WindFM on measured
@@ -970,13 +970,13 @@ label (both explained below).
   is labelled an approximate upper bound for this reason.
 
 So the defensible sentence is: *at Kelmarsh and Penmanshiel in 2024, an
-ECMWF IFS HRES wind forecast issued 12 h before each window, put through
+ECMWF IFS HRES wind forecast initialised 12 h before each window, put through
 the turbine's power curve, had a day-ahead MAE of 10.6% to 14.0% of the
 rating, against 15.9% and 20.7% for WindFM on measured history on the same
 39 and 35 windows. WindFM lost to it on MAE and RMSE at every horizon up to
 7 days, with both curves and both sampling seeds. The app's weather-driven
-pipeline did no better than WindFM on measured history at Penmanshiel and
-worse at Kelmarsh.*
+pipeline did no better than WindFM on measured history at Penmanshiel
+(its MAE was higher at 72 h) and worse at Kelmarsh.*
 
 ### Setup
 
@@ -1180,8 +1180,9 @@ and mean absolute differences in m/s; correlation of the hourly values.
 | Penmanshiel | 7 | 6.68 | 6.04 | 6.24 | 3.22 / 0.30 | 1.25 / 0.90 |
 
 The forecast loses accuracy with lead time; the archive does not, because
-it is not a forecast. At Kelmarsh both model winds lie above the nacelle
-wind, the archive by more. Nacelle anemometers sit behind the rotor and
+it is not a forecast. At Kelmarsh the archive wind lies above the nacelle
+wind on every day shown and the forecast on day 1 and day 3, the archive by
+more. Nacelle anemometers sit behind the rotor and
 usually read lower than the free wind, so part of that offset is expected.
 
 ### The app pipeline on all windows
@@ -1368,7 +1369,8 @@ before its first run.
   pooled by window and 8% to 13% higher with equal farm weights. At 168 h it
   loses at all 3 scored farms.
 - **Probabilistic:** WindFM's CRPS beats the climatological distribution at
-  24 and 48 h in both weightings and ties at 168 h (−0.007 and −0.030),
+  24 and 48 h in both weightings. At 72 h it beats it pooled by window and
+  ties with equal farm weights, and at 168 h it ties (−0.007 and −0.030),
   where Penmanshiel loses.
 - **Issued weather forecast** (Kelmarsh and Penmanshiel, the 74 windows
   that have one): WindFM **loses on MAE and RMSE at every horizon**, at both
@@ -1388,10 +1390,11 @@ So the defensible sentence over the farms is: *on measured history, over
 the three farms that could be scored, WindFM's day-ahead MAE was not
 significantly lower than persistence's with each farm weighted equally
 (skill +0.03, 95% CI −0.02 to +0.08); it was lower at 72 and 168 h. It beat
-a climatological mean up to 72 h, never beat the persistence-to-climatology
-blend on MAE, lost to it on RMSE at every horizon, and at the two farms with
-an archived weather forecast lost to that forecast on MAE and RMSE at every
-horizon.*
+a climatological mean on MAE up to 72 h but lost to it on RMSE at 168 h; it
+did not beat the persistence-to-climatology blend on MAE when pooled (only
+at Kelmarsh at 24 h), lost to it on RMSE at every horizon, and at the two
+farms with an archived weather forecast lost to that forecast on MAE and
+RMSE at every horizon.*
 
 ### Method
 

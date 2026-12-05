@@ -372,9 +372,9 @@ def claims() -> list[tuple[str, str]]:
                 for k, v in x["non_null"].items() if k.startswith("wind_speed_10m_previous") and v}
         return f"{min(days)}–{max(days)}"
 
-    def days(ref, w):
-        """Horizons in days at which WindFM's pooled MAE skill beats *ref*."""
-        return [int(h) // 24 for h in HORIZONS if ps("all_windows", ref, "mae", h, w)["verdict"] == "beats"]
+    def days(ref, w, metric="mae", verdict="beats"):
+        """Horizons in days at which WindFM's pooled *metric* skill against *ref* has *verdict*."""
+        return [int(h) // 24 for h in HORIZONS if ps("all_windows", ref, metric, h, w)["verdict"] == verdict]
 
     n = {x: M[x]["24"]["n_windows"] for x in M}
     nf = {"kelmarsh": KN["24"]["n_windows"], "penmanshiel": PN["24"]["n_windows"]}
@@ -542,7 +542,7 @@ def claims() -> list[tuple[str, str]]:
         f"(Kelmarsh: {f(mae(KN, '24', 'archive_library'))}\n  against {f(mae(KN, '24', 'nwp_library'))} MW at 24 h)",
         "(Kelmarsh, day 1: archive {archive:.2f} m/s, forecast {forecast:.2f} m/s, nacelle\n  "
         "{nacelle:.2f} m/s)".format(**nwp("kelmarsh")["wind_vs_nacelle"]["1"]["mean_ms"]),
-        f"forecast issued {lead['min']} h before each window",
+        f"forecast initialised {lead['min']} h before each window",
         f"day-ahead MAE of {mae_pct(KN, '24', 'nwp_library')} to {mae_pct(PN, '24', 'nwp_library')} of the\nrating, "
         f"against {mae_pct(KN, '24', 'windfm')} and {mae_pct(PN, '24', 'windfm')} for WindFM",
         f"on the same\n{nf['kelmarsh']} and {nf['penmanshiel']} windows",
@@ -652,7 +652,7 @@ def claims() -> list[tuple[str, str]]:
         f"its RMSE is {neg_pcts(rmse_blend['by_window'])} higher\n  pooled by window and "
         f"{neg_pcts(rmse_blend['farm_average'])} higher with equal farm weights",
         f"loses at all {farms_of('blend', 'rmse', '168', 'loses')} scored farms",
-        f"ties at 168 h ({s(ps('all_windows', 'climatology', 'crps', '168', 'by_window')['skill'])} and "
+        f"at 168 h it ties ({s(ps('all_windows', 'climatology', 'crps', '168', 'by_window')['skill'])} and "
         f"{s(ps('all_windows', 'climatology', 'crps', '168', 'farm_average')['skill'])})",
         f"(Kelmarsh and Penmanshiel, the {PO['n_windows_with_issued_forecast']['total']} windows",
         f"day-ahead MAE is\n  {nwp_err['24']['windfm']['by_window']:.1f}% of the rating against "
@@ -684,12 +684,18 @@ def claims() -> list[tuple[str, str]]:
     app_n30 = [x for farm in FARMS for x in cov90(app(farm)["results"], "windfm_app_n30")]
     clip_gain = [1 - HA[h]["methods"]["windfm_app"]["mae"] / HA[h]["methods"]["windfm_app_clip"]["mae"]
                  for h in HORIZONS]
+    assert all(app_vs_measured(KA, h)["verdict"] == "loses" for h in HORIZONS)
     add(R,
         f"Hill of\nTowie (Scotland, {H['24']['n_turbines']} turbines, 2020), Kelmarsh (England, "
         f"{K['24']['n_turbines']} turbines, 2024) and\nPenmanshiel (Scotland, {P['24']['n_turbines']} turbines, 2024)",
         "only {}\nand {} days ahead".format(*days("persistence", "farm_average")),
-        "it beat climatology up to {} days ahead".format(
+        "it beat climatology on MAE up to {} days ahead".format(
             max(set(days("climatology", "by_window")) & set(days("climatology", "farm_average")))),
+        "but lost to it on RMSE {} days ahead".format(one_value(
+            set(days("climatology", "by_window", "rmse", "loses"))
+            & set(days("climatology", "farm_average", "rmse", "loses")))),
+        "at Kelmarsh at every horizon and at Penmanshiel {} days ahead".format(one_value(
+            int(h) // 24 for h in HORIZONS if app_vs_measured(PA, h)["verdict"] == "loses")),
         "In the backtests below it held {} at Hill of Towie,\n{} at Kelmarsh and {} at Penmanshiel.".format(
             *(pct_range(cov90(r, "windfm_app_n30")) for r in (HA, KA, PA))),
         f"on Kelmarsh ({K['24']['n_turbines']} Senvion MM92, {rated['kelmarsh']:g} MW)",
@@ -698,7 +704,7 @@ def claims() -> list[tuple[str, str]]:
         f"With {n['kelmarsh']} and {n['penmanshiel']} windows the intervals",
         f"runs from {day_month(first_run)} on, so Kelmarsh ({nf['kelmarsh']} windows) and\n"
         f"Penmanshiel ({nf['penmanshiel']})",
-        f"the run issued {lead['min']} h before each window's origin (leads {lead['min']}–{last_lead} h)",
+        f"the run initialised {lead['min']} h before each window's origin (leads {lead['min']}–{last_lead} h)",
         f"(share of the {rated['kelmarsh']:g} MW rating) on",
         f"it ties in {crps_verdicts.count('tie')} of {len(crps_verdicts)} comparisons and loses in "
         f"{crps_verdicts.count('loses')}.",
