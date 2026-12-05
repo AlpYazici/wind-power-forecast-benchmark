@@ -15,12 +15,19 @@ import argparse
 import json
 from pathlib import Path
 
-BASELINES = {
+METHOD_NAMES = {  # result key -> row name in the tables of docs/evaluation.md
+    "windfm": "WindFM, measured history",
+    "windfm_app_clip": "App, no forecast-hour weather",
     "persistence": "persistence",
     "climatology": "climatology",
     "climatology_median": "climatology (median)",
     "blend": "blend",
+    "nwp_library": "NWP forecast → library curve",
+    "nwp_empirical": "NWP forecast → empirical curve",
+    "archive_library": "archive wind → library curve (analysed weather, not a forecast)",
+    "archive_empirical": "archive wind → empirical curve (analysed weather, not a forecast)",
 }
+BASELINES = {k: METHOD_NAMES[k] for k in ("persistence", "climatology", "climatology_median", "blend")}
 
 
 def signed(x: float, digits: int = 3) -> str:

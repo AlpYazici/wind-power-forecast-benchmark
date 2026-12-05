@@ -75,18 +75,9 @@ COVERAGE = f"{OUT}/farm_data/coverage.json"
 NOT_SCORED = {"la_haute_borne": "La Haute Borne"}
 JOINT_STRATA = [["hill_of_towie"], ["kelmarsh", "penmanshiel"]]
 
-METHODS = {  # key in the per-window records -> name in the tables
-    "windfm": "WindFM, measured history",
-    "windfm_app_clip": "App, no forecast-hour weather",
-    "persistence": "persistence",
-    "climatology": "climatology",
-    "climatology_median": "climatology (median)",
-    "blend": "blend",
-    "nwp_library": "NWP forecast → library curve",
-    "nwp_empirical": "NWP forecast → empirical curve",
-}
 POINT_METHODS = ["windfm", "windfm_app_clip", *ev.BASELINES]
 NWP = ["nwp_library", "nwp_empirical"]
+METHODS = {m: et.METHOD_NAMES[m] for m in POINT_METHODS + NWP}  # key in the per-window records -> table name
 # (reference, metric); the CRPS reference "climatology" is the climatological distribution
 COMPARISONS = [(b, m) for b in ev.BASELINES for m in ("mae", "rmse")] + [("climatology", "crps")]
 NWP_COMPARISONS = [(n, m) for n in NWP for m in ("mae", "rmse", "crps")]
@@ -239,11 +230,6 @@ def resampled_sums(sums: dict, blocks: dict, strata: list[list[str]], seed: int)
     return np.stack([out[f] for f in sums], axis=1)
 
 
-def verdict(lo: float, hi: float) -> str:
-    """"beats" if the whole 95% skill interval is above 0, "loses" if below, else "tie"."""
-    return "beats" if lo > 0 else ("loses" if hi < 0 else "tie")
-
-
 def pooled_skill(farms: dict, windows_key: str, h: str, ref: str, metric: str, strata, seed: int) -> dict:
     """WindFM's skill against *ref*, pooled by window and as a farm average, with 95% intervals."""
     sums = {f: normalised(d[windows_key], h, metric, ["windfm", ref], d["rated_mw"]) for f, d in farms.items()}
@@ -254,7 +240,7 @@ def pooled_skill(farms: dict, windows_key: str, h: str, ref: str, metric: str, s
     out = {}
     for name, p, b in zip(("by_window", "farm_average"), point, boot):
         lo, hi = np.percentile(1 - b[:, 0] / b[:, 1], [2.5, 97.5])
-        out[name] = {"skill": float(1 - p[0] / p[1]), "ci95": [float(lo), float(hi)], "verdict": verdict(lo, hi)}
+        out[name] = {"skill": float(1 - p[0] / p[1]), "ci95": [float(lo), float(hi)], "verdict": ev.verdict(lo, hi)}
     return out
 
 

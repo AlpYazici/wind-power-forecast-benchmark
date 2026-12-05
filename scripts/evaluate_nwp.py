@@ -311,20 +311,6 @@ def wind_check(df: pd.DataFrame, records: list[dict], nwp_wind: dict, archive_wi
 # Tables for docs/evaluation.md
 # ---------------------------------------------------------------------------
 
-METHOD_NAMES = {
-    "windfm": "WindFM, measured history",
-    "windfm_app_clip": "App, no forecast-hour weather",
-    "persistence": "persistence",
-    "climatology": "climatology",
-    "climatology_median": "climatology (median)",
-    "blend": "blend",
-    "nwp_library": "NWP forecast → library curve",
-    "nwp_empirical": "NWP forecast → empirical curve",
-    "archive_library": "archive wind → library curve (analysed weather, not a forecast)",
-    "archive_empirical": "archive wind → empirical curve (analysed weather, not a forecast)",
-}
-
-
 def markdown_tables(results: dict) -> list[str]:
     """MAE and RMSE of every method, and the skill table, as in docs/evaluation.md."""
     horizons = list(results)
@@ -334,7 +320,7 @@ def markdown_tables(results: dict) -> list[str]:
     error_tables = []
     for metric in ("mae", "rmse"):
         rows = [head, rule]
-        for m, name in METHOD_NAMES.items():
+        for m, name in et.METHOD_NAMES.items():
             if m in first:
                 cells = [f"{results[h]['methods'][m][metric]:.3f} ({results[h]['methods'][m][metric + '_pct_rated']:.1f}%)"
                          for h in horizons]
@@ -349,7 +335,7 @@ def markdown_tables(results: dict) -> list[str]:
             for metric in by_metric:
                 cells = (f"{et.skill_cell(s)} {s['verdict']}"
                          for s in (results[h]["skill"][model][ref][metric] for h in horizons))
-                rows.append(f"| {METHOD_NAMES[model]} vs {METHOD_NAMES[ref]} "
+                rows.append(f"| {et.METHOD_NAMES[model]} vs {et.METHOD_NAMES[ref]} "
                             f"| {metric.upper()} | " + " | ".join(cells) + " |")
     return error_tables + ["\n".join(rows)]
 

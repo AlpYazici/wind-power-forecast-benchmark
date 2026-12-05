@@ -88,11 +88,6 @@ def f(x: float, digits: int = 3) -> str:
     return f"{x:.{digits}f}".replace("-", "−")
 
 
-def pct(x: float, digits: int = 1) -> str:
-    """A fraction as a percentage."""
-    return f"{100 * x:.{digits}f}%"
-
-
 def cell(skill: dict) -> str:
     """A skill table cell: "+0.123 [+0.050, +0.190]"."""
     return et.skill_cell(skill)
@@ -148,7 +143,7 @@ def app_lines(farm: str) -> list[str]:
                 cells = [f"**{c}**" for c in cells]
             out.append(f"| {name} | {label} | " + " | ".join(cells) + " |")
     for m in ("windfm_measured", "windfm_app_clip", "windfm_app_n30"):
-        cells = [f"{pct(r['coverage_90'])} / {pct(r['coverage_50'])} ({r['pi_width_90']:.2f} MW)"
+        cells = [f"{et.pct(r['coverage_90'])} / {et.pct(r['coverage_50'])} ({r['pi_width_90']:.2f} MW)"
                  for r in (res[h]["methods"][m] for h in HORIZONS)]
         out.append(f"| {name} | {APP_METHODS[m].strip('*')} | " + " | ".join(cells) + " |")
     for ref, by_metric in res["24"]["skill"]["windfm_app_clip"].items():
@@ -216,7 +211,7 @@ def readme_farm_lines() -> list[str]:
         for ref in ("persistence", "climatology", "blend"):
             cells.append(" / ".join(f"{s(r[h]['skill'][ref]['mae']['skill'])} {r[h]['skill'][ref]['mae']['verdict']}"
                                     for h in ("24", "168")))
-        cells.append(span([r[h]["coverage_90"] for h in HORIZONS], lambda x: pct(x)[:-1]) + "%")
+        cells.append(span([r[h]["coverage_90"] for h in HORIZONS], lambda x: et.pct(x)[:-1]) + "%")
         out.append(f"| {name} {year} ({n}) | " + " | ".join(cells) + " |")
     return out
 

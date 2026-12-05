@@ -340,6 +340,11 @@ def predict_window(
 # Skill against a baseline
 # ---------------------------------------------------------------------------
 
+def verdict(lo: float, hi: float) -> str:
+    """"beats" if the whole 95% skill interval is above 0, "loses" if below, else "tie"."""
+    return "beats" if lo > 0 else ("loses" if hi < 0 else "tie")
+
+
 def summarize_skill(
     model_sums: np.ndarray,
     ref_sums: np.ndarray,
@@ -371,7 +376,7 @@ def summarize_skill(
     return {
         "skill": stat([model_sums.sum(), ref_sums.sum()]),
         "ci95": [float(lo), float(hi)],
-        "verdict": "beats" if lo > 0 else ("loses" if hi < 0 else "tie"),
+        "verdict": verdict(lo, hi),
         "per_turbine": {
             "min": float(per_turbine.min()),
             "median": float(np.median(per_turbine)),
