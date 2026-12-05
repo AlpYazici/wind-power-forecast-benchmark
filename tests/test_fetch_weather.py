@@ -89,6 +89,14 @@ def test_select_runs_takes_the_newest_run_issued_7_h_before_the_origin():
     assert summary["runs_requested_not_held"]["between_held_runs"] == []
 
 
+def test_select_runs_of_the_dense_grid_needs_one_run_a_day():
+    with mock.patch.object(fw, "fetch_run", _runs_from(pd.Timestamp("2024-03-14 00:00", tz="UTC"))):
+        selected, runs = fw.select_runs("penmanshiel", "test_dense")
+    assert selected["init"].notna().all()
+    assert (selected["origin"] - selected["init"] == 12 * H).all()
+    assert len(runs) == selected["origin"].nunique() == 286
+
+
 def test_difference_stats_by_lead_day_and_wrapped_directions():
     origin = pd.Timestamp("2024-06-02 00:00", tz="UTC")
     init = origin - 12 * H

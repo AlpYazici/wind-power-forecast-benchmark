@@ -76,6 +76,26 @@ def test_test_grid_is_evaluate_py_grid(farm):
     assert sorted(expected) == sorted(zip(grid["turbine"], grid["origin"]))
 
 
+@pytest.mark.parametrize("farm,split,first,days", [
+    ("kelmarsh", "test_dense", "2024-03-15", 286), ("penmanshiel", "test_dense", "2024-03-15", 286),
+    ("hill_of_towie", "test_dense", "2024-03-15", 286), ("hill_of_towie", "confirmation_dense", "2025-01-11", 349)])
+def test_dense_grids_have_one_00_utc_origin_a_day_shared_by_the_turbines(farm, split, first, days):
+    grid = study.grid_origins(farm, split)
+    parent = study.base_split(split)
+    assert sorted(grid["turbine"].unique()) == sorted(study.FARMS[farm]["turbines"][parent])
+    assert (grid["origin"].dt.hour == 0).all()
+    per_turbine = grid.groupby("turbine")["origin"]
+    assert (per_turbine.min() == pd.Timestamp(first, tz="UTC")).all() and (per_turbine.size() == days).all()
+    assert (per_turbine.max() == study.SPLITS[parent][1] - study.EMBARGO_HOURS * H).all()
+    assert (grid["origin"] - study.LOOKBACK_HOURS * H >= study.SPLITS[parent][0]).all()
+
+
+def test_dense_splits_belong_to_the_farms_with_their_parent_split():
+    assert study.farm_splits("kelmarsh") == ["train", "validation", "test", "test_dense"]
+    assert study.farm_splits("hill_of_towie")[-2:] == ["test_dense", "confirmation_dense"]
+    assert set(study.ISSUED_SPLITS) == {"test", "confirmation", "test_dense", "confirmation_dense"}
+
+
 def test_kelmarsh_test_origins_are_those_of_docs_evaluation():
     grid = study.grid_origins("kelmarsh", "test")
     first = grid.groupby("turbine")["origin"].min()

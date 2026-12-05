@@ -7,12 +7,13 @@ LOOKBACK_HOURS (240) of measured history before O and HORIZON_HOURS (168) of
 target from O. Origins come from study.grid_origins: every 24 h per turbine
 for training and validation, evaluate.py's 720 h grid for test and
 confirmation, staggered across turbines, none within 168 h of a split
-boundary. A window is kept only if all 408 of its hours are in the farm's
+boundary; and the dense grids test_dense and confirmation_dense (every 24 h at
+00 UTC for all turbines, from 15 March 2024). A window is kept only if all 408 of its hours are in the farm's
 hourly table (scripts/build_hourly_tables.py).
 
 Columns
   farm, turbine, split, origin (UTC)
-  nwp_init  test and confirmation only: initialisation time of the issued
+  nwp_init  2024 and 2025 splits only: initialisation time of the issued
             ECMWF IFS run whose forecast is the window's weather input
             (evaluate_nwp.issued_forecast on the cache of
             scripts/fetch_weather.py); NaT where Open-Meteo holds no such run,
@@ -88,7 +89,7 @@ def farm_windows(farm: str) -> tuple[pd.DataFrame, dict]:
     hourly = study.read_hourly(farm)
     hours = {t: hour_numbers(g["time"]) for t, g in hourly.groupby("TurbID")}
     frames, counts = [], {}
-    for split in study.FARMS[farm]["turbines"]:
+    for split in study.farm_splits(farm):
         grid = study.grid_origins(farm, split)
         keep = np.zeros(len(grid), dtype=bool)
         for turbine, idx in grid.groupby("turbine").groups.items():
@@ -96,7 +97,7 @@ def farm_windows(farm: str) -> tuple[pd.DataFrame, dict]:
         windows = grid[keep].assign(farm=farm, split=split, nwp_init=pd.NaT)
         counts[split] = {"turbines": int(grid["turbine"].nunique()), "grid_origins": int(len(grid)),
                          "complete_windows": int(len(windows))}
-        if split in ("test", "confirmation"):
+        if split in study.ISSUED_SPLITS:
             windows["nwp_init"] = [issued_init(farm, t, o) for t, o in zip(windows["turbine"], windows["origin"])]
             counts[split]["with_issued_run"] = int(windows["nwp_init"].notna().sum())
         frames.append(windows)

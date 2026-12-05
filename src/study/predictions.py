@@ -34,8 +34,8 @@ COLUMNS = [f"q{round(100 * q):02d}" for q in QUANTILES]
 MEDIAN = COLUMNS[9]
 PREDICTIONS_DIR = study.DATA_DIR / "study" / "processed" / "predictions"
 FROZEN_DIR = study.OUTPUT_DIR / "frozen"
-# Splits scored once, after every design is frozen (docs/study_protocol.md)
-SCORE_ONCE_SPLITS = ("test", "confirmation", "test_dense", "confirmation_dense")
+# Splits scored once, after every design is frozen: those of 2024 and 2025
+SCORE_ONCE_SPLITS = study.ISSUED_SPLITS
 KEYS = ["farm", "turbine", "origin"]
 
 

@@ -77,7 +77,11 @@ def test_farm_windows(synthetic_farm):
     test = windows[windows["split"] == "test"]
     assert (test.loc[test["nwp_init"].notna(), "origin"] - test["nwp_init"].dropna() == 12 * H).all()
     assert (test.loc[test["nwp_init"].isna(), "origin"] < first_run + 72 * H).all()
-    assert windows.loc[windows["split"] != "test", "nwp_init"].isna().all()
+    assert windows.loc[~windows["split"].isin(["test", "test_dense"]), "nwp_init"].isna().all()
+    dense = windows[windows["split"] == "test_dense"]
+    assert counts["test_dense"]["complete_windows"] == len(dense) == 286 * 6
+    # 00 UTC origins from 15 March 2024 use the 12 UTC run of the day before
+    assert (dense["origin"] - dense["nwp_init"] == 12 * H).all()
     assert windows["aeroup"].isna().all()
     assert list(windows.columns) == ["farm", "turbine", "split", "origin", "nwp_init", "aeroup"]
 

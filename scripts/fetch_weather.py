@@ -11,7 +11,8 @@ grid point (FARMS site_lat_lon):
                 and confirmation years are fetched too, only to measure how
                 analysis and issued forecasts differ (below).
   issued runs   Single Runs API. For every origin of the test and confirmation
-                grids (study.grid_origins), the newest run initialised at least
+                grids and of their dense grids (study.grid_origins), the newest
+                run initialised at least
                 7 h before the origin that has wind for all 168 forecast hours,
                 chosen by evaluate_nwp.issued_forecast, the rule of the
                 forecast baseline in docs/evaluation.md.
@@ -52,7 +53,7 @@ from src.data import study  # noqa: E402
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 SINGLE_RUNS_URL = evaluate_nwp.SINGLE_RUNS_URL
 REQUEST_PAUSE_SECONDS = 1.0
-ISSUED_SPLITS = ("test", "confirmation")
+ISSUED_SPLITS = study.ISSUED_SPLITS
 # One day of each source with a longer variable list, to record what it holds.
 PROBE_FARM = "kelmarsh"
 PROBE_VARIABLES = [
@@ -220,13 +221,13 @@ def main() -> None:
             "issued_runs": {}, "issued_minus_analysis": {},
         }
         for split in ISSUED_SPLITS:
-            if split not in cfg["turbines"]:
+            if study.base_split(split) not in cfg["turbines"]:
                 continue
             print(f"{farm}: issued runs for the {split} grid", flush=True)
             selected, runs = select_runs(farm, split)
             report["issued_runs"][split] = run_summary(selected, runs)
             files += [study.run_path(farm, i) for i in sorted(selected["init"].dropna().unique())]
-            year = study.SPLITS[split][0].year
+            year = study.SPLITS[study.base_split(split)][0].year
             rows = comparison_rows(farm, selected, runs, analysis[year])
             report["issued_minus_analysis"][split] = difference_stats(rows)
             cells = {tuple(runs[i][k] for k in ("latitude", "longitude", "elevation"))

@@ -125,9 +125,29 @@ SPLITS = {
 LOOKBACK_HOURS = 240  # measured history before each origin, as in evaluate.py
 HORIZON_HOURS = 168   # forecast hours from the origin on
 EMBARGO_HOURS = 168   # no origin closer than this to a split boundary
+# The dense grids of the secondary test set (docs/study_protocol.md, Changes):
+# the period and turbines of their parent split, an origin every 24 h at
+# 00 UTC shared by all turbines of a farm, none before DENSE_FIRST_ORIGIN (the
+# first 00 UTC origin whose 12 UTC run of the day before Open-Meteo holds).
+DENSE_SPLITS = {"test_dense": "test", "confirmation_dense": "confirmation"}
+DENSE_FIRST_ORIGIN = pd.Timestamp("2024-03-15", tz="UTC")
+# Splits whose weather input is an issued run: 2024 and 2025
+ISSUED_SPLITS = ("test", "confirmation", *DENSE_SPLITS)
 # Hours between one turbine's origins. Test and confirmation use evaluate.py's
 # 720 h grid, so 2024 windows are those of docs/evaluation.md.
-STRIDE_HOURS = {"train": 24, "validation": 24, "test": 720, "confirmation": 720}
+STRIDE_HOURS = {"train": 24, "validation": 24, "test": 720, "confirmation": 720,
+                "test_dense": 24, "confirmation_dense": 24}
+
+
+def base_split(split: str) -> str:
+    """The split whose period and turbines *split* has: itself, or a dense split's parent."""
+    return DENSE_SPLITS.get(split, split)
+
+
+def farm_splits(farm: str) -> list[str]:
+    """Every split with windows at *farm*, dense grids included."""
+    own = list(FARMS[farm]["turbines"])
+    return own + [d for d, parent in DENSE_SPLITS.items() if parent in own]
 
 
 def grid_origins(farm: str, split: str) -> pd.DataFrame:
@@ -139,16 +159,21 @@ def grid_origins(farm: str, split: str) -> pd.DataFrame:
     so the turbines start on different hours or days. The last origin lies
     at least EMBARGO_HOURS before the split ends, so every target hour is in
     the split and no origin is within EMBARGO_HOURS of a split boundary.
+    A dense split (DENSE_SPLITS) has its parent's period and turbines, no
+    stagger, and no origin before DENSE_FIRST_ORIGIN.
 
     Returns a frame with columns turbine and origin (UTC), sorted.
     """
-    start, end = SPLITS[split]
+    start, end = SPLITS[base_split(split)]
     stride = STRIDE_HOURS[split]
-    ids = sorted(FARMS[farm]["turbines"][split])
+    ids = sorted(FARMS[farm]["turbines"][base_split(split)])
     last = end - pd.Timedelta(hours=EMBARGO_HOURS)
     rows = []
     for i, turbine in enumerate(ids):
-        first = start + pd.Timedelta(hours=LOOKBACK_HOURS + round(i * stride / len(ids)))
+        if split in DENSE_SPLITS:
+            first = max(start + pd.Timedelta(hours=LOOKBACK_HOURS), DENSE_FIRST_ORIGIN)
+        else:
+            first = start + pd.Timedelta(hours=LOOKBACK_HOURS + round(i * stride / len(ids)))
         for origin in pd.date_range(first, last, freq=f"{stride}h"):
             rows.append((turbine, origin))
     return pd.DataFrame(rows, columns=["turbine", "origin"])
