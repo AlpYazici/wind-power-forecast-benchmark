@@ -12,11 +12,11 @@ import {
 } from "recharts";
 import type { ForecastTimeStep } from "@/lib/types";
 
-interface WindChartProps {
+interface UncertaintyChartProps {
   data: ForecastTimeStep[];
 }
 
-export default function WindChart({ data }: WindChartProps) {
+export default function UncertaintyChart({ data }: UncertaintyChartProps) {
   // Median power and the 5th-95th percentile spread of the sampled futures, both in kW.
   const chartData = data.map((d) => ({
     time: new Date(d.time).getTime(),

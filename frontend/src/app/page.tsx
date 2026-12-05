@@ -11,7 +11,7 @@ import TurbineSelector from "@/components/TurbineSelector";
 import MetricCards from "@/components/MetricCards";
 import ForecastChart from "@/components/ForecastChart";
 import EnergyChart from "@/components/EnergyChart";
-import WindChart from "@/components/WindChart";
+import UncertaintyChart from "@/components/UncertaintyChart";
 
 const Map = dynamic(() => import("@/components/Map"), { ssr: false });
 
@@ -200,7 +200,7 @@ export default function Home() {
                 dailyEnergy={forecast.daily_energy_mwh}
                 startTime={forecast.forecast[0]?.time || ""}
               />
-              <WindChart data={forecast.forecast} />
+              <UncertaintyChart data={forecast.forecast} />
             </div>
 
             <div className="text-xs text-zinc-400 text-center py-3">
