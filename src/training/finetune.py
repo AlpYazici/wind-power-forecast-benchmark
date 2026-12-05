@@ -38,6 +38,7 @@ if str(_WINDFM_DIR) not in sys.path:
     sys.path.insert(0, str(_WINDFM_DIR))
 
 from model.windfm import WindFM, WindFMTokenizer, calc_time_stamps  # noqa: E402
+from src.data.scada import WINDFM_FEATURES  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -47,8 +48,6 @@ _DEFAULT_TOKENIZER_PATH = _PROJECT_ROOT / "models" / "windfm-tokenizer"
 _DEFAULT_TRAIN_DATA = str(_PROJECT_ROOT / "data" / "sdwpf" / "processed" / "train.parquet")
 _DEFAULT_VAL_DATA = str(_PROJECT_ROOT / "data" / "sdwpf" / "processed" / "val.parquet")
 _DEFAULT_OUTPUT_DIR = _PROJECT_ROOT / "outputs" / "stage1"
-
-FEATURE_COLS = ["wind_speed", "wind_direction", "power", "density", "temperature", "pressure"]
 
 
 # ============================================================================
@@ -107,7 +106,7 @@ class WindFMFinetuneDataset(Dataset):
         with torch.no_grad():
             for tid in turbine_ids:
                 tdf = df[df["TurbID"] == tid].sort_values("time").reset_index(drop=True)
-                features = tdf[FEATURE_COLS].values.astype(np.float32)  # (T, 6)
+                features = tdf[WINDFM_FEATURES].values.astype(np.float32)  # (T, 6)
                 timestamps = pd.to_datetime(tdf["time"])
 
                 n_steps = len(features)

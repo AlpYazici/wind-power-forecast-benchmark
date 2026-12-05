@@ -9,13 +9,10 @@ Resolution: 10-min → resampled to 1-hour
 import pandas as pd
 from pathlib import Path
 
+from src.data.scada import R_D, WINDFM_FEATURES
+
 RAW_PATH = Path("data/sdwpf/raw/sdwpf_full.parquet")
 PROCESSED_DIR = Path("data/sdwpf/processed")
-
-WINDFM_FEATURES = ["wind_speed", "wind_direction", "power", "density", "temperature", "pressure"]
-
-# Gas constant for dry air (J/(kg·K))
-R_D = 287.05
 
 
 def load_raw() -> pd.DataFrame:

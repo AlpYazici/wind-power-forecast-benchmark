@@ -16,18 +16,13 @@ import pandas as pd
 import zipfile
 from pathlib import Path
 
+from src.data.scada import R_D, WINDFM_FEATURES, pressure_from_elevation
+
 RAW_DIR = Path("data/hill_of_towie/raw")
 PROCESSED_DIR = Path("data/hill_of_towie/processed")
 
-WINDFM_FEATURES = ["wind_speed", "wind_direction", "power", "density", "temperature", "pressure"]
-R_D = 287.05
 RATED_POWER_KW = 2300
 AVG_ELEVATION = 350  # Hill of Towie is elevated terrain in Aberdeenshire
-
-
-def pressure_from_elevation(elevation_m: float) -> float:
-    """Barometric formula."""
-    return 101325.0 * (1 - 2.25577e-5 * elevation_m) ** 5.25588
 
 
 def load_metadata() -> dict:

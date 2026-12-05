@@ -20,24 +20,18 @@ import numpy as np
 import pandas as pd
 import requests
 
+from src.data.scada import R_D
+
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-WINDFM_FEATURES = [
-    "wind_speed", "wind_direction", "power",
-    "density", "temperature", "pressure",
-]
-
 HOURLY_VARIABLES = [
     "wind_speed_10m", "wind_speed_80m",
     "wind_direction_10m", "wind_direction_80m",
     "temperature_2m", "surface_pressure",
 ]
-
-# Gas constant for dry air (J/(kg·K))
-R_D = 287.05
 
 # Reference heights for wind shear calculation (metres)
 H_REF_LOW = 10.0

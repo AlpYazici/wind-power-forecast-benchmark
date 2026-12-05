@@ -12,8 +12,6 @@ import numpy as np
 import pandas as pd
 
 from src.api.weather import (
-    WINDFM_FEATURES,
-    R_D,
     air_density,
     wind_shear_exponent,
     extrapolate_wind,
@@ -21,6 +19,7 @@ from src.api.weather import (
     get_elevation,
     _hourly_to_windfm,
 )
+from src.data.scada import R_D, WINDFM_FEATURES
 
 # ---------------------------------------------------------------------------
 # Shared mock data builders

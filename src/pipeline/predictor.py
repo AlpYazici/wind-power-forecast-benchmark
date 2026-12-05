@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 from src.api.weather import fetch_weather, get_elevation
+from src.data.scada import WINDFM_FEATURES
 from src.data.turbine_db import get_turbine, TurbineSpec
 from src.models.windfm_wrapper import WindFMWrapper
 from src.pipeline.synthetic_power import generate_synthetic_power, apply_physical_constraints
@@ -42,11 +43,6 @@ MIN_SAMPLE_COUNT = 20
 TEMPERATURE = 1.0
 TOP_P = 1.0
 PERCENTILES = (5, 25, 50, 75, 95)
-
-WINDFM_FEATURES = [
-    "wind_speed", "wind_direction", "power",
-    "density", "temperature", "pressure",
-]
 
 
 # ---------------------------------------------------------------------------

@@ -3,6 +3,10 @@
 The output matches src/data/hot_loader.py: one row per turbine and hour with
 columns TurbID, time (UTC), wind_speed (m/s), wind_direction (degrees),
 power (MW), density (kg/m3), temperature (K) and pressure (Pa).
+
+This module is also the one home of WINDFM_FEATURES (WindFM's input column
+order), R_D and pressure_from_elevation, which the other loaders, the
+weather client and the app pipeline import from here.
 """
 
 import numpy as np
