@@ -27,9 +27,8 @@ Usage examples:
         --datasets kelmarsh,penmanshiel \
         --pred_horizons 24
 
---datasets is a comma-separated list. Its default is every dataset in
-DATASET_REGISTRY, including sdwpf, whose data is not in the repository, so
-name the datasets to run.
+--datasets is a comma-separated list of DATASET_REGISTRY keys; the default
+is hill_of_towie (the sdwpf data, for one, is not in the repository).
 """
 
 import argparse
@@ -674,7 +673,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--datasets",
         type=str,
-        default=",".join(DATASET_REGISTRY.keys()),
+        default="hill_of_towie",
         help="Comma-separated list of datasets to evaluate. "
              "Available: " + ", ".join(DATASET_REGISTRY.keys()),
     )

@@ -1,7 +1,9 @@
 """Tests for the evaluation window grid in scripts/evaluate.py."""
 
 import importlib.util
+import sys
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import pandas as pd
@@ -70,3 +72,10 @@ def test_saved_model_paths_are_relative_to_project_root():
     root = evaluate.PROJECT_ROOT
     assert evaluate._relative_to_root(root / "models" / "windfm") == "models/windfm"
     assert evaluate._relative_to_root(Path("/elsewhere/windfm")) == "/elsewhere/windfm"
+
+
+def test_default_dataset_is_hill_of_towie():
+    # sdwpf is registered but its data is not in the repository, so a default
+    # of every registered dataset made a plain `python scripts/evaluate.py` fail.
+    with mock.patch.object(sys, "argv", ["evaluate.py"]):
+        assert evaluate.parse_args().datasets == "hill_of_towie"
