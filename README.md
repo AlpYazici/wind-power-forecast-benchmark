@@ -443,6 +443,7 @@ windsight/
 ├── scripts/evaluate.py       # WindFM on measured history vs naive baselines
 ├── scripts/evaluate_app.py   # Backtest of the app's weather-driven pipeline
 ├── scripts/skill_robustness.py  # Skill across sampling seeds and bootstrap block lengths
+├── scripts/evaluation_tables.py # Result tables of docs/evaluation.md from an evaluate.py file
 ├── scripts/fit_power_curve.py   # Empirical SWT-2.3-VS-82 curve from Hill of Towie SCADA
 ├── scripts/time_app_forecast.py # Forecast time and band repeatability vs sample count
 ├── scripts/farm_data_coverage.py   # Hours present and evaluation windows per farm
