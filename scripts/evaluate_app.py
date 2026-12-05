@@ -8,11 +8,14 @@ Open-Meteo weather, turns hub-height wind into power with the turbine's power
 curve and lets WindFM continue that series. This script runs the app's own
 steps (weather._hourly_to_windfm, predictor.prepare_model_inputs,
 predictor.sample_power, predictor.constrain_samples) for past forecast origins
-on the Hill of Towie windows of evaluate.py, and scores them against the
-measured output with the same metrics and baselines. Two things differ from
-the live app: the weather comes from the Open-Meteo historical archive instead
-of the forecast API, and the history is exactly --lookback hours (the live app
-uses 240-263 h).
+on the windows of evaluate.py for one dataset, and scores them against the
+measured output with the same metrics and baselines. The dataset's turbine
+model and site come from evaluate.py's DATASET_REGISTRY; every turbine is
+modelled as that model, with its hub height and power curve from
+data/turbine_specs.json, at the one archive grid cell of the site. Two things
+differ from the live app: the weather comes from the Open-Meteo historical
+archive instead of the forecast API, and the history is exactly --lookback
+hours (the live app uses 240-263 h).
 
 Methods (the WindFM point forecast is the median of its samples):
   windfm_app          The app as coded: every sample clipped to [0, rated] and
@@ -32,11 +35,14 @@ Methods (the WindFM point forecast is the median of its samples):
   archive_wind_curve  The archive wind of the forecast hours through the power
                       curve, no neural network. NOT A FORECAST: it uses the
                       analysed weather of the forecast hours, so it is an upper
-                      bound for a forecast driven by weather. Open-Meteo has no
-                      archived forecasts for this site and year.
+                      bound for a forecast driven by weather.
 
-Usage (from the repository root; needs the parquet files of evaluate.py):
+Usage (from the repository root; needs the parquet files of evaluate.py and
+its results on the same windows):
     python scripts/evaluate_app.py --output_dir outputs/evaluation/app_pipeline_hot2020
+    python scripts/evaluate_app.py --dataset kelmarsh \\
+        --measured_results outputs/evaluation/kelmarsh_2024/results_windfm.json \\
+        --output_dir outputs/evaluation/kelmarsh_2024/app_pipeline
 """
 
 import argparse
@@ -68,10 +74,6 @@ from src.evaluation.metrics import (  # noqa: E402
 from src.models.windfm_wrapper import WindFMWrapper, select_device  # noqa: E402
 from src.pipeline import predictor as P  # noqa: E402
 
-DATASET = "hill_of_towie"
-TURBINE = "Siemens SWT-2.3-VS-82"
-# Mean of the 21 turbine coordinates in Hill_of_Towie_turbine_metadata.csv
-SITE_LAT, SITE_LON = 57.5058, -3.0684
 WEATHER_CACHE_DIR = PROJECT_ROOT / "data" / "open_meteo" / "raw"
 
 # Skill of each model against each reference, where both are available
@@ -174,9 +176,9 @@ def evaluate_app(
     """Score the app pipeline and the baselines on evaluate.py's windows.
 
     *df* and *ref_df* are measured hourly data (evaluation and reference
-    period) as read by evaluate.py. *measured* is an evaluate.py results
-    payload for the same windows; its WindFM errors become the
-    ``windfm_measured`` method.
+    period) as read by evaluate.py. *measured* holds the ``windows`` and
+    ``results`` of an evaluate.py run on the same dataset and windows; its
+    WindFM errors become the ``windfm_measured`` method.
 
     Returns (results by horizon, one record per window, protocol details).
     """
@@ -288,7 +290,7 @@ def evaluate_app(
             "pi_width_90": pi_width(lo, hi),
         })
         if measured is not None:
-            stored = measured["results"][DATASET][str(h)]
+            stored = measured["results"][str(h)]
             methods["windfm_measured"] = {k: stored[k] for k in MEASURED_METRICS}
 
         def sums(kind: str, method: str) -> np.ndarray:
@@ -337,7 +339,7 @@ def _attach_measured(records: list[dict], measured: dict, pred_horizons: list[in
     """Add the WindFM errors of an evaluate.py run (measured history) to
     *records* as ``windfm_measured``, after checking that the run used the same
     windows and gave the same baseline errors."""
-    stored = {(r["turbine"], r["origin"]): r for r in measured["windows"][DATASET]}
+    stored = {(r["turbine"], r["origin"]): r for r in measured["windows"]}
     if sorted(stored) != sorted((r["turbine"], r["origin"]) for r in records):
         raise ValueError("--measured_results was computed on different windows")
     max_diff = 0.0
@@ -360,9 +362,11 @@ def _attach_measured(records: list[dict], measured: dict, pred_horizons: list[in
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Backtest the app's weather-driven WindFM pipeline on Hill of Towie.",
+        description="Backtest the app's weather-driven WindFM pipeline on one wind farm.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
+    parser.add_argument("--dataset", type=str, default="hill_of_towie",
+                        choices=[k for k, v in ev.DATASET_REGISTRY.items() if "turbine_model" in v])
     parser.add_argument("--measured_results", type=str,
                         default="outputs/evaluation/baselines_hot2020/results_windfm.json",
                         help="evaluate.py results on the same windows (WindFM with measured history).")
@@ -390,8 +394,10 @@ def main():
     pred_horizons = [int(h) for h in args.pred_horizons.split(",")]
     output_dir = PROJECT_ROOT / args.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
-    info = ev.DATASET_REGISTRY[DATASET]
-    spec = get_turbine(TURBINE)
+    info = ev.DATASET_REGISTRY[args.dataset]
+    turbine_model = info["turbine_model"]
+    site_lat, site_lon = info["site_lat_lon"]
+    spec = get_turbine(turbine_model)
     if spec.rated_power_kw / 1000.0 != info["rated_mw"]:
         raise ValueError("Turbine spec and dataset registry disagree on rated power")
 
@@ -402,18 +408,19 @@ def main():
     df["time"] = pd.to_datetime(df["time"])
     ref_df = pd.read_parquet(info["reference_path"])
     ref_df["time"] = pd.to_datetime(ref_df["time"])
-    measured = json.loads((PROJECT_ROOT / args.measured_results).read_text())
+    measured_file = json.loads((PROJECT_ROOT / args.measured_results).read_text())
+    measured = {k: measured_file[k][args.dataset] for k in ("windows", "results")}
 
     start, end = df["time"].min().date().isoformat(), df["time"].max().date().isoformat()
     weather_df, raw_weather, cache_path = load_archive_weather(
-        SITE_LAT, SITE_LON, start, end, spec.hub_height_m, PROJECT_ROOT / args.weather_cache
+        site_lat, site_lon, start, end, spec.hub_height_m, PROJECT_ROOT / args.weather_cache
     )
     print(f"Weather: {len(weather_df)} archive hours {start}..{end} from {cache_path.name}")
 
     wrapper = WindFMWrapper(device=device)
     wall_start = time.time()
     results, records, protocol = evaluate_app(
-        df, ref_df, weather_df, wrapper, TURBINE, pred_horizons, args.n_samples,
+        df, ref_df, weather_df, wrapper, turbine_model, pred_horizons, args.n_samples,
         args.app_samples, args.lookback, args.origin_stride, args.seed, measured,
     )
     wall = time.time() - wall_start
@@ -421,9 +428,9 @@ def main():
     payload = {
         "command": shlex.join(["python", "scripts/evaluate_app.py", *sys.argv[1:]]),
         "settings": {
-            "dataset": DATASET,
-            "turbine_model": TURBINE,
-            "site_lat_lon": [SITE_LAT, SITE_LON],
+            "dataset": args.dataset,
+            "turbine_model": turbine_model,
+            "site_lat_lon": [site_lat, site_lon],
             "pred_horizons": pred_horizons,
             "lookback_hours": args.lookback,
             "n_samples": args.n_samples,
@@ -448,8 +455,8 @@ def main():
         },
         "measured_results": {
             "path": args.measured_results,
-            "command": measured["command"],
-            "note": "Read from file, not re-run; computed in an earlier environment (see its provenance.json).",
+            "command": measured_file["command"],
+            "note": "Read from file, not re-run; its environment may differ from this run's.",
         },
         "wall_time_seconds": round(wall, 1),
         "environment": {

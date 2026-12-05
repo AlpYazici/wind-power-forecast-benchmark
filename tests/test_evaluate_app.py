@@ -27,7 +27,7 @@ from src.evaluation.metrics import crps  # noqa: E402
 from src.pipeline.synthetic_power import generate_synthetic_power  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "open_meteo_archive_tiny.json"
-TURBINE = EA.TURBINE
+TURBINE = EA.ev.DATASET_REGISTRY["hill_of_towie"]["turbine_model"]
 SPEC = get_turbine(TURBINE)
 LAT, LON, START, END = 57.5, -3.07, "2020-01-01", "2020-01-10"
 LOOKBACK, STRIDE = 24, 20
@@ -86,7 +86,7 @@ def _run(measured=None):
 
 
 def _measured_payload(records):
-    """An evaluate.py-style payload for the same windows."""
+    """The windows and results of an evaluate.py run on the same windows."""
     windows = []
     for r in records:
         w = copy.deepcopy(r)
@@ -95,7 +95,7 @@ def _measured_payload(records):
                 w[h][kind]["windfm"] = 0.5 * r[h][kind]["windfm_app"]
         windows.append(w)
     results = {str(h): {k: 0.123 for k in EA.MEASURED_METRICS} for h in HORIZONS}
-    return {"windows": {EA.DATASET: windows}, "results": {EA.DATASET: results}}
+    return {"windows": windows, "results": results}
 
 
 class TestWeatherCache:
@@ -213,13 +213,13 @@ class TestMeasuredHistoryResults:
     def test_rejected_for_other_windows(self):
         *_, records, _ = _run()
         payload = _measured_payload(records)
-        payload["windows"][EA.DATASET].pop()
+        payload["windows"].pop()
         with pytest.raises(ValueError, match="different windows"):
             _run(payload)
 
     def test_rejected_when_baselines_differ(self):
         *_, records, _ = _run()
         payload = _measured_payload(records)
-        payload["windows"][EA.DATASET][0]["24"]["abs_err_sum"]["persistence"] += 1e-6
+        payload["windows"][0]["24"]["abs_err_sum"]["persistence"] += 1e-6
         with pytest.raises(ValueError, match="Baseline errors differ"):
             _run(payload)

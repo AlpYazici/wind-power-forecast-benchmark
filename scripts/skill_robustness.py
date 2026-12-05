@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """
-How much do the skill results of evaluate.py (and of evaluate_app.py, which
-runs on Hill of Towie only) depend on WindFM's sampling seed and on the
-bootstrap block length?
+How much do the skill results of evaluate.py (and of evaluate_app.py) depend
+on WindFM's sampling seed and on the bootstrap block length?
 
 The 95% intervals of evaluate.py and evaluate_app.py resample forecast windows
 only; WindFM's own Monte-Carlo noise is not in them, because each run uses one

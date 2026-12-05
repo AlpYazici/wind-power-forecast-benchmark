@@ -76,6 +76,9 @@ from evaluation.baselines import (  # noqa: E402
 # reference_path: data from a period that ends before every evaluated forecast
 #   origin; climatology and blend baselines are fitted on it. None = no
 #   reference, so only persistence is scored.
+# turbine_model, site_lat_lon: the turbine model in data/turbine_specs.json and
+#   the mean of the evaluated turbines' coordinates; used by the weather-driven
+#   backtest scripts/evaluate_app.py.
 DATASET_REGISTRY = {
     "sdwpf": {
         "path": PROJECT_ROOT / "data" / "sdwpf" / "processed" / "test.parquet",
@@ -91,6 +94,8 @@ DATASET_REGISTRY = {
         # Test year 2024, reference year 2023 (docs/data.md), built with
         # python -m src.data.greenbyte_loader kelmarsh --year 2023 --zips <2023 zip> --out reference.parquet
         "reference_path": PROJECT_ROOT / "data" / "kelmarsh" / "processed" / "reference.parquet",
+        "turbine_model": "Senvion MM92",
+        "site_lat_lon": (52.4015, -0.9431),
     },
     "penmanshiel": {
         "path": PROJECT_ROOT / "data" / "penmanshiel" / "processed" / "eval.parquet",
@@ -99,6 +104,8 @@ DATASET_REGISTRY = {
         # Turbines T11-T15, test year 2024, reference year 2023 (docs/data.md), built with
         # python -m src.data.greenbyte_loader penmanshiel --year 2023 --zips <2023 zip> --out reference.parquet
         "reference_path": PROJECT_ROOT / "data" / "penmanshiel" / "processed" / "reference.parquet",
+        "turbine_model": "Senvion MM82",
+        "site_lat_lon": (55.9048, -2.2836),
     },
     "hill_of_towie": {
         "path": PROJECT_ROOT / "data" / "hill_of_towie" / "processed" / "eval.parquet",
@@ -107,6 +114,9 @@ DATASET_REGISTRY = {
         # Year before the evaluation year, built with
         # python -m src.data.hot_loader --zips <2019.zip> --out reference.parquet
         "reference_path": PROJECT_ROOT / "data" / "hill_of_towie" / "processed" / "reference.parquet",
+        "turbine_model": "Siemens SWT-2.3-VS-82",
+        # Mean of the 21 turbine coordinates in Hill_of_Towie_turbine_metadata.csv
+        "site_lat_lon": (57.5058, -3.0684),
     },
 }
 
