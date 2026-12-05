@@ -300,7 +300,10 @@ this site and year:
 - The Previous Runs API also returned nulls for 2020-06-01.
 
 Only these single days were probed, so this is strong evidence, not proof,
-that no archived forecasts exist for the whole year.
+that no archived forecasts exist for the whole year. A later, wider probe
+found one exception: JMA GSM, a coarse global model that was not tried
+here, has 10 m wind forecasts at lead days 1 to 4 on every probed day of
+2019 and 2020, but no hub-height wind ([data.md](data.md#archived-weather-forecasts-on-open-meteo)).
 
 The requests and answers are in
 [`open_meteo_coverage.json`](../outputs/evaluation/app_pipeline_hot2020/open_meteo_coverage.json).
@@ -424,7 +427,7 @@ so single turbines can do much worse.
   obvious next steps:
   - feed the forecast wind into the model, or use it directly;
   - test that on a period for which Open-Meteo has archived forecasts, since
-    it has none for this site in 2020.
+    for this site in 2020 it has only JMA GSM's coarse 10 m forecasts.
 
 ### Caveats for this backtest
 

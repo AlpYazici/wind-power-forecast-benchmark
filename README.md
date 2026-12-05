@@ -91,8 +91,9 @@ the first 30 of them.
   model, not the app.
 - *App pipeline*: the app's own code path (`scripts/evaluate_app.py`), with
   history built from Open-Meteo archive weather through the power curve, as
-  the app does. Open-Meteo returned no archived forecasts for this site in
-  2020 (single days were probed), so the forecast-hour wind that the app uses
+  the app does. Open-Meteo has no archived hub-height forecasts for this site
+  in 2020 (only JMA GSM's coarse 10 m wind, see
+  [docs/data.md](docs/data.md)), so the forecast-hour wind that the app uses
   to zero calm hours could only be the archive (analysed) wind, which the
   live app does not have. The app row below therefore uses clipping only and
   no weather of the forecast hours.
@@ -434,7 +435,7 @@ windsight/
 ├── src/
 │   ├── api/weather.py        # Open-Meteo client, hub-height wind, air density
 │   ├── data/turbine_db.py    # Turbine specs and power-curve lookup
-│   ├── data/*_loader.py      # SCADA loaders (Hill of Towie, SDWPF, Kelmarsh, Penmanshiel)
+│   ├── data/*_loader.py      # SCADA loaders (Hill of Towie, SDWPF, Kelmarsh and Penmanshiel, La Haute Borne)
 │   ├── models/windfm_wrapper.py  # WindFM inference wrapper, device choice
 │   ├── pipeline/predictor.py # End-to-end forecast pipeline
 │   ├── training/             # Fine-tuning scripts (not used by the app)
@@ -444,9 +445,13 @@ windsight/
 ├── scripts/skill_robustness.py  # Skill across sampling seeds and bootstrap block lengths
 ├── scripts/fit_power_curve.py   # Empirical SWT-2.3-VS-82 curve from Hill of Towie SCADA
 ├── scripts/time_app_forecast.py # Forecast time and band repeatability vs sample count
+├── scripts/farm_data_coverage.py   # Hours present and evaluation windows per farm
+├── scripts/probe_forecast_archive.py # Archived weather forecasts on Open-Meteo per farm
+├── scripts/check_la_haute_borne.py # Timestamp and gap checks of the La Haute Borne files
 ├── data/turbine_specs.json   # 13 turbine specs, curve type and source per turbine
 ├── data/power_curves/        # Vendored oedb curves (ODbL-1.0) and source notes
 ├── docs/evaluation.md        # Evaluation method, all result tables, caveats
+├── docs/data.md              # Wind-farm data: sources, years, coverage, archived forecasts
 ├── outputs/evaluation/       # Saved results, each with the command that made it
 ├── WindFM/                   # WindFM model code (git submodule)
 └── models/                   # Model weights (not in the repository)
@@ -458,10 +463,12 @@ windsight/
 |---------|----------|----------|--------|-----------|
 | Hill of Towie | 21 × Siemens SWT-2.3-VS-82 | Scotland | Zenodo record 22662930 (CC-BY-4.0) | Evaluation (2020), baselines and power-curve fit (2019) |
 | SDWPF | 134 × Sinovel 1.5 MW | China | Baidu KDD Cup 2022 | Loader and fine-tuning examples; not evaluated here |
-| Kelmarsh | 6 × Senvion MM92 | England | Zenodo | Loader; not evaluated here |
-| Penmanshiel | 14 × Senvion MM82 | Scotland | Zenodo | Loader; not evaluated here |
+| Kelmarsh | 6 × Senvion MM92 | England | Zenodo record 16807551 (CC-BY-4.0) | Hourly tables for 2023 (reference) and 2024 (test); not evaluated yet |
+| Penmanshiel | 14 × Senvion MM82 | Scotland | Zenodo record 16807304 (CC-BY-4.0) | As Kelmarsh, turbines T11–T15 only (the only ones with 2024 data) |
+| La Haute Borne | 4 × Senvion MM82 | France | Mendeley Data vmyg4yp3s8 v2 (CC-BY-4.0) | Loader only: the published files are filtered and lack direction and temperature, so no evaluation window qualifies |
 
-None of these datasets is included in the repository.
+None of these datasets is included in the repository. Versions, checksums,
+years and coverage are in [docs/data.md](docs/data.md).
 
 ## License
 
