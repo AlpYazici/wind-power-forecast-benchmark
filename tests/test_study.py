@@ -1,0 +1,94 @@
+"""src/data/study.py: splits, origin grids, weather cache readers and provenance (synthetic data only)."""
+
+import importlib.util
+import tempfile
+from pathlib import Path
+from unittest import mock
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from src.data import study
+
+ROOT = Path(__file__).resolve().parents[1]
+_spec = importlib.util.spec_from_file_location("evaluate", ROOT / "scripts" / "evaluate.py")
+evaluate = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(evaluate)
+
+H = pd.Timedelta(hours=1)
+
+
+def test_farm_settings_match_evaluate_registry():
+    for farm in ("kelmarsh", "penmanshiel", "hill_of_towie"):
+        reg = evaluate.DATASET_REGISTRY[farm]
+        assert study.FARMS[farm]["rated_mw"] == reg["rated_mw"]
+        assert study.FARMS[farm]["site_lat_lon"] == reg["site_lat_lon"]
+        for turbine, hub in reg.get("hub_heights_m", {}).items():
+            assert study.FARMS[farm]["hub_heights_m"][turbine] == hub
+
+
+def test_splits_follow_each_other():
+    bounds = list(study.SPLITS.values())
+    assert all(a[1] == b[0] for a, b in zip(bounds, bounds[1:]))
+    assert bounds[0][0] == pd.Timestamp("2017-01-01", tz="UTC")
+
+
+def test_penmanshiel_t01_t10_only_in_training():
+    t = study.FARMS["penmanshiel"]["turbines"]
+    assert len(t["train"]) == 14 and "T03" not in t["train"]
+    assert t["validation"] == t["test"] == ["T11", "T12", "T13", "T14", "T15"]
+    assert "confirmation" not in t
+    assert "confirmation" in study.FARMS["hill_of_towie"]["turbines"]
+
+
+@pytest.mark.parametrize("farm,split", [(f, s) for f, c in study.FARMS.items() for s in c["turbines"]])
+def test_every_window_lies_inside_its_split_away_from_the_boundaries(farm, split):
+    start, end = study.SPLITS[split]
+    grid = study.grid_origins(farm, split)
+    assert (grid["origin"] >= start + study.EMBARGO_HOURS * H).all()
+    assert (grid["origin"] - study.LOOKBACK_HOURS * H >= start).all()
+    assert (grid["origin"] + (study.HORIZON_HOURS - 1) * H < end - 0 * H).all()
+    assert (grid["origin"] <= end - study.EMBARGO_HOURS * H).all()
+    step = grid.groupby("turbine")["origin"].diff().dropna()
+    assert (step == study.STRIDE_HOURS[split] * H).all()
+
+
+def test_dense_grid_staggers_the_hour_of_day():
+    grid = study.grid_origins("hill_of_towie", "train")
+    first = grid.groupby("turbine")["origin"].min()
+    assert first.dt.hour.nunique() == 21  # one origin hour per turbine
+    assert (grid.groupby("turbine").size() >= 2170).all()  # six years less 10 + 7 days
+
+
+@pytest.mark.parametrize("farm", ["kelmarsh", "penmanshiel", "hill_of_towie"])
+def test_test_grid_is_evaluate_py_grid(farm):
+    """On a complete 2024 table, the test windows are exactly evaluate.py's windows."""
+    ids = study.FARMS[farm]["turbines"]["test"]
+    times = pd.date_range("2024-01-01", "2025-01-01", freq="h", tz="UTC")[:-1]  # the 2024 hours
+    df = pd.DataFrame([(t, x) for t in ids for x in times], columns=["TurbID", "time"])
+    t0 = df["time"].min()
+    expected = []
+    for turb, turb_df, _, positions, _ in evaluate.turbine_windows(df, sorted(ids), t0, 240, 168, 720):
+        expected += [(turb, turb_df["time"].iloc[p + 240]) for p in positions]
+    grid = study.grid_origins(farm, "test")
+    assert sorted(expected) == sorted(zip(grid["turbine"], grid["origin"]))
+
+
+def test_kelmarsh_test_origins_are_those_of_docs_evaluation():
+    grid = study.grid_origins("kelmarsh", "test")
+    first = grid.groupby("turbine")["origin"].min()
+    assert first["KWF1"] == pd.Timestamp("2024-01-11", tz="UTC")
+    assert first["KWF2"] == pd.Timestamp("2024-01-16", tz="UTC")  # offset 120 h
+    assert len(grid) == 70  # grid origins of outputs/evaluation/kelmarsh_2024
+
+
+def test_provenance_records_command_commit_and_checksums():
+    with tempfile.NamedTemporaryFile(dir=ROOT / "tests", suffix=".tmp") as f:
+        f.write(b"abc")
+        f.flush()
+        with mock.patch("sys.argv", ["x.py", "--flag"]):
+            p = study.provenance("scripts/x.py", [Path(f.name)], [])
+    assert p["command"] == "python scripts/x.py --flag"
+    assert len(p["git_commit"]) == 40
+    assert p["inputs_md5"] == {f"tests/{Path(f.name).name}": "900150983cd24fb0d6963f7d28e17f72"}

@@ -72,11 +72,16 @@ def read_turbine_csv(f) -> pd.DataFrame:
     return df
 
 
-def load_year(zip_paths: list[Path], static: pd.DataFrame, year: int) -> pd.DataFrame:
-    """Hourly table of every turbine in *static* for the periods starting in *year*."""
+def rated_mw(static: pd.DataFrame) -> float:
+    """The turbines' common rated power in MW."""
     if static["Rated power (kW)"].nunique() != 1:
         raise ValueError("turbines with different rated power")
-    rated_mw = float(static["Rated power (kW)"].iloc[0]) / 1000.0
+    return float(static["Rated power (kW)"].iloc[0]) / 1000.0
+
+
+def load_records(zip_paths: list[Path], static: pd.DataFrame, year: int) -> pd.DataFrame:
+    """10-minute records of every turbine in *static* for the periods starting in
+    *year*, in the input format of scada.hourly_means."""
     prefixes = {f"Turbine_Data_{title.replace(' ', '_')}_": title for title in static.index}
     frames = []
     for zip_path in zip_paths:
@@ -98,7 +103,12 @@ def load_year(zip_paths: list[Path], static: pd.DataFrame, year: int) -> pd.Data
                     "temperature": df["temperature"] + 273.15,
                     "pressure": pressure_from_elevation(turbine["Elevation (m)"]),
                 }))
-    hourly = hourly_means(pd.concat(frames, ignore_index=True), rated_mw)
+    return pd.concat(frames, ignore_index=True)
+
+
+def load_year(zip_paths: list[Path], static: pd.DataFrame, year: int) -> pd.DataFrame:
+    """Hourly table of every turbine in *static* for the periods starting in *year*."""
+    hourly = hourly_means(load_records(zip_paths, static, year), rated_mw(static))
     return hourly.dropna().reset_index(drop=True)
 
 

@@ -1,14 +1,24 @@
-"""The forecasting study of docs/study_protocol.md: the files it reads.
+"""The forecasting study of docs/study_protocol.md: the files it reads, its
+farms, turbines and splits, the rule that places forecast origins, where its
+generated data live, and the provenance record written next to each of them.
 
-Shared by the scripts that download and build the study's data and by the
-model scripts of later stages.
+Shared by scripts/download_data.py, fetch_weather.py, build_hourly_tables.py
+and build_windows.py, and by the model scripts of later stages.
 """
 
 import hashlib
+import json
+import shlex
+import subprocess
+import sys
 from pathlib import Path
+
+import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
+OUTPUT_DIR = PROJECT_ROOT / "outputs" / "study"
+WINDOWS_PATH = DATA_DIR / "study" / "windows.parquet"
 
 # ---------------------------------------------------------------------------
 # Source files
@@ -68,6 +78,100 @@ def scada_zips(farm: str, year: int, data_dir: Path = DATA_DIR) -> list[Path]:
     return [raw_path(farm, name, data_dir) for f, y, name, _, _ in FILES if f == farm and y == year]
 
 
+# ---------------------------------------------------------------------------
+# Farms, turbines and splits
+# ---------------------------------------------------------------------------
+_PENMANSHIEL_ALL = ["T01", "T02", *(f"T{i:02d}" for i in range(4, 16))]
+_PENMANSHIEL_11_15 = [f"T{i}" for i in range(11, 16)]
+
+# rated_mw, the grid point weather is requested for (the centroid of the
+# turbines evaluate.py scores, as in its DATASET_REGISTRY) and each turbine's
+# hub height (the farms' metadata files). turbines: the turbines of each split.
+FARMS = {
+    "hill_of_towie": {
+        "rated_mw": 2.3,
+        "site_lat_lon": (57.5058, -3.0684),
+        "hub_heights_m": {f"T{i:02d}": 59.0 for i in range(1, 22)},
+        "years": list(range(2017, 2026)),
+        "turbines": {s: [f"T{i:02d}" for i in range(1, 22)]
+                     for s in ("train", "validation", "test", "confirmation")},
+    },
+    "kelmarsh": {
+        "rated_mw": 2.05,
+        "site_lat_lon": (52.4015, -0.9431),
+        "hub_heights_m": {"KWF1": 78.5, "KWF2": 78.5, "KWF3": 68.5, "KWF4": 78.5, "KWF5": 78.5, "KWF6": 68.5},
+        "years": list(range(2017, 2025)),
+        "turbines": {s: [f"KWF{i}" for i in range(1, 7)] for s in ("train", "validation", "test")},
+    },
+    "penmanshiel": {
+        "rated_mw": 2.05,
+        "site_lat_lon": (55.9048, -2.2836),
+        "hub_heights_m": {t: 59.0 for t in _PENMANSHIEL_ALL},
+        "years": list(range(2017, 2025)),
+        "turbines": {"train": _PENMANSHIEL_ALL, "validation": _PENMANSHIEL_11_15, "test": _PENMANSHIEL_11_15},
+    },
+}
+
+# First and last-plus-one hour of each split (UTC). A window belongs to the
+# split its forecast origin lies in.
+SPLITS = {
+    "train": (pd.Timestamp("2017-01-01", tz="UTC"), pd.Timestamp("2023-01-01", tz="UTC")),
+    "validation": (pd.Timestamp("2023-01-01", tz="UTC"), pd.Timestamp("2024-01-01", tz="UTC")),
+    "test": (pd.Timestamp("2024-01-01", tz="UTC"), pd.Timestamp("2025-01-01", tz="UTC")),
+    "confirmation": (pd.Timestamp("2025-01-01", tz="UTC"), pd.Timestamp("2026-01-01", tz="UTC")),
+}
+
+LOOKBACK_HOURS = 240  # measured history before each origin, as in evaluate.py
+HORIZON_HOURS = 168   # forecast hours from the origin on
+EMBARGO_HOURS = 168   # no origin closer than this to a split boundary
+# Hours between one turbine's origins. Test and confirmation use evaluate.py's
+# 720 h grid, so 2024 windows are those of docs/evaluation.md.
+STRIDE_HOURS = {"train": 24, "validation": 24, "test": 720, "confirmation": 720}
+
+
+def grid_origins(farm: str, split: str) -> pd.DataFrame:
+    """Forecast origins of *split* at *farm*, before any completeness check.
+
+    The rule of evaluate.py's grid, applied per split: turbine i of the
+    split's n turbines (sorted) has origins at the split's first hour +
+    LOOKBACK_HOURS + round(i * stride / n) + k * stride hours, k = 0, 1, ...,
+    so the turbines start on different hours or days. The last origin lies
+    at least EMBARGO_HOURS before the split ends, so every target hour is in
+    the split and no origin is within EMBARGO_HOURS of a split boundary.
+
+    Returns a frame with columns turbine and origin (UTC), sorted.
+    """
+    start, end = SPLITS[split]
+    stride = STRIDE_HOURS[split]
+    ids = sorted(FARMS[farm]["turbines"][split])
+    last = end - pd.Timedelta(hours=EMBARGO_HOURS)
+    rows = []
+    for i, turbine in enumerate(ids):
+        first = start + pd.Timedelta(hours=LOOKBACK_HOURS + round(i * stride / len(ids)))
+        for origin in pd.date_range(first, last, freq=f"{stride}h"):
+            rows.append((turbine, origin))
+    return pd.DataFrame(rows, columns=["turbine", "origin"])
+
+
+# ---------------------------------------------------------------------------
+# Generated data
+# ---------------------------------------------------------------------------
+
+def hourly_path(farm: str) -> Path:
+    """The study's hourly SCADA table of *farm* (scripts/build_hourly_tables.py)."""
+    return DATA_DIR / farm / "processed" / "study_hourly.parquet"
+
+
+def read_hourly(farm: str) -> pd.DataFrame:
+    """Hourly SCADA of *farm*, every year of the study, in hot_loader.py's columns."""
+    return pd.read_parquet(hourly_path(farm))
+
+
+def read_windows() -> pd.DataFrame:
+    """The window index (scripts/build_windows.py): one row per example."""
+    return pd.read_parquet(WINDOWS_PATH)
+
+
 def md5(path: Path) -> str:
     """Hex MD5 of a file (the checksum Zenodo publishes)."""
     h = hashlib.md5()
@@ -75,3 +179,28 @@ def md5(path: Path) -> str:
         for block in iter(lambda: f.read(1 << 24), b""):
             h.update(block)
     return h.hexdigest()
+
+
+def provenance(script: str, inputs: list[Path], outputs: list[Path]) -> dict:
+    """The command that ran (*script* with this process's arguments), the git
+    commit it ran at, whether tracked files differed from it, and the MD5 of
+    every input and output file, keyed by its path in data/."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=PROJECT_ROOT, capture_output=True, text=True).stdout.strip()
+
+    def rel(p: Path) -> str:
+        return str(Path(p).relative_to(PROJECT_ROOT)) if Path(p).is_relative_to(PROJECT_ROOT) else str(p)
+
+    return {
+        "command": shlex.join(["python", script, *sys.argv[1:]]),
+        "git_commit": git("rev-parse", "HEAD"),
+        "git_dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
+        "inputs_md5": {rel(p): md5(p) for p in inputs},
+        "outputs_md5": {rel(p): md5(p) for p in outputs},
+    }
+
+
+def write_json(path: Path, payload: dict) -> None:
+    """Write a provenance or report file under outputs/study/."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=1) + "\n")

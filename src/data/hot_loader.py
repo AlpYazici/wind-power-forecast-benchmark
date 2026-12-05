@@ -9,6 +9,9 @@ Resolution: 10-min → resampled to 1-hour
 
 Note: Different format from Kelmarsh/Penmanshiel (Siemens SCADA tables).
 Wind direction column is missing from actual data — using nacelle yaw position as proxy.
+The wind direction itself (wtc_ActualWindDirection) is recorded only from
+April 2022; load_zip returns it as actual_wind_direction where present, and
+the hourly tables do not use it.
 No atmospheric pressure — derived from elevation.
 """
 
@@ -100,10 +103,16 @@ def load_zip(zip_path: Path) -> pd.DataFrame:
                     nacel_col = c
                     break
 
+            actual_dir_col = "wtc_ActualWindDirection_mean"
+            if actual_dir_col not in df_turb.columns:
+                actual_dir_col = None
+
             if ws_col:
                 turb_cols.append(ws_col)
             if nacel_col:
                 turb_cols.append(nacel_col)
+            if actual_dir_col:
+                turb_cols.append(actual_dir_col)
 
             df_turb_slim = df_turb[turb_cols].copy()
             df_turb_slim.rename(columns={
@@ -114,6 +123,8 @@ def load_zip(zip_path: Path) -> pd.DataFrame:
                 df_turb_slim.rename(columns={ws_col: "wind_speed_raw"}, inplace=True)
             if nacel_col:
                 df_turb_slim.rename(columns={nacel_col: "nacelle_pos"}, inplace=True)
+            if actual_dir_col:
+                df_turb_slim.rename(columns={actual_dir_col: "actual_wind_direction"}, inplace=True)
 
             # Extract power from tblSCTurGrid
             pwr_col = None
@@ -176,6 +187,8 @@ def load_zip(zip_path: Path) -> pd.DataFrame:
     result["TurbID"] = df["StationId"].map(station_map).fillna(df["StationId"].astype(str))
     result["wind_speed"] = pd.to_numeric(df.get("wind_speed_raw", pd.Series(dtype=float)), errors="coerce")
     result["wind_direction"] = pd.to_numeric(df.get("nacelle_pos", pd.Series(dtype=float)), errors="coerce")
+    result["actual_wind_direction"] = pd.to_numeric(
+        df.get("actual_wind_direction", pd.Series(dtype=float)), errors="coerce")
     result["power"] = pd.to_numeric(df["power_kw"], errors="coerce") / 1000.0  # kW → MW
 
     if "ambient_temp_c" in df.columns:
