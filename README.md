@@ -8,6 +8,7 @@ produced, and asks WindFM, a published pretrained model for wind power, to
 continue that series for 168 hours. It draws 30 possible futures and charts
 their median with 5th–95th and 25th–75th percentile bands.
 
+<!-- check_doc_numbers: start -->
 It has been checked against measured output from three wind farms: Hill of
 Towie (Scotland, 21 turbines, 2020), Kelmarsh (England, 6 turbines, 2024) and
 Penmanshiel (Scotland, 5 turbines, 2024). A fourth open dataset, La Haute Borne,
@@ -26,6 +27,8 @@ measured history at any farm and a significantly higher one at Kelmarsh,
 and its bands are too narrow. Details are in
 [How well it works](#how-well-it-works) and
 [docs/evaluation.md](docs/evaluation.md).
+
+<!-- check_doc_numbers: end -->
 
 ## What comes from where
 
@@ -68,11 +71,14 @@ Location (lat/lon) + turbine
    `p5`/`p25`/`p75`/`p95` are the empirical percentiles. Daily energy and
    capacity factor are computed from the hourly median.
 
+<!-- check_doc_numbers: start -->
 The band is the spread of 30 sampled futures, not a calibrated confidence
 interval. Even with perfectly calibrated samples, the 5th–95th percentile of
 30 samples would contain the outcome only about 84% of the time
 (0.9 × 29/31). In the backtests below it held 71–73% at Hill of Towie,
 77–79% at Kelmarsh and 54–56% at Penmanshiel.
+
+<!-- check_doc_numbers: end -->
 
 If the model cannot run (missing weights, import error, weather or inference
 failure), `POST /forecast` returns HTTP 503 with the reason and no numbers.
@@ -166,6 +172,7 @@ of the reference; 95% block-bootstrap intervals over forecast windows):
   only continues the recent past; the obvious next step is to give it the
   weather forecast.
 
+<!-- check_doc_numbers: start -->
 **Two more farms.** The measured-history run was repeated, with the same
 script and protocol, on Kelmarsh (6 Senvion MM92, 2.05 MW) and Penmanshiel
 (Senvion MM82, turbines T11–T15) in 2024, with 2023 as the reference year.
@@ -308,6 +315,8 @@ the per-farm verdicts, out of the farms with a result):
   blocking model, so the server handles one forecast at a time.
 - **Frontend.** The charts do not yet show the number of samples or the demo
   label; the API response carries both.
+
+<!-- check_doc_numbers: end -->
 
 ## Quick start
 
@@ -516,6 +525,9 @@ Each result file stores the exact command that produced it. The full list,
 including the seed re-runs, the Kelmarsh and Penmanshiel runs (about
 10 min each), the issued-forecast baseline and the pooled evaluation, is in
 [docs/evaluation.md](docs/evaluation.md#reproduce).
+`python scripts/check_doc_numbers.py` checks that every number this README
+and docs/evaluation.md quote for the new farms and the pooled evaluation
+comes from a stored result file or is a setting of the protocol.
 
 Earlier versions of this README reported a 24 h MAE of 0.323 MW and 89.6%
 band coverage for Hill of Towie, and a table for the SDWPF dataset. Those
@@ -567,6 +579,7 @@ windsight/
 ├── scripts/skill_robustness.py  # Skill across sampling seeds and bootstrap block lengths
 ├── scripts/pooled_evaluation.py # All scored farms pooled: errors, skill, farm counts
 ├── scripts/evaluation_tables.py # Result tables of docs/evaluation.md from an evaluate.py file
+├── scripts/check_doc_numbers.py # Numbers quoted for the new farms traced to the result files
 ├── scripts/fit_power_curve.py   # Empirical SWT-2.3-VS-82 curve from Hill of Towie SCADA
 ├── scripts/time_app_forecast.py # Forecast time and band repeatability vs sample count
 ├── scripts/farm_data_coverage.py   # Hours present and evaluation windows per farm

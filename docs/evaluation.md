@@ -39,6 +39,7 @@ La Haute Borne, could not be scored.
   Its bands hold only 71–73% of the measured hours. See
   [The app's own pipeline](#the-apps-own-pipeline-against-measured-output).
 
+<!-- check_doc_numbers: start -->
 - **Two more farms** (Kelmarsh 51 windows, Penmanshiel 45 windows, 2024):
   WindFM **ties persistence** on MAE at Kelmarsh at every horizon, and at
   Penmanshiel at every horizon but 72 h, where the win does not survive a
@@ -74,6 +75,7 @@ difference from persistence was not significant, and an issued weather
 forecast through the power curve was clearly better than WindFM. Over the
 three farms with equal weights, WindFM's day-ahead MAE was not
 significantly lower than persistence's.
+<!-- check_doc_numbers: end -->
 
 ## Setup
 
@@ -569,6 +571,7 @@ use the seed-0 measured run; the table above pairs seed 1 with seed 1. A
 seed-2 run was started as well and stopped after a few
 turbines to keep the wall time down; nothing from it is used.
 
+<!-- check_doc_numbers: start -->
 ## Two more farms: Kelmarsh and Penmanshiel, 2024
 
 Everything above rests on one farm, one year and one turbine model. The same
@@ -1578,6 +1581,8 @@ The forecast's CRPS is its absolute error.
 - **The issued-forecast comparison** covers two farms from mid-March 2024
   only.
 
+<!-- check_doc_numbers: end -->
+
 ## Reproduce
 
 ```bash
@@ -1660,4 +1665,8 @@ checks that they still match the stored result files. The three tables per
 farm against the issued forecast are printed by `scripts/evaluate_nwp.py`,
 and `tests/test_evaluate_nwp.py` checks them the same way. The pooled tables
 are printed by `scripts/pooled_evaluation.py` and checked by
-`tests/test_pooled_evaluation.py`.
+`tests/test_pooled_evaluation.py`. `scripts/check_doc_numbers.py` (run by
+`tests/test_check_doc_numbers.py`) traces every number in the parts of this
+file and of README.md about Kelmarsh, Penmanshiel, La Haute Borne and the
+pooled evaluation to a stored result file, or to a setting of the protocol
+such as a horizon or a block length.
