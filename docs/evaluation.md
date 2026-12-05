@@ -1667,6 +1667,12 @@ python scripts/skill_robustness.py \
 python scripts/pooled_evaluation.py --output outputs/evaluation/pooled/results_pooled.json
 ```
 
+`kelmarsh_2024/provenance.json` and `penmanshiel_2024/provenance.json`
+(input checksums, weight hashes, commits, environment, run times) were
+assembled by hand after the runs with a helper that is not in the
+repository, as their `what` field says; no command regenerates them. The
+result files they describe each record the command that wrote them.
+
 The three tables per farm of WindFM against the baselines (Hill of Towie
 under [Results](#results), Kelmarsh and Penmanshiel under
 [Two more farms](#two-more-farms-kelmarsh-and-penmanshiel-2024)) are the
