@@ -84,9 +84,9 @@ from src.pipeline.synthetic_power import generate_synthetic_power  # noqa: E402
 
 SINGLE_RUNS_URL = "https://single-runs-api.open-meteo.com/v1/forecast"
 NWP_MODEL = "ecmwf_ifs"
-# A run counts as issued this long after its initialisation time. ECMWF
-# disseminates a whole HRES run within about 6.5 h; with forecast origins at
-# 00 UTC any value from 7 to 12 h selects the same runs.
+# A run counts as issued this long after its initialisation time (an assumed
+# publication delay). With forecast origins at 00 UTC any value from 7 to 12 h
+# selects the same runs.
 PUBLICATION_DELAY_HOURS = 7
 RUN_HOURS = 240  # requested length of each run (forecast_days=10)
 REQUEST_PAUSE_SECONDS = 1.0
