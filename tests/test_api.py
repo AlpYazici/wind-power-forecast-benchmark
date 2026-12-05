@@ -7,10 +7,12 @@ import asyncio
 import importlib.util
 import os
 import sys
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import pandas as pd
 from fastapi import HTTPException
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -92,6 +94,36 @@ class TestForecastFailure:
     def test_unknown_turbine_returns_404(self):
         req = api.ForecastRequest(lat=0.0, lon=0.0, turbine_model="FakeTurbine XYZ-9000")
         assert _http_error(api.forecast(req)).status_code == 404
+
+
+class TestModelLoadMessage:
+    """predict()'s model-load error, which /forecast passes on in its 503 detail:
+    the hint about where the weights belong only when they are missing."""
+
+    @staticmethod
+    def _load_error(model_dir: Path, tokenizer_dir: Path) -> str:
+        from src.pipeline import predictor
+        with mock.patch.object(predictor, "fetch_weather", return_value=pd.DataFrame({"time": [0]})), \
+                mock.patch.object(predictor, "prepare_model_inputs", return_value=(None, None)), \
+                mock.patch.object(predictor, "WindFMWrapper", side_effect=RuntimeError("device error")), \
+                mock.patch.object(predictor, "_DEFAULT_MODEL_PATH", model_dir), \
+                mock.patch.object(predictor, "_DEFAULT_TOKENIZER_PATH", tokenizer_dir):
+            try:
+                predictor.predict(57.5, -3.07, "Vestas V90-2.0")
+            except RuntimeError as exc:
+                return str(exc)
+        raise AssertionError("no RuntimeError raised")
+
+    def test_no_weights_hint_when_the_weights_are_there(self):
+        with tempfile.TemporaryDirectory() as d:
+            msg = self._load_error(Path(d), Path(d))
+        assert msg == "Failed to load WindFM model: device error"
+
+    def test_weights_hint_when_a_weights_folder_is_missing(self):
+        with tempfile.TemporaryDirectory() as d:
+            msg = self._load_error(Path(d), Path(d) / "missing")
+        assert msg.startswith("Failed to load WindFM model: device error. ")
+        assert "models/windfm-tokenizer" in msg
 
 
 class TestForecastSuccess:

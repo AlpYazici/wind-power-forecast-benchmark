@@ -13,6 +13,7 @@ import logging
 import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Optional
 
 import numpy as np
@@ -21,7 +22,7 @@ import pandas as pd
 from src.api.weather import fetch_weather, get_elevation
 from src.data.scada import WINDFM_FEATURES
 from src.data.turbine_db import get_turbine, TurbineSpec
-from src.models.windfm_wrapper import MAX_CONTEXT, WindFMWrapper
+from src.models.windfm_wrapper import _DEFAULT_MODEL_PATH, _DEFAULT_TOKENIZER_PATH, MAX_CONTEXT, WindFMWrapper
 from src.pipeline.synthetic_power import generate_synthetic_power, apply_physical_constraints
 
 logger = logging.getLogger(__name__)
@@ -380,10 +381,10 @@ def predict(
     try:
         wrapper = WindFMWrapper(model_path=model_path)
     except Exception as exc:
-        raise RuntimeError(
-            f"Failed to load WindFM model: {exc}. The weights belong in models/windfm and "
-            "models/windfm-tokenizer (README, Quick start, step 2)."
-        ) from exc
+        weights = [Path(model_path) if model_path else _DEFAULT_MODEL_PATH, _DEFAULT_TOKENIZER_PATH]
+        hint = "" if all(p.exists() for p in weights) else (
+            ". The weights belong in models/windfm and models/windfm-tokenizer (README, Quick start, step 2).")
+        raise RuntimeError(f"Failed to load WindFM model: {exc}{hint}") from exc
 
     # ---- 8. Run WindFM inference --------------------------------------------
     pred_df = sample_power(wrapper, history_filled, forecast, sample_count)
