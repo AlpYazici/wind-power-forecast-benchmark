@@ -26,6 +26,10 @@ check uses a 2026 day. Every record keeps its exact request URL.
 Usage (from the repository root):
     python scripts/probe_forecast_archive.py \
         --out outputs/evaluation/farm_data/open_meteo_forecast_archive.json
+    # only the given single runs (site,model,run), nothing else
+    python scripts/probe_forecast_archive.py \
+        --runs hill_of_towie,ecmwf_ifs,2020-06-01T00:00 \
+        --out outputs/evaluation/farm_data/open_meteo_single_runs_2017_2020.json
 """
 
 from __future__ import annotations
@@ -134,6 +138,18 @@ def first_day(endpoint: str, var: str, variables: list[str], model: str) -> str 
     return hi.isoformat()
 
 
+def single_run(site: str, model: str, run: str) -> dict:
+    """Whether the Single Runs API has the run of *model* initialised at *run*
+    (UTC, "YYYY-MM-DDTHH:MM") at *site*, with the 10 and 100 m wind it returns."""
+    url, resp = fetch("single_runs", run_params(site, dt.datetime.fromisoformat(run),
+                                                 ["wind_speed_10m", "wind_speed_100m"], model))
+    hourly = resp.get("hourly", {})
+    valid = [t for t, x in zip(hourly.get("time", []), hourly.get("wind_speed_100m", [])) if x is not None]
+    return {"site": site, "model": model, "run": run,
+            **summarise(url, resp, ["wind_speed_10m", "wind_speed_100m"]),
+            "valid_time_range_wind_speed_100m": [valid[0], valid[-1]] if valid else None}
+
+
 def lead_time_check() -> dict:
     """Match the previous_dayN values of one valid day to single runs.
 
@@ -170,20 +186,9 @@ def lead_time_check() -> dict:
     return out
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--out", type=Path, required=True)
-    args = ap.parse_args()
-
-    out = {
-        "command": shlex.join(["python", "scripts/probe_forecast_archive.py", *sys.argv[1:]]),
-        "checked_on": dt.date.today().isoformat(),
-        "endpoints": HOSTS,
-        "sites": SITES,
-        "first_day_with_data": [],
-        "spot_checks": [],
-        "single_runs_availability": [],
-    }
+def probe_all(out: dict) -> None:
+    """The full probe: first days by bisection, spot checks, single runs, lead times."""
+    out.update({"first_day_with_data": [], "spot_checks": [], "single_runs_availability": []})
 
     for model in MODELS:
         out["first_day_with_data"].append({
@@ -224,23 +229,36 @@ def main() -> None:
         ("kelmarsh", "icon_seamless", "2024-06-01T00:00"),
         ("kelmarsh", "ukmo_seamless", "2024-06-01T00:00"),
     ]:
-        url, resp = fetch("single_runs", run_params(site, dt.datetime.fromisoformat(run),
-                                                     ["wind_speed_10m", "wind_speed_100m"], model))
-        hourly = resp.get("hourly", {})
-        valid = [t for t, x in zip(hourly.get("time", []), hourly.get("wind_speed_100m", []))
-                 if x is not None]
-        out["single_runs_availability"].append({
-            "site": site, "model": model, "run": run,
-            **summarise(url, resp, ["wind_speed_10m", "wind_speed_100m"]),
-            "valid_time_range_wind_speed_100m": [valid[0], valid[-1]] if valid else None})
+        out["single_runs_availability"].append(single_run(site, model, run))
 
     out["lead_time_check"] = lead_time_check()
-    out["n_requests"] = len(_cache)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(out, indent=1) + "\n")
     for r in out["first_day_with_data"]:
         print(r)
     print(json.dumps(out["lead_time_check"]["by_lead_day"], indent=1))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--runs", nargs="+", metavar="SITE,MODEL,RUN",
+                    help="probe only these single runs, e.g. hill_of_towie,ecmwf_ifs,2020-06-01T00:00")
+    args = ap.parse_args()
+
+    out = {
+        "command": shlex.join(["python", "scripts/probe_forecast_archive.py", *sys.argv[1:]]),
+        "checked_on": dt.date.today().isoformat(),
+        "endpoints": HOSTS,
+        "sites": SITES,
+    }
+    if args.runs:
+        out["single_runs_availability"] = [single_run(*r.split(",")) for r in args.runs]
+        for r in out["single_runs_availability"]:
+            print(r["site"], r["model"], r["run"], r.get("error") or r["non_null"])
+    else:
+        probe_all(out)
+    out["n_requests"] = len(_cache)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(out, indent=1) + "\n")
 
 
 if __name__ == "__main__":
