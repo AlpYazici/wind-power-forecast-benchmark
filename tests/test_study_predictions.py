@@ -34,7 +34,7 @@ def test_write_then_read_returns_the_same_forecasts():
         predictions.write("m", "validation", w, v, {"design": None, "note": 1}, root=d)
         w2, v2, meta = predictions.read("m", "validation", root=d)
         pd.testing.assert_frame_equal(w2, w)
-        np.testing.assert_allclose(v2, v, rtol=1e-6)
+        np.testing.assert_array_equal(v2, v)
         assert meta == {"method": "m", "split": "validation", "design": None, "note": 1}
 
 

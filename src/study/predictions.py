@@ -39,6 +39,16 @@ SCORE_ONCE_SPLITS = study.ISSUED_SPLITS
 KEYS = ["farm", "turbine", "origin"]
 
 
+def scored_windows(split: str, index: pd.DataFrame | None = None) -> pd.DataFrame:
+    """The windows of *split* that are predicted and scored: all of them for
+    training and validation, those with an issued run for 2024 and 2025."""
+    index = study.read_windows() if index is None else index
+    windows = index[index["split"] == split]
+    if split in study.ISSUED_SPLITS:
+        windows = windows[windows["nwp_init"].notna()]
+    return windows.sort_values(KEYS).reset_index(drop=True)
+
+
 def path(method: str, split: str, root: Path = PREDICTIONS_DIR) -> Path:
     """The prediction file of *method* for the windows of *split*."""
     return Path(root) / method / f"{split}.parquet"
@@ -48,7 +58,7 @@ def write(method: str, split: str, windows: pd.DataFrame, values: np.ndarray, me
           root: Path = PREDICTIONS_DIR) -> Path:
     """Store *values* (n windows, 168 hours, 19 quantiles; MW) for the
     *windows* (columns farm, turbine, origin) and the metadata *meta*."""
-    values = np.asarray(values, dtype=np.float32)
+    values = np.asarray(values, dtype=np.float64)
     if values.shape != (len(windows), study.HORIZON_HOURS, len(QUANTILES)):
         raise ValueError(f"values have shape {values.shape}, expected ({len(windows)}, "
                          f"{study.HORIZON_HOURS}, {len(QUANTILES)})")

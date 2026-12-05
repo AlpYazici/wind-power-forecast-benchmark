@@ -95,7 +95,7 @@ def window_weather(windows: pd.DataFrame) -> dict[str, np.ndarray]:
     (n windows, WEATHER_HOURS) for the hours origin - PRE_HOURS .. origin + 167;
     hours before the window's weather start are NaN."""
     start = weather_start(windows)
-    out = {k: np.full((len(windows), WEATHER_HOURS), np.nan, dtype=np.float32) for k in WEATHER_KEYS}
+    out = {k: np.full((len(windows), WEATHER_HOURS), np.nan, dtype=np.float64) for k in WEATHER_KEYS}
     offsets = np.arange(-PRE_HOURS, study.HORIZON_HOURS)
     origins = hour_numbers(windows["origin"])
     hubs = np.array([study.FARMS[f]["hub_heights_m"][t] for f, t in zip(windows["farm"], windows["turbine"])])
@@ -115,9 +115,9 @@ def window_weather(windows: pd.DataFrame) -> dict[str, np.ndarray]:
             first = hour_numbers([table.index[0]])[0]
             pos = origins[idx, None] + offsets[None, :] - first
             inside = (pos >= 0) & (pos < len(table))
-            values = table.to_numpy(dtype=np.float32)
+            values = table.to_numpy(dtype=np.float64)
             for j, k in enumerate(WEATHER_KEYS):
-                block = np.full(pos.shape, np.nan, dtype=np.float32)
+                block = np.full(pos.shape, np.nan, dtype=np.float64)
                 block[inside] = values[pos[inside], j]
                 out[k][idx] = block
     before = origins[:, None] + offsets[None, :] < hour_numbers(start)[:, None]
