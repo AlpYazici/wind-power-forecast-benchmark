@@ -300,15 +300,14 @@ async def forecast(req: ForecastRequest):
         logger.exception("Pipeline prediction failed")
         raise HTTPException(status_code=503, detail=f"Forecast unavailable: {exc}")
 
-    # Convert ForecastResult to response format
+    # Convert ForecastResult (ISO timestamp strings, kW) to response format
     timestamps = result.timestamps
     power_dict = result.power_kw  # dict with P5, P25, P50, P75, P95
 
     forecast_steps = []
     for i, ts in enumerate(timestamps):
-        ts_str = ts.strftime("%Y-%m-%dT%H:%MZ") if hasattr(ts, "strftime") else str(ts)
         forecast_steps.append(ForecastTimeStep(
-            time=ts_str,
+            time=ts,
             power_kw=round(float(power_dict["P50"][i]), 1),
             p5=round(float(power_dict["P5"][i]), 1),
             p25=round(float(power_dict["P25"][i]), 1),
@@ -335,8 +334,7 @@ async def forecast(req: ForecastRequest):
         forecast=forecast_steps,
         daily_energy_mwh=[round(e, 2) for e in result.daily_energy_mwh],
         capacity_factor=round(result.capacity_factor, 4),
-        generated_at=result.generated_at if isinstance(result.generated_at, str)
-            else result.generated_at.strftime("%Y-%m-%dT%H:%MZ"),
+        generated_at=result.generated_at,
         n_samples=result.n_samples,
         band_method=SAMPLED_BAND_METHOD.format(n=result.n_samples),
     )

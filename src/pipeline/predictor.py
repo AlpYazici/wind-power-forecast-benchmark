@@ -179,7 +179,7 @@ def _compute_daily_energy(
 ) -> list[float]:
     """Compute daily energy in MWh from hourly P50 power (kW).
 
-    Expects 168 hourly values (7 days). Returns 7 daily totals.
+    Expects FORECAST_HOURS = 168 hourly values (7 days). Returns 7 daily totals.
     """
     n_days = len(power_kw_p50) // 24
     daily = []
@@ -190,12 +190,6 @@ def _compute_daily_energy(
         energy_kwh = np.sum(chunk) * hours_per_step
         energy_mwh = energy_kwh / 1000.0
         daily.append(round(float(energy_mwh), 3))
-    # Handle remaining hours that don't fill a complete day
-    remaining = len(power_kw_p50) - n_days * 24
-    if remaining > 0:
-        chunk = power_kw_p50[n_days * 24:]
-        energy_mwh = float(np.sum(chunk) * hours_per_step) / 1000.0
-        daily.append(round(energy_mwh, 3))
     return daily
 
 
