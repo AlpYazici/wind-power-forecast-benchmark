@@ -533,7 +533,10 @@ python scripts/evaluate.py --datasets hill_of_towie --n_samples 50 \
 python scripts/evaluate_app.py --output_dir outputs/evaluation/app_pipeline_hot2020
 ```
 
-Each result file stores the exact command that produced it. The full list,
+Each result file stores the command that produced it. The Hill of Towie
+WindFM run in `outputs/evaluation/baselines_hot2020/` was started through a
+helper that fed `evaluate.py` the same hourly tables from pickles; its
+`provenance.json` records how. The full list,
 including the seed re-runs, the Kelmarsh and Penmanshiel runs (about
 10 min each), the issued-forecast baseline and the pooled evaluation, is in
 [docs/evaluation.md](docs/evaluation.md#reproduce).
