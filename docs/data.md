@@ -127,10 +127,12 @@ loaders. The output has the columns and units of Hill of Towie's
   file). All repeats but one are empty in every column read and drop out. If
   a turbine and period still occurred twice, both records would be dropped;
   this happens only in La Haute Borne.
-- **Temperature gaps cost windows.** The nacelle temperature is missing for
-  622 hours in September 2024 at Kelmarsh and for 345 hours in December
-  2024 at Penmanshiel, while wind and power are present. Those hours are
-  dropped like any incomplete hour. Keeping them would add 2 and 4 windows.
+- **Temperature gaps cost windows.** The nacelle temperature is missing,
+  while wind and power are present, for 622 turbine-hours in September 2024
+  at Kelmarsh (102–104 h per turbine) and for 345 turbine-hours in December
+  2024 at Penmanshiel (65–70 h per turbine). Those hours are dropped like
+  any incomplete hour. Keeping them would add 2 and 4 windows. These counts
+  come from the raw 2024 files and are not stored under `outputs/`.
 
 ## Coverage
 
