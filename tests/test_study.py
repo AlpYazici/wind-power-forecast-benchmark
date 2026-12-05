@@ -25,6 +25,7 @@ def test_farm_settings_match_evaluate_registry():
         reg = evaluate.DATASET_REGISTRY[farm]
         assert study.FARMS[farm]["rated_mw"] == reg["rated_mw"]
         assert study.FARMS[farm]["site_lat_lon"] == reg["site_lat_lon"]
+        assert study.FARMS[farm]["turbine_model"] == reg["turbine_model"]
         for turbine, hub in reg.get("hub_heights_m", {}).items():
             assert study.FARMS[farm]["hub_heights_m"][turbine] == hub
 

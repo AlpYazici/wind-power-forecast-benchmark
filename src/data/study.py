@@ -85,12 +85,14 @@ def scada_zips(farm: str, year: int, data_dir: Path = DATA_DIR) -> list[Path]:
 _PENMANSHIEL_ALL = ["T01", "T02", *(f"T{i:02d}" for i in range(4, 16))]
 _PENMANSHIEL_11_15 = [f"T{i}" for i in range(11, 16)]
 
-# rated_mw, the grid point weather is requested for (the centroid of the
-# turbines evaluate.py scores, as in its DATASET_REGISTRY) and each turbine's
-# hub height (the farms' metadata files). turbines: the turbines of each split.
+# rated_mw, the turbine model in data/turbine_specs.json, the grid point
+# weather is requested for (the centroid of the turbines evaluate.py scores, as
+# in its DATASET_REGISTRY) and each turbine's hub height (the farms' metadata
+# files). turbines: the turbines of each split.
 FARMS = {
     "hill_of_towie": {
         "rated_mw": 2.3,
+        "turbine_model": "Siemens SWT-2.3-VS-82",
         "site_lat_lon": (57.5058, -3.0684),
         "hub_heights_m": {f"T{i:02d}": 59.0 for i in range(1, 22)},
         "years": list(range(2017, 2026)),
@@ -99,6 +101,7 @@ FARMS = {
     },
     "kelmarsh": {
         "rated_mw": 2.05,
+        "turbine_model": "Senvion MM92",
         "site_lat_lon": (52.4015, -0.9431),
         "hub_heights_m": {"KWF1": 78.5, "KWF2": 78.5, "KWF3": 68.5, "KWF4": 78.5, "KWF5": 78.5, "KWF6": 68.5},
         "years": list(range(2017, 2025)),
@@ -106,6 +109,7 @@ FARMS = {
     },
     "penmanshiel": {
         "rated_mw": 2.05,
+        "turbine_model": "Senvion MM82",
         "site_lat_lon": (55.9048, -2.2836),
         "hub_heights_m": {t: 59.0 for t in _PENMANSHIEL_ALL},
         "years": list(range(2017, 2025)),
