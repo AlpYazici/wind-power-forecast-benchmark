@@ -14,9 +14,5 @@ fastapi>=0.110
 uvicorn>=0.27
 requests>=2.31
 
-# Plots of notebooks/01_eda.ipynb
-matplotlib>=3.8
-seaborn>=0.13
-
 # Utilities
 tqdm>=4.67
