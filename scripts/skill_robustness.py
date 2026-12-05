@@ -139,7 +139,7 @@ def robustness(measured: list[str], app: list[str]) -> dict:
                     r = sums(runs[rsrc][i], rkey, kind, h)
                     m_all.append(m)
                     r_all.append(r)
-                    s = ev.summarize_skill(m, r, blocks[14], turbines, root=root, seed=seed)
+                    s = ev.summarize_skill(m, r, blocks[ev.BOOTSTRAP_BLOCK_HOURS // 24], turbines, root=root, seed=seed)
                     entry = {"seed": seed, "skill": s["skill"], "ci95_14d": s["ci95"], "verdict_14d": s["verdict"]}
                     if msrc == rsrc:  # the file itself stores this comparison
                         stored = stored_skill(runs[msrc][i], msrc, mkey, rkey, h, metric)

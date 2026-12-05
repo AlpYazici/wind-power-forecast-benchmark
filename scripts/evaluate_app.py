@@ -370,13 +370,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--measured_results", type=str,
                         default="outputs/evaluation/baselines_hot2020/results_windfm.json",
                         help="evaluate.py results on the same windows (WindFM with measured history).")
-    parser.add_argument("--pred_horizons", type=str, default="24,48,72,168")
+    parser.add_argument("--pred_horizons", type=str, default=",".join(map(str, ev.PRED_HORIZONS)))
     parser.add_argument("--n_samples", type=int, default=50,
                         help="WindFM samples per forecast (as in the measured-history run).")
     parser.add_argument("--app_samples", type=int, default=P.SAMPLE_COUNT,
                         help="Also score the first this many samples (the app's default count).")
-    parser.add_argument("--lookback", type=int, default=240)
-    parser.add_argument("--origin_stride", type=int, default=720)
+    parser.add_argument("--lookback", type=int, default=ev.LOOKBACK_HOURS)
+    parser.add_argument("--origin_stride", type=int, default=ev.ORIGIN_STRIDE_HOURS)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--device", type=str, default="auto", choices=["auto", "mps", "cpu", "cuda"])
     parser.add_argument("--weather_cache", type=str, default=str(WEATHER_CACHE_DIR.relative_to(PROJECT_ROOT)))

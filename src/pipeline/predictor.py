@@ -21,7 +21,7 @@ import pandas as pd
 from src.api.weather import fetch_weather, get_elevation
 from src.data.scada import WINDFM_FEATURES
 from src.data.turbine_db import get_turbine, TurbineSpec
-from src.models.windfm_wrapper import WindFMWrapper
+from src.models.windfm_wrapper import MAX_CONTEXT, WindFMWrapper
 from src.pipeline.synthetic_power import generate_synthetic_power, apply_physical_constraints
 
 logger = logging.getLogger(__name__)
@@ -31,7 +31,6 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 HISTORY_DAYS = 10
 FORECAST_HOURS = 168  # 7 days
-MAX_CONTEXT = 512  # WindFM maximum context window
 # Sampled futures per forecast. 30 is the largest multiple of 10 that keeps one
 # 7-day forecast under 10 s on an M5 Pro (MPS); 50 takes ~14 s. Measurements:
 # outputs/evaluation/app_bands/. Override with WINDSIGHT_SAMPLE_COUNT.

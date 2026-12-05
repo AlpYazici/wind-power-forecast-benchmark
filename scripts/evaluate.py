@@ -49,7 +49,7 @@ for _path in (WINDFM_DIR, PROJECT_ROOT):
         sys.path.insert(0, str(_path))
 
 from model.windfm import WindFM, WindFMTokenizer, WindFMPredictor  # noqa: E402
-from src.models.windfm_wrapper import select_device  # noqa: E402
+from src.models.windfm_wrapper import CLIP, MAX_CONTEXT, select_device  # noqa: E402
 from src.evaluation.metrics import (  # noqa: E402
     block_bootstrap,
     compute_all_metrics,
@@ -124,6 +124,11 @@ DATASET_REGISTRY = {
     },
 }
 
+# Default window grid: forecast horizons (hours), hours of context before each
+# origin, and hours between one turbine's forecast origins.
+PRED_HORIZONS = [24, 48, 72, 168]
+LOOKBACK_HOURS = 240
+ORIGIN_STRIDE_HOURS = 720
 BOOTSTRAP_BLOCK_HOURS = 336  # windows whose origins fall in the same 14 days are resampled together
 N_BOOTSTRAP = 2000
 
@@ -663,7 +668,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--pred_horizons",
         type=str,
-        default="24,48,72,168",
+        default=",".join(map(str, PRED_HORIZONS)),
         help="Comma-separated prediction horizons in hours.",
     )
     parser.add_argument(
@@ -681,7 +686,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--lookback",
         type=int,
-        default=240,
+        default=LOOKBACK_HOURS,
         help="Lookback / context window in hours.",
     )
     parser.add_argument(
@@ -713,7 +718,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--origin_stride",
         type=int,
-        default=720,
+        default=ORIGIN_STRIDE_HOURS,
         help="Hours between forecast origins of one turbine (staggered across turbines).",
     )
     parser.add_argument(
@@ -813,8 +818,8 @@ def main():
         model=model,
         tokenizer=tokenizer,
         device=args.device,
-        max_context=512,
-        clip=5,
+        max_context=MAX_CONTEXT,
+        clip=CLIP,
     )
     print("  Model loaded successfully.\n")
 

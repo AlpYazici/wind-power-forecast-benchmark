@@ -31,7 +31,7 @@ evaluate = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(evaluate)
 
 FARMS = ["hill_of_towie", "kelmarsh", "penmanshiel", "la_haute_borne"]
-LOOKBACK, HORIZON, STRIDE = 240, 168, 720
+LOOKBACK, HORIZON, STRIDE = evaluate.LOOKBACK_HOURS, max(evaluate.PRED_HORIZONS), evaluate.ORIGIN_STRIDE_HOURS
 
 
 def year_coverage(df: pd.DataFrame) -> dict:

@@ -27,6 +27,13 @@ from model.windfm import WindFM, WindFMTokenizer, WindFMPredictor  # noqa: E402
 _DEFAULT_MODEL_PATH = _PROJECT_ROOT / "models" / "windfm"
 _DEFAULT_TOKENIZER_PATH = _PROJECT_ROOT / "models" / "windfm-tokenizer"
 
+# WindFMPredictor settings of the app and the evaluation: WindFM reads at most
+# MAX_CONTEXT hours (its context window), and every input feature, after
+# normalisation by its own context mean and standard deviation, is clipped to
+# +/- CLIP standard deviations.
+MAX_CONTEXT = 512
+CLIP = 5.0
+
 
 def select_device(device: str | None = None) -> str:
     """Return *device* if one is given (other than "auto"), otherwise the
@@ -48,8 +55,8 @@ class WindFMWrapper:
         model_path: str | Path | None = None,
         tokenizer_path: str | Path | None = None,
         device: str | None = None,
-        max_context: int = 512,
-        clip: float = 5.0,
+        max_context: int = MAX_CONTEXT,
+        clip: float = CLIP,
     ):
         self.device = select_device(device)
         self.max_context = max_context
