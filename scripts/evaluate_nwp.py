@@ -56,6 +56,7 @@ evaluate_app.py, the runs are cached in the same folder):
 import argparse
 import hashlib
 import json
+import platform
 import shlex
 import sys
 import time
@@ -481,6 +482,14 @@ def main():
             },
         },
         "wind_vs_nacelle": wind_check(df, records, nwp_wind, archive_wind),
+        "environment": {
+            "python": platform.python_version(),
+            "numpy": np.__version__,
+            "pandas": pd.__version__,
+            "machine": platform.machine(),
+            "git_commit": ea._git("rev-parse", "HEAD"),
+            "git_dirty": bool(ea._git("status", "--porcelain", "--untracked-files=no")),
+        },
         "results": results,
         "windows": records,
     }
