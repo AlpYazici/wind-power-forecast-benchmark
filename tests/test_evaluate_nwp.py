@@ -291,10 +291,27 @@ class TestScore:
         with pytest.raises(ValueError, match="differ from --measured_results"):
             _score(measured)
 
+    def test_wind_check_compares_with_the_nacelle_wind_by_forecast_day(self):
+        df, ref_df = _tables()
+        df["wind_speed"] = 3.0 + df["power"]
+        nwp, archive = _winds()
+        records = [{"turbine": t, "origin": o} for t, o in nwp]
+        nacelle = {k: df[df["TurbID"] == k[0]].set_index("time")["wind_speed"]
+                   .reindex(pd.date_range(pd.Timestamp(k[1]), periods=H, freq="h")).to_numpy() for k in nwp}
+        nwp = {k: v + 1.0 for k, v in nacelle.items()}  # forecast = nacelle wind + 1 m/s
+        check = EN.wind_check(df, records, nwp, archive)
+        assert list(check) == [str(d) for d in range(1, 8)]
+        day2 = check["2"]
+        assert day2["n_hours"] == 2 * 24
+        np.testing.assert_allclose(day2["forecast_vs_nacelle"]["mean_abs_diff_ms"], 1.0)
+        np.testing.assert_allclose(day2["forecast_vs_nacelle"]["correlation"], 1.0)
+        expected = np.mean([archive[k][24:48] for k in nwp])
+        np.testing.assert_allclose(day2["mean_ms"]["archive"], expected)
+
     def test_markdown_tables_list_every_method_and_comparison(self):
         _, _, (results, _) = _score()
         mae_table, rmse_table, skill_table = EN.markdown_tables(results)
         assert mae_table.splitlines()[0] == "| Method | 24 h | 168 h |"
         assert "| **NWP forecast → library curve** | **" in mae_table
-        assert "upper bound, not a forecast" in rmse_table
+        assert "(analysed weather, not a forecast)" in rmse_table
         assert "| WindFM, measured history vs NWP forecast → empirical curve | CRPS |" in skill_table

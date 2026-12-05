@@ -37,7 +37,10 @@ Methods (point forecasts for hours 1..h after the origin):
                       the issued forecast through each curve
   archive_library, archive_empirical
                       the Open-Meteo archive (analysis) wind of the forecast
-                      hours through each curve. NOT FORECASTS: upper bounds.
+                      hours through each curve. NOT FORECASTS: they use
+                      analysed weather of the forecast hours. Through a fixed
+                      curve they are not a strict upper bound either (see
+                      wind_vs_nacelle in the output).
   windfm, persistence, climatology, climatology_median, blend
                       from the evaluate.py file
   windfm_app_clip     from the evaluate_app.py file (clipping only)
@@ -277,6 +280,34 @@ def score(
     return results, records
 
 
+def wind_check(df: pd.DataFrame, records: list[dict], nwp_wind: dict, archive_wind: dict) -> dict:
+    """Issued-forecast and archive hub-height wind against the turbines' measured
+    nacelle wind on the scored windows, by forecast day (hours 1-24 after the
+    origin are day 1): mean wind (m/s), and the mean absolute difference (m/s)
+    and correlation of each with the nacelle wind."""
+    nacelle = {t: g.set_index("time")["wind_speed"] for t, g in df.groupby("TurbID")}
+    data = pd.concat([
+        pd.DataFrame({
+            "day": np.arange(FORECAST_HOURS) // 24 + 1,
+            "nacelle": nacelle[r["turbine"]].reindex(
+                pd.date_range(pd.Timestamp(r["origin"]), periods=FORECAST_HOURS, freq="h")).to_numpy(),
+            "forecast": nwp_wind[(r["turbine"], r["origin"])],
+            "archive": archive_wind[(r["turbine"], r["origin"])],
+        })
+        for r in records
+    ])
+    return {
+        str(day): {
+            "n_hours": int(len(g)),
+            "mean_ms": {c: float(g[c].mean()) for c in ("nacelle", "forecast", "archive")},
+            **{f"{c}_vs_nacelle": {"mean_abs_diff_ms": float((g[c] - g["nacelle"]).abs().mean()),
+                                   "correlation": float(g[c].corr(g["nacelle"]))}
+               for c in ("forecast", "archive")},
+        }
+        for day, g in data.groupby("day")
+    }
+
+
 # ---------------------------------------------------------------------------
 # Tables for docs/evaluation.md
 # ---------------------------------------------------------------------------
@@ -290,8 +321,8 @@ METHOD_NAMES = {
     "blend": "blend",
     "nwp_library": "NWP forecast → library curve",
     "nwp_empirical": "NWP forecast → empirical curve",
-    "archive_library": "archive wind → library curve (upper bound, not a forecast)",
-    "archive_empirical": "archive wind → empirical curve (upper bound, not a forecast)",
+    "archive_library": "archive wind → library curve (analysed weather, not a forecast)",
+    "archive_empirical": "archive wind → empirical curve (analysed weather, not a forecast)",
 }
 
 
@@ -449,6 +480,7 @@ def main():
                 "bins": bins,
             },
         },
+        "wind_vs_nacelle": wind_check(df, records, nwp_wind, archive_wind),
         "results": results,
         "windows": records,
     }
