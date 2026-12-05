@@ -19,6 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
 OUTPUT_DIR = PROJECT_ROOT / "outputs" / "study"
 WINDOWS_PATH = DATA_DIR / "study" / "windows.parquet"
+WEATHER_DIR = DATA_DIR / "open_meteo" / "raw"
 
 # ---------------------------------------------------------------------------
 # Source files
@@ -172,6 +173,64 @@ def read_windows() -> pd.DataFrame:
     return pd.read_parquet(WINDOWS_PATH)
 
 
+# ---------------------------------------------------------------------------
+# Weather (scripts/fetch_weather.py fills the cache)
+# ---------------------------------------------------------------------------
+WEATHER_MODEL = "ecmwf_ifs"  # ECMWF IFS HRES 9 km, pinned: best_match switches models
+# Hourly variables of both sources; ten, so each request counts once against
+# Open-Meteo's limits. The 10 and 80 m pairs are what weather._hourly_to_windfm
+# uses for the app's hub-height wind.
+WEATHER_VARIABLES = [
+    "wind_speed_10m", "wind_speed_80m", "wind_speed_100m", "wind_speed_120m",
+    "wind_direction_10m", "wind_direction_80m", "wind_direction_120m",
+    "wind_gusts_10m", "temperature_2m", "surface_pressure",
+]
+# Analysis weather is a model input only before this hour (training and
+# validation). For later hours it exists in the cache only to measure how it
+# differs from the issued forecasts.
+ANALYSIS_INPUT_END = SPLITS["validation"][1]
+
+
+def analysis_path(farm: str, year: int) -> Path:
+    """Cache file of the Historical Weather API answer for *farm* and *year*."""
+    lat, lon = FARMS[farm]["site_lat_lon"]
+    return WEATHER_DIR / f"ifs_analysis_{lat}_{lon}_{year}.json"
+
+
+def run_path(farm: str, init: pd.Timestamp) -> Path:
+    """Cache file of the Single Runs API answer for the run initialised at *init*."""
+    lat, lon = FARMS[farm]["site_lat_lon"]
+    return WEATHER_DIR / f"ifs_run_{lat}_{lon}_{init:%Y-%m-%dT%H%M}.json"
+
+
+def load_cached(path: Path) -> dict:
+    """An Open-Meteo answer from the cache."""
+    if not path.exists():
+        raise FileNotFoundError(f"{path} is not cached; run scripts/fetch_weather.py")
+    return json.loads(path.read_text())
+
+
+def weather_frame(data: dict) -> pd.DataFrame:
+    """Hourly frame of an Open-Meteo answer: time (UTC) and WEATHER_VARIABLES."""
+    hourly = data["hourly"]
+    return pd.DataFrame({"time": pd.to_datetime(hourly["time"], utc=True),
+                         **{v: pd.to_numeric(pd.Series(hourly[v]), errors="coerce") for v in WEATHER_VARIABLES}})
+
+
+def read_analysis(farm: str) -> pd.DataFrame:
+    """Analysis weather at *farm* for the training and validation years
+    (hours before ANALYSIS_INPUT_END), the model input of those windows."""
+    years = [y for y in FARMS[farm]["years"] if pd.Timestamp(f"{y}-01-01", tz="UTC") < ANALYSIS_INPUT_END]
+    frame = pd.concat([weather_frame(load_cached(analysis_path(farm, y))) for y in years], ignore_index=True)
+    return frame[frame["time"] < ANALYSIS_INPUT_END].reset_index(drop=True)
+
+
+def read_run(farm: str, init: pd.Timestamp) -> dict:
+    """The issued run initialised at *init* (Open-Meteo's answer; an error
+    answer if Open-Meteo does not hold the run)."""
+    return load_cached(run_path(farm, init))
+
+
 def md5(path: Path) -> str:
     """Hex MD5 of a file (the checksum Zenodo publishes)."""
     h = hashlib.md5()
@@ -184,7 +243,7 @@ def md5(path: Path) -> str:
 def provenance(script: str, inputs: list[Path], outputs: list[Path]) -> dict:
     """The command that ran (*script* with this process's arguments), the git
     commit it ran at, whether tracked files differed from it, and the MD5 of
-    every input and output file, keyed by its path in data/."""
+    every input and output file, keyed by its path from the repository root."""
     def git(*args: str) -> str:
         return subprocess.run(["git", *args], cwd=PROJECT_ROOT, capture_output=True, text=True).stdout.strip()
 

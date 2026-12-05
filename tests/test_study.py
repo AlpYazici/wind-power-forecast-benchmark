@@ -1,6 +1,7 @@
 """src/data/study.py: splits, origin grids, weather cache readers and provenance (synthetic data only)."""
 
 import importlib.util
+import json
 import tempfile
 from pathlib import Path
 from unittest import mock
@@ -81,6 +82,35 @@ def test_kelmarsh_test_origins_are_those_of_docs_evaluation():
     assert first["KWF1"] == pd.Timestamp("2024-01-11", tz="UTC")
     assert first["KWF2"] == pd.Timestamp("2024-01-16", tz="UTC")  # offset 120 h
     assert len(grid) == 70  # grid origins of outputs/evaluation/kelmarsh_2024
+
+
+def _answer(times, **values):
+    return {"hourly": {"time": [t.strftime("%Y-%m-%dT%H:%M") for t in times],
+                       **{v: list(values.get(v, np.ones(len(times)))) for v in study.WEATHER_VARIABLES}}}
+
+
+def test_read_analysis_stops_before_the_test_year():
+    with tempfile.TemporaryDirectory() as d, mock.patch.object(study, "WEATHER_DIR", Path(d)):
+        for year in study.FARMS["kelmarsh"]["years"]:
+            times = pd.date_range(f"{year}-01-01", f"{year}-12-31 23:00", freq="h")
+            study.analysis_path("kelmarsh", year).write_text(json.dumps(_answer(times)))
+        frame = study.read_analysis("kelmarsh")
+    assert frame["time"].min() == pd.Timestamp("2017-01-01", tz="UTC")
+    assert frame["time"].max() == pd.Timestamp("2023-12-31 23:00", tz="UTC")
+    assert list(frame.columns) == ["time", *study.WEATHER_VARIABLES]
+
+
+def test_weather_frame_turns_nulls_into_nan():
+    times = pd.date_range("2024-03-14", periods=3, freq="h")
+    frame = study.weather_frame(_answer(times, wind_gusts_10m=[None, 2.0, 3.0]))
+    assert np.isnan(frame["wind_gusts_10m"].iloc[0]) and frame["wind_gusts_10m"].iloc[1] == 2.0
+    assert str(frame["time"].dt.tz) == "UTC"
+
+
+def test_missing_cache_file_names_the_script():
+    with tempfile.TemporaryDirectory() as d, mock.patch.object(study, "WEATHER_DIR", Path(d)):
+        with pytest.raises(FileNotFoundError, match="fetch_weather.py"):
+            study.read_run("kelmarsh", pd.Timestamp("2024-06-01 12:00", tz="UTC"))
 
 
 def test_provenance_records_command_commit_and_checksums():
