@@ -1,0 +1,77 @@
+"""The forecasting study of docs/study_protocol.md: the files it reads.
+
+Shared by the scripts that download and build the study's data and by the
+model scripts of later stages.
+"""
+
+import hashlib
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = PROJECT_ROOT / "data"
+
+# ---------------------------------------------------------------------------
+# Source files
+# ---------------------------------------------------------------------------
+ZENODO_RECORDS = {"hill_of_towie": 22662930, "kelmarsh": 16807551, "penmanshiel": 16807304}
+
+# Every file the study reads, as published: (farm, SCADA year or None, file
+# name, bytes, md5). Penmanshiel T01-T10 are in the training years only: the
+# record has no 2024 file for them, and its 2023 files for them are split into
+# February, March, Q2 and Q3-Q4, with no January (docs/study_protocol.md).
+FILES = [
+    ("hill_of_towie", None, "Hill_of_Towie_AeroUp_install_dates.csv", 629, "6145283b4d93c00b7f614143f6f27972"),
+    ("hill_of_towie", None, "Hill_of_Towie_turbine_metadata.csv", 2239, "bb9673e7adb522b7e15a62f3e7ada6c8"),
+    ("hill_of_towie", 2017, "2017.zip", 1400540048, "c7cbe0b4d99c69994b95b1c1557ce0a4"),
+    ("hill_of_towie", 2018, "2018.zip", 1418462145, "5d3a77aa05c75ea8476cc279a24d48ac"),
+    ("hill_of_towie", 2019, "2019.zip", 1430010222, "ca240b179200f5db25a273a1291eb597"),
+    ("hill_of_towie", 2020, "2020.zip", 1424021621, "51b9cd3a98469373302722d1ab8094b7"),
+    ("hill_of_towie", 2021, "2021.zip", 1393858626, "86d59d93afab4916bf06949a8986e644"),
+    ("hill_of_towie", 2022, "2022.zip", 1412250190, "3861de12eb3ba588f48259c918ade242"),
+    ("hill_of_towie", 2023, "2023.zip", 1512000259, "45eceb1855af89cf4dc215f2ab97eda1"),
+    ("hill_of_towie", 2024, "2024.zip", 1557682397, "89783562792fd71fc7a8543faf93ab18"),
+    ("hill_of_towie", 2025, "2025.zip", 1596220683, "d3cd7edb535a45ffca1c7028b397f035"),
+    ("kelmarsh", None, "Kelmarsh_WT_static.csv", 807, "af3a038f0f7fddfc1608ad0bfc8cf5ba"),
+    ("kelmarsh", 2017, "Kelmarsh_SCADA_2017_3083.zip", 174604722, "c78263ee52ee0e48e2cb4bbaa1ba211a"),
+    ("kelmarsh", 2018, "Kelmarsh_SCADA_2018_3084.zip", 262157463, "972e5280172216a5fe76dcab19c741b0"),
+    ("kelmarsh", 2019, "Kelmarsh_SCADA_2019_3085.zip", 311269947, "14348a1572b722e1be10e53cd145c39a"),
+    ("kelmarsh", 2020, "Kelmarsh_SCADA_2020_3086.zip", 473677799, "e189e02da98f32e74acc72e8559ef0db"),
+    ("kelmarsh", 2021, "Kelmarsh_SCADA_2021_4456.zip", 467454435, "4e0ef3d65f067fd3d8f3d30e79ab01ae"),
+    ("kelmarsh", 2022, "Kelmarsh_SCADA_2022_4457.zip", 485620228, "b695d2b21cd5a236b2e690e0a43df5ab"),
+    ("kelmarsh", 2023, "Kelmarsh_SCADA_2023_5961.zip", 716099870, "685d9589347d1866f6f2cfe45b9af4f4"),
+    ("kelmarsh", 2024, "Kelmarsh_SCADA_2024_5962.zip", 704598245, "e9e3318f5b393d8596ff1801f8da0414"),
+    ("penmanshiel", None, "Penmanshiel_WT_static.csv", 2029, "c4cd4191234c1a67a391fe5d2978256b"),
+    ("penmanshiel", 2017, "Penmanshiel_SCADA_2017_WT01-10_3114.zip", 273531678, "c8279e34a5e33d688e2219aa9abab74e"),
+    ("penmanshiel", 2017, "Penmanshiel_SCADA_2017_WT11-15_3115.zip", 152896438, "d41874e3d195e88506949492b5758cf6"),
+    ("penmanshiel", 2018, "Penmanshiel_SCADA_2018_WT01-10_3113.zip", 365016408, "6389e5c4ea59d6565f6712db43a504ce"),
+    ("penmanshiel", 2018, "Penmanshiel_SCADA_2018_WT11-15_3116.zip", 204798983, "7c40dc00df6d6301427213e15170b927"),
+    ("penmanshiel", 2019, "Penmanshiel_SCADA_2019_WT01-10_3112.zip", 473518587, "78389603cb4ae20a6a9b878f5a84bc7b"),
+    ("penmanshiel", 2019, "Penmanshiel_SCADA_2019_WT11-15_3117.zip", 265354191, "92747a976716c5f35d9ee6462958fd7a"),
+    ("penmanshiel", 2020, "Penmanshiel_SCADA_2020_WT01-10_3109.zip", 694483651, "46f679f2e4ab3d69c04b31c8dc625106"),
+    ("penmanshiel", 2020, "Penmanshiel_SCADA_2020_WT11-15_3118.zip", 389300869, "c73323f21451c08247dbdb5d1a1434a9"),
+    ("penmanshiel", 2021, "Penmanshiel_SCADA_2021_WT01-10_4460.zip", 749666360, "7a0839cf3cd5e7044d6ab814fef3c43f"),
+    ("penmanshiel", 2021, "Penmanshiel_SCADA_2021_WT11-15_4461.zip", 418617876, "f5804b90089ce4d50dc5117fda6f675c"),
+    ("penmanshiel", 2022, "Penmanshiel_SCADA_2022_WT01-10_4462.zip", 710776645, "91351469cdeb3ca95be1a0414dcfec8f"),
+    ("penmanshiel", 2022, "Penmanshiel_SCADA_2022_WT11-15_4463.zip", 396724464, "5f4743133a9cf65ad33de139b43f96b4"),
+    ("penmanshiel", 2023, "Penmanshiel_SCADA_2023_WT_11-15_5964.zip", 633272988, "813ad4635cf50b9d96b253ee53175086"),
+    ("penmanshiel", 2024, "Penmanshiel_SCADA_2024_WT_11-15_5966.zip", 653879317, "e0a700cad1d45f4130272feaef244b12"),
+]
+
+
+def raw_path(farm: str, name: str, data_dir: Path = DATA_DIR) -> Path:
+    """Where a published file lives: data/<farm>/raw/<name as published>."""
+    return Path(data_dir) / farm / "raw" / name
+
+
+def scada_zips(farm: str, year: int, data_dir: Path = DATA_DIR) -> list[Path]:
+    """The SCADA zips of *farm* for *year*."""
+    return [raw_path(farm, name, data_dir) for f, y, name, _, _ in FILES if f == farm and y == year]
+
+
+def md5(path: Path) -> str:
+    """Hex MD5 of a file (the checksum Zenodo publishes)."""
+    h = hashlib.md5()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 24), b""):
+            h.update(block)
+    return h.hexdigest()

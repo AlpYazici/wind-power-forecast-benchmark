@@ -30,7 +30,7 @@ check year's filtered records.
 
 Usage (from the repository root):
     python scripts/fit_power_curve.py \
-        --fit_zip data/hill_of_towie/raw/2019/2019.zip \
+        --fit_zip data/hill_of_towie/raw/2019.zip \
         --check_zip data/hill_of_towie/raw/2020.zip \
         --out outputs/evaluation/power_curve_hot/fit_swt23vs82.json
 

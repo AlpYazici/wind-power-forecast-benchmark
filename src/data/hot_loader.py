@@ -27,7 +27,7 @@ AVG_ELEVATION = 350  # Hill of Towie is elevated terrain in Aberdeenshire
 
 def load_metadata() -> dict:
     """Load turbine metadata: Station ID → turbine name mapping."""
-    meta_path = RAW_DIR / "hot_metadata.csv"
+    meta_path = RAW_DIR / "Hill_of_Towie_turbine_metadata.csv"
     meta = pd.read_csv(meta_path)
     mapping = {}
     for _, row in meta.iterrows():
@@ -211,11 +211,10 @@ def resample_hourly(df: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def process_and_save(zip_files: list[Path] | None = None, out_name: str = "eval.parquet"):
-    """Full pipeline. By default processes every raw/hot*.zip into eval.parquet."""
+def process_and_save(zip_files: list[Path], out_name: str = "eval.parquet"):
+    """Full pipeline: the given year zips into processed/<out_name>."""
     print("Loading Hill of Towie data...")
-    zip_files = zip_files or sorted(RAW_DIR.glob("hot*.zip"))
-    print(f"  Found {len(zip_files)} zip files")
+    print(f"  {len(zip_files)} zip files")
 
     frames = []
     for zp in zip_files:
@@ -227,8 +226,8 @@ def process_and_save(zip_files: list[Path] | None = None, out_name: str = "eval.
 
     if not frames:
         raise ValueError(
-            f"No SCADA rows loaded from {len(zip_files)} zip file(s). Put the Hill of Towie zips in "
-            f"{RAW_DIR} (README, Reproducing the evaluation) or pass them with --zips."
+            f"No SCADA rows loaded from {len(zip_files)} zip file(s). scripts/download_data.py puts "
+            f"the Hill of Towie zips in {RAW_DIR}."
         )
 
     df = pd.concat(frames, ignore_index=True)
@@ -257,8 +256,8 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description="Process Hill of Towie SCADA zips to hourly parquet.")
-    parser.add_argument("--zips", nargs="+", type=Path, default=None,
-                        help="Year zips to process (default: every raw/hot*.zip)")
+    parser.add_argument("--zips", nargs="+", type=Path, required=True,
+                        help="Year zips to process, e.g. data/hill_of_towie/raw/2020.zip")
     parser.add_argument("--out", default="eval.parquet",
                         help="Output file name under processed/ (the baselines' "
                              "climatology year goes to reference.parquet)")

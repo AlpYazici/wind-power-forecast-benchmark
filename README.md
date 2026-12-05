@@ -517,13 +517,12 @@ dates and the rules used to set cut-in and rated speeds are in
 
 ## Reproducing the evaluation
 
-The Hill of Towie zips (Zenodo record 22662930) go in
-`data/hill_of_towie/raw/` (`hot_2020.zip` and `hot_metadata.csv`) and
-`data/hill_of_towie/raw/2019/2019.zip`; both folders are git-ignored.
+`python scripts/download_data.py` puts the wind-farm files from Zenodo in
+`data/<farm>/raw/` under their published names (git-ignored).
 
 ```bash
-python -m src.data.hot_loader
-python -m src.data.hot_loader --zips data/hill_of_towie/raw/2019/2019.zip --out reference.parquet
+python -m src.data.hot_loader --zips data/hill_of_towie/raw/2020.zip
+python -m src.data.hot_loader --zips data/hill_of_towie/raw/2019.zip --out reference.parquet
 
 # WindFM on measured history, 216 windows (about 50 min on an M5 Pro)
 python scripts/evaluate.py --datasets hill_of_towie --n_samples 50 \

@@ -1583,11 +1583,9 @@ The forecast's CRPS is its absolute error.
 ## Reproduce
 
 ```bash
-# data/hill_of_towie/raw/ needs hot_2020.zip (Zenodo 2020.zip) and
-# hot_metadata.csv. 2019.zip goes in raw/2019/ so the default hot*.zip glob
-# does not pick it up.
-python -m src.data.hot_loader
-python -m src.data.hot_loader --zips data/hill_of_towie/raw/2019/2019.zip --out reference.parquet
+# The Zenodo files in data/<farm>/raw/ (python scripts/download_data.py)
+python -m src.data.hot_loader --zips data/hill_of_towie/raw/2020.zip
+python -m src.data.hot_loader --zips data/hill_of_towie/raw/2019.zip --out reference.parquet
 python scripts/evaluate.py --datasets hill_of_towie --n_samples 50 \
     --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device mps \
     --output_dir outputs/evaluation/baselines_hot2020
