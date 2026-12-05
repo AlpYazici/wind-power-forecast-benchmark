@@ -32,11 +32,6 @@ export default function ForecastChart({ data, ratedPower }: ForecastChartProps) 
     return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
   };
 
-  const formatHour = (ts: number) => {
-    const d = new Date(ts);
-    return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
-  };
-
   return (
     <div className="bg-white rounded-xl border border-zinc-100 p-5 shadow-sm">
       <h3 className="text-sm font-semibold text-zinc-700 mb-4">
