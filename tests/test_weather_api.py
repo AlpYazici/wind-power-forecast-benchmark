@@ -17,7 +17,6 @@ from src.api.weather import (
     air_density,
     wind_shear_exponent,
     extrapolate_wind,
-    fetch_historical,
     fetch_forecast,
     get_elevation,
     _hourly_to_windfm,
@@ -227,41 +226,6 @@ class TestHourlyToWindFM(unittest.TestCase):
         # At 120 m, wind should be higher than at 80 m (positive shear)
         v80 = np.array(data["hourly"]["wind_speed_80m"][:6], dtype=np.float64)
         self.assertTrue((df["wind_speed"].values >= v80 - 0.01).all())
-
-
-class TestFetchHistorical(unittest.TestCase):
-    """Test fetch_historical with mocked HTTP."""
-
-    @patch("src.api.weather._get_json")
-    def test_returns_dataframe(self, mock_get_json):
-        mock_get_json.return_value = _make_hourly_response(24)
-
-        df = fetch_historical(52.0, 13.0, days=30, hub_height=80.0)
-
-        self.assertIsInstance(df, pd.DataFrame)
-        self.assertEqual(len(df), 24)
-        expected_cols = {"time"} | set(WINDFM_FEATURES)
-        self.assertEqual(set(df.columns), expected_cols)
-
-    @patch("src.api.weather._get_json")
-    def test_passes_correct_dates(self, mock_get_json):
-        mock_get_json.return_value = _make_hourly_response(24)
-
-        fetch_historical(52.0, 13.0, days=10, hub_height=80.0)
-
-        # Verify _get_json was called (may be via the cached wrapper)
-        self.assertTrue(mock_get_json.called)
-
-    @patch("src.api.weather._get_json")
-    def test_windfm_format(self, mock_get_json):
-        """Verify all WindFM features are present and power is NaN."""
-        mock_get_json.return_value = _make_hourly_response(12)
-
-        df = fetch_historical(40.0, 29.0, days=7, hub_height=100.0)
-
-        for feat in WINDFM_FEATURES:
-            self.assertIn(feat, df.columns)
-        self.assertTrue(df["power"].isna().all())
 
 
 class TestFetchForecast(unittest.TestCase):

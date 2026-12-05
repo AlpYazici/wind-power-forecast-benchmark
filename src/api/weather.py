@@ -13,7 +13,7 @@ Endpoints (no API key required):
 
 import math
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from functools import lru_cache
 
 import numpy as np
@@ -157,7 +157,8 @@ def _fetch_historical_cached(
     end_date: str,
     _bucket: int,
 ) -> dict:
-    """Cached wrapper around the Open-Meteo Historical API."""
+    """Cached wrapper around the Open-Meteo Historical API (the archive weather
+    of the app-pipeline backtest, scripts/evaluate_app.py)."""
     params = {
         "latitude": latitude,
         "longitude": longitude,
@@ -168,40 +169,6 @@ def _fetch_historical_cached(
         "timezone": "UTC",
     }
     return _get_json(URL_HISTORICAL, params)
-
-
-def fetch_historical(
-    latitude: float,
-    longitude: float,
-    days: int = 365,
-    hub_height: float = 80.0,
-) -> pd.DataFrame:
-    """Fetch historical hourly weather and return WindFM-formatted DataFrame.
-
-    Parameters
-    ----------
-    latitude, longitude : float
-        Location coordinates.
-    days : int
-        Number of past days to fetch (default 365).
-    hub_height : float
-        Turbine hub height in metres (default 80 m).
-
-    Returns
-    -------
-    pd.DataFrame
-        Columns: ``time`` (UTC datetime), plus the 6 WindFM features.
-    """
-    end = datetime.now(timezone.utc).date() - timedelta(days=1)
-    start = end - timedelta(days=days - 1)
-
-    data = _fetch_historical_cached(
-        latitude, longitude,
-        start.isoformat(), end.isoformat(),
-        _cache_bucket(),
-    )
-
-    return _hourly_to_windfm(data, hub_height)
 
 
 # ---------------------------------------------------------------------------
@@ -262,63 +229,27 @@ def fetch_forecast(
 
 
 # ---------------------------------------------------------------------------
-# Combined: historical + forecast
+# Recent history + forecast (the app's request)
 # ---------------------------------------------------------------------------
-# Maximum past_days supported by the Open-Meteo forecast API
-_FORECAST_API_MAX_PAST_DAYS = 92
-
-
 def fetch_weather(
     latitude: float,
     longitude: float,
-    history_days: int = 365,
+    history_days: int,
     hub_height: float = 80.0,
 ) -> pd.DataFrame:
-    """Fetch both historical and forecast data, concatenated.
+    """Hourly weather of the past *history_days* days and the next 7 days,
+    in WindFM 6-feature format, from one forecast API request.
 
-    The resulting DataFrame covers *history_days* in the past plus the
-    7-day forecast, all in WindFM 6-feature format.
-
-    For short histories (≤ 92 days) the forecast API's ``past_days``
-    parameter is used, which avoids the multi-day data delay of the
-    archive API and returns data right up to the current hour.
-
-    For longer histories the archive API is used for the bulk of the
-    data, and the forecast API with ``past_days`` fills in the most
-    recent days that the archive hasn't indexed yet.
+    The forecast API's ``past_days`` parameter (at most 92 days) returns
+    data right up to the current hour, without the multi-day delay of the
+    archive API.
     """
-    forecast_days = 7
-
-    if history_days <= _FORECAST_API_MAX_PAST_DAYS:
-        # Single call — forecast API handles both history and forecast
-        df = fetch_forecast(
-            latitude, longitude,
-            hub_height=hub_height,
-            past_days=history_days,
-            forecast_days=forecast_days,
-        )
-        return df
-
-    # Long history: archive API for the bulk + forecast API for recent days
-    # Archive API is delayed ~5 days, so stop 7 days ago and let the
-    # forecast API's past_days cover the gap.
-    archive_gap_days = 7
-    archive_days = history_days - archive_gap_days
-
-    hist = fetch_historical(
-        latitude, longitude,
-        days=archive_days,
-        hub_height=hub_height,
-    )
-    recent = fetch_forecast(
+    return fetch_forecast(
         latitude, longitude,
         hub_height=hub_height,
-        past_days=archive_gap_days,
-        forecast_days=forecast_days,
+        past_days=history_days,
+        forecast_days=7,
     )
-    combined = pd.concat([hist, recent], ignore_index=True)
-    combined = combined.drop_duplicates(subset=["time"]).sort_values("time").reset_index(drop=True)
-    return combined
 
 
 # ---------------------------------------------------------------------------
