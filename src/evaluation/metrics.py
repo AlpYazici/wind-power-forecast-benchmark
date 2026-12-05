@@ -8,7 +8,7 @@ All functions expect numpy arrays:
 """
 
 import numpy as np
-from typing import Callable, Dict, List, Tuple
+from typing import Callable, Dict, List
 
 
 # ---------------------------------------------------------------------------
@@ -117,65 +117,9 @@ def pi_width(y_lower: np.ndarray, y_upper: np.ndarray) -> float:
     return float(np.mean(y_upper - y_lower))
 
 
-def reliability_diagram(
-    y_true: np.ndarray,
-    y_samples: np.ndarray,
-    n_bins: int = 10,
-) -> Tuple[np.ndarray, np.ndarray]:
-    """Compute reliability diagram data.
-
-    For each nominal level in {0.1, 0.2, ..., 0.9}, compute the fraction
-    of observations that fall inside the corresponding central prediction
-    interval.
-
-    Returns
-    -------
-    nominal_levels : ndarray of shape (n_bins-1,)
-        The target coverage levels (e.g. 0.1, 0.2, ..., 0.9).
-    observed_levels : ndarray of shape (n_bins-1,)
-        The empirically observed coverage at each level.
-    """
-    nominal_levels = np.linspace(1.0 / n_bins, 1.0 - 1.0 / n_bins, n_bins - 1)
-    observed_levels = np.empty_like(nominal_levels)
-
-    for i, level in enumerate(nominal_levels):
-        alpha = 1.0 - level
-        lower_q = alpha / 2.0 * 100.0
-        upper_q = (1.0 - alpha / 2.0) * 100.0
-        y_lower = np.percentile(y_samples, lower_q, axis=1)
-        y_upper = np.percentile(y_samples, upper_q, axis=1)
-        observed_levels[i] = coverage(y_true, y_lower, y_upper)
-
-    return nominal_levels, observed_levels
-
-
 # ---------------------------------------------------------------------------
 # Convenience functions
 # ---------------------------------------------------------------------------
-
-def compute_percentiles(
-    y_samples: np.ndarray,
-    percentiles: List[int] = None,
-) -> Dict[str, np.ndarray]:
-    """Compute percentile arrays from forecast samples.
-
-    Parameters
-    ----------
-    y_samples : ndarray of shape (n_timesteps, n_samples)
-    percentiles : list of ints (e.g. [5, 25, 50, 75, 95])
-
-    Returns
-    -------
-    dict mapping "P{xx}" to ndarray of shape (n_timesteps,)
-    """
-    if percentiles is None:
-        percentiles = [5, 25, 50, 75, 95]
-
-    result = {}
-    for p in percentiles:
-        result[f"P{p}"] = np.percentile(y_samples, p, axis=1)
-    return result
-
 
 def compute_all_metrics(
     y_true: np.ndarray,

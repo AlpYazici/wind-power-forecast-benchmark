@@ -6,7 +6,7 @@ All HTTP calls are mocked — no network access is required.
 
 import math
 import unittest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -53,15 +53,6 @@ def _make_hourly_response(n_hours: int = 24) -> dict:
             "surface_pressure": pres,
         }
     }
-
-
-def _mock_response(json_data: dict, status_code: int = 200):
-    """Create a ``requests.Response``-like mock."""
-    mock = MagicMock()
-    mock.status_code = status_code
-    mock.json.return_value = json_data
-    mock.raise_for_status.return_value = None
-    return mock
 
 
 # ---------------------------------------------------------------------------

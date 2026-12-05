@@ -1,7 +1,7 @@
 """Turbine specifications database.
 
 Loads turbine specifications from ``data/turbine_specs.json`` and exposes
-helpers for lookup, listing, and power estimation (scalar and vectorised).
+helpers for lookup, listing, and power estimation from the power curve.
 
 Each turbine's ``power_curve_type`` says where its curve comes from:
 ``published`` curves are read from the vendored extract of the Open Energy
@@ -218,11 +218,6 @@ def _curve_power(spec: TurbineSpec, wind_speeds) -> np.ndarray:
     pw = spec.power_curve_powers
     p = np.interp(v, spec.power_curve_wind_speeds, pw, left=0.0, right=pw[-1])
     return np.where((v < spec.cut_in_speed_ms) | (v > spec.cut_out_speed_ms), 0.0, p)
-
-
-def estimate_power(name: str, wind_speed: float) -> float:
-    """Estimate power output (kW) for a single wind speed (see ``_curve_power``)."""
-    return float(_curve_power(get_turbine(name), wind_speed))
 
 
 def estimate_power_array(

@@ -1,10 +1,9 @@
 """
-Wrapper around the WindFM model and tokenizer for inference and fine-tuning access.
+Wrapper around the WindFM model and tokenizer for inference.
 
-Loads pre-trained weights from local safetensors files and provides:
-  - inference via the WindFMPredictor API (device chosen automatically
-    unless given: MPS, then CUDA, then CPU)
-  - direct access to model / tokenizer nn.Modules for fine-tuning
+Loads pre-trained weights from local safetensors files and provides
+inference via the WindFMPredictor API (device chosen automatically unless
+given: MPS, then CUDA, then CPU).
 """
 
 import sys
@@ -147,26 +146,3 @@ class WindFMWrapper:
             gc.collect()
 
         return pd.concat(all_dfs, axis=1)
-
-    # ------------------------------------------------------------------
-    # Fine-tuning helpers
-    # ------------------------------------------------------------------
-    def get_model(self) -> WindFM:
-        """Return the AR Transformer model (for fine-tuning)."""
-        return self.model
-
-    def get_tokenizer(self) -> WindFMTokenizer:
-        """Return the tokenizer (should be frozen during fine-tuning)."""
-        return self.tokenizer
-
-    def freeze_tokenizer(self) -> None:
-        """Freeze all tokenizer parameters so they are not updated."""
-        self.tokenizer.eval()
-        for param in self.tokenizer.parameters():
-            param.requires_grad = False
-
-    def unfreeze_model(self) -> None:
-        """Ensure all AR model parameters are trainable."""
-        self.model.train()
-        for param in self.model.parameters():
-            param.requires_grad = True

@@ -40,16 +40,6 @@ def load_metadata() -> dict:
     return mapping
 
 
-def load_table_from_zip(zf: zipfile.ZipFile, table_prefix: str, month_file: str) -> pd.DataFrame:
-    """Load a specific table type CSV from the zip."""
-    matching = [n for n in zf.namelist() if table_prefix in n and month_file in n]
-    if not matching:
-        return pd.DataFrame()
-
-    with zf.open(matching[0]) as f:
-        return pd.read_csv(f)
-
-
 def load_zip(zip_path: Path) -> pd.DataFrame:
     """Load and merge relevant tables from the HoT zip file.
 

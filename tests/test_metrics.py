@@ -17,9 +17,7 @@ from src.evaluation.metrics import (
     aql,
     coverage,
     pi_width,
-    reliability_diagram,
     compute_all_metrics,
-    compute_percentiles,
     skill_score,
     block_bootstrap,
 )
@@ -227,66 +225,9 @@ class TestPIWidth:
         assert pi_width(v, v) == 0.0
 
 
-class TestReliabilityDiagram:
-    def test_perfect_calibration(self):
-        """Samples drawn from the same distribution as y_true should be
-        approximately well-calibrated (with enough data)."""
-        rng = np.random.default_rng(42)
-        n = 10000
-        # Each observation comes from N(mu_i, 1) where mu_i varies
-        mus = rng.uniform(-3, 3, n)
-        y_true = mus + rng.normal(0, 1, n)
-        # Samples are drawn from the same conditional distribution
-        y_samples = mus[:, None] + rng.normal(0, 1, (n, 500))
-
-        nominal, observed = reliability_diagram(y_true, y_samples)
-        # Each observed level should be within ~3 percentage points of nominal
-        assert np.allclose(observed, nominal, atol=0.03)
-
-    def test_output_shapes(self):
-        rng = np.random.default_rng(0)
-        y_true = rng.normal(0, 1, 50)
-        y_samples = rng.normal(0, 1, (50, 30))
-        nominal, observed = reliability_diagram(y_true, y_samples, n_bins=5)
-        assert nominal.shape == (4,)
-        assert observed.shape == (4,)
-
-    def test_nominal_levels_values(self):
-        nominal, _ = reliability_diagram(
-            np.zeros(10), np.zeros((10, 20)), n_bins=10
-        )
-        expected = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9])
-        assert np.allclose(nominal, expected)
-
-
 # ---------------------------------------------------------------------------
 # Convenience functions
 # ---------------------------------------------------------------------------
-
-class TestComputePercentiles:
-    def test_keys_and_shapes(self):
-        rng = np.random.default_rng(0)
-        samples = rng.normal(0, 1, (20, 100))
-        result = compute_percentiles(samples)
-        assert set(result.keys()) == {"P5", "P25", "P50", "P75", "P95"}
-        for v in result.values():
-            assert v.shape == (20,)
-
-    def test_ordering(self):
-        rng = np.random.default_rng(1)
-        samples = rng.normal(0, 1, (50, 200))
-        p = compute_percentiles(samples)
-        assert np.all(p["P5"] <= p["P25"])
-        assert np.all(p["P25"] <= p["P50"])
-        assert np.all(p["P50"] <= p["P75"])
-        assert np.all(p["P75"] <= p["P95"])
-
-    def test_custom_percentiles(self):
-        rng = np.random.default_rng(2)
-        samples = rng.normal(0, 1, (10, 50))
-        result = compute_percentiles(samples, percentiles=[10, 90])
-        assert set(result.keys()) == {"P10", "P90"}
-
 
 class TestComputeAllMetrics:
     def test_keys_present(self):

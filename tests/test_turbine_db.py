@@ -8,7 +8,6 @@ import pytest
 from src.data.turbine_db import (
     TURBINE_SPECS_PATH,
     TurbineSpec,
-    estimate_power,
     estimate_power_array,
     get_turbine,
     list_turbines,
@@ -103,29 +102,29 @@ class TestEstimatePower:
     def test_zero_below_cut_in(self):
         # All turbines have cut-in >= 2.5, so 0 m/s should yield 0
         for name in list_turbines():
-            assert estimate_power(name, 0.0) == 0.0
+            assert estimate_power_array(name, np.array([0.0]))[0] == 0.0
 
     def test_zero_above_cut_out(self):
         # Well above cut-out (25 m/s)
-        assert estimate_power("Vestas V90-2.0", 50.0) == 0.0
+        assert estimate_power_array("Vestas V90-2.0", np.array([50.0]))[0] == 0.0
 
     def test_rated_at_rated_speed(self):
         ts = get_turbine("Vestas V90-2.0")
-        power = estimate_power("Vestas V90-2.0", ts.rated_speed_ms)
+        power = estimate_power_array("Vestas V90-2.0", np.array([ts.rated_speed_ms]))[0]
         # rated_speed_ms is the first curve speed with >= 99% of rated power
         assert power >= 0.99 * ts.rated_power_kw
 
     def test_between_cutin_and_rated_is_positive(self):
         ts = get_turbine("Vestas V90-2.0")
         mid = (ts.cut_in_speed_ms + ts.rated_speed_ms) / 2
-        power = estimate_power("Vestas V90-2.0", mid)
+        power = estimate_power_array("Vestas V90-2.0", np.array([mid]))[0]
         assert 0 < power < ts.rated_power_kw
 
     def test_monotonically_increasing_cutin_to_rated(self):
         """Power should increase (or stay equal) between cut-in and rated."""
         ts = get_turbine("Siemens SWT-2.3-93")
         speeds = np.arange(ts.cut_in_speed_ms, ts.rated_speed_ms, 0.5)
-        powers = [estimate_power("Siemens SWT-2.3-93", s) for s in speeds]
+        powers = estimate_power_array("Siemens SWT-2.3-93", speeds)
         for i in range(1, len(powers)):
             assert powers[i] >= powers[i - 1] - 0.01  # small tolerance
 
@@ -134,7 +133,7 @@ class TestEstimatePower:
         published GE 2.5-120 curve tops out at 2530 kW, 1.2% above rated)."""
         ts = get_turbine("GE 2.5-120")
         speeds = np.arange(ts.rated_speed_ms, ts.cut_out_speed_ms, 0.5)
-        powers = [estimate_power("GE 2.5-120", s) for s in speeds]
+        powers = estimate_power_array("GE 2.5-120", speeds)
         for p in powers:
             assert 0.99 * ts.rated_power_kw <= p <= 1.02 * ts.rated_power_kw
 
@@ -145,14 +144,6 @@ class TestEstimatePowerArray:
         result = estimate_power_array("Vestas V90-2.0", ws)
         assert isinstance(result, np.ndarray)
         assert result.shape == ws.shape
-
-    def test_consistent_with_scalar(self):
-        name = "Senvion MM92"
-        ws = np.arange(0, 30, 0.5)
-        arr = estimate_power_array(name, ws)
-        for i, v in enumerate(ws):
-            scalar = estimate_power(name, float(v))
-            assert abs(arr[i] - scalar) < 0.01
 
     def test_empty_array(self):
         result = estimate_power_array("GE 1.5sle", np.array([]))
