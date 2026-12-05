@@ -380,7 +380,10 @@ def predict(
     try:
         wrapper = WindFMWrapper(model_path=model_path)
     except Exception as exc:
-        raise RuntimeError(f"Failed to load WindFM model: {exc}") from exc
+        raise RuntimeError(
+            f"Failed to load WindFM model: {exc}. The weights belong in models/windfm and "
+            "models/windfm-tokenizer (README, Quick start, step 2)."
+        ) from exc
 
     # ---- 8. Run WindFM inference --------------------------------------------
     pred_df = sample_power(wrapper, history_filled, forecast, sample_count)

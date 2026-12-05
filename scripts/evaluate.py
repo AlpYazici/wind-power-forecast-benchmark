@@ -180,7 +180,9 @@ def load_model_and_tokenizer(
         model.load_state_dict(state_dict, strict=False)
     else:
         raise FileNotFoundError(
-            f"Model path {model_path} is neither a directory nor a .pt/.pth file."
+            f"Model path {model_path} is neither a directory nor a .pt/.pth file. "
+            "Download the weights to models/windfm (README, Quick start, step 2) or pass "
+            "--model_path with a weights directory or checkpoint."
         )
 
     tokenizer.to(device).eval()

@@ -226,7 +226,10 @@ def process_and_save(zip_files: list[Path] | None = None, out_name: str = "eval.
             print(f"    {len(df):,} rows")
 
     if not frames:
-        raise ValueError("No data loaded")
+        raise ValueError(
+            f"No SCADA rows loaded from {len(zip_files)} zip file(s). Put the Hill of Towie zips in "
+            f"{RAW_DIR} (README, Reproducing the evaluation) or pass them with --zips."
+        )
 
     df = pd.concat(frames, ignore_index=True)
     print(f"  Total raw: {len(df):,} rows")
