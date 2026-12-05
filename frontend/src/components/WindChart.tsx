@@ -17,20 +17,12 @@ interface WindChartProps {
 }
 
 export default function WindChart({ data }: WindChartProps) {
-  // We don't have direct wind data from the forecast endpoint,
-  // but we can show power percentiles spread as a proxy for wind variability.
-  // For a real wind chart we'd need wind data from a separate endpoint.
-  // For now, show the P5-P95 spread ratio as "uncertainty"
-  const chartData = data.map((d) => {
-    const spread = d.p95 - d.p5;
-    const uncertainty = d.p50 > 0 ? (spread / d.p50) * 100 : 0;
-    return {
-      time: new Date(d.time).getTime(),
-      p50: d.p50,
-      spread,
-      uncertainty: Math.min(uncertainty, 500),
-    };
-  });
+  // Median power and the 5th-95th percentile spread of the sampled futures, both in kW.
+  const chartData = data.map((d) => ({
+    time: new Date(d.time).getTime(),
+    p50: d.p50,
+    spread: d.p95 - d.p5,
+  }));
 
   const formatTime = (ts: number) => {
     const d = new Date(ts);
