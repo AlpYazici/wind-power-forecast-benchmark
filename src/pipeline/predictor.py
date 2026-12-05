@@ -13,7 +13,6 @@ import logging
 import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Optional
 
 import numpy as np
@@ -327,7 +326,6 @@ def predict(
     lat: float,
     lon: float,
     turbine_model: str,
-    model_path: Optional[str] = None,
     sample_count: int = SAMPLE_COUNT,
 ) -> ForecastResult:
     """Run the full prediction pipeline.
@@ -338,9 +336,6 @@ def predict(
         Location coordinates (WGS-84).
     turbine_model : str
         Name of the turbine model (looked up via ``turbine_db.get_turbine``).
-    model_path : str, optional
-        Path to a fine-tuned WindFM checkpoint. When *None*, the default
-        pre-trained weights are used.
     sample_count : int
         Number of futures sampled from WindFM; at least ``MIN_SAMPLE_COUNT``.
 
@@ -379,9 +374,9 @@ def predict(
     # ---- 7. Load WindFM model -----------------------------------------------
     logger.info("Loading WindFM model...")
     try:
-        wrapper = WindFMWrapper(model_path=model_path)
+        wrapper = WindFMWrapper()
     except Exception as exc:
-        weights = [Path(model_path) if model_path else _DEFAULT_MODEL_PATH, _DEFAULT_TOKENIZER_PATH]
+        weights = [_DEFAULT_MODEL_PATH, _DEFAULT_TOKENIZER_PATH]
         hint = "" if all(p.exists() for p in weights) else (
             ". The weights belong in models/windfm and models/windfm-tokenizer (README, Quick start, step 2).")
         raise RuntimeError(f"Failed to load WindFM model: {exc}{hint}") from exc

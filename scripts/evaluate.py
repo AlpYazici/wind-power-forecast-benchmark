@@ -2,7 +2,7 @@
 """
 Evaluation runner for the WindSight project.
 
-Evaluates a WindFM model (zero-shot or fine-tuned) across multiple datasets
+Evaluates the pre-trained WindFM model across multiple datasets
 and prediction horizons, producing deterministic + probabilistic metrics, and
 scores the same windows with naive baselines (persistence, climatology and
 the persistence-to-climatology blend in src/evaluation/baselines.py).
@@ -21,11 +21,8 @@ Usage examples:
         --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device mps \
         --output_dir outputs/evaluation/baselines_hot2020
 
-    # Fine-tuned checkpoint (src/training writes best_model.pt), two datasets, one horizon
-    python3 scripts/evaluate.py \
-        --model_path outputs/stage1/best_model.pt \
-        --datasets kelmarsh,penmanshiel \
-        --pred_horizons 24
+    # Two datasets, one horizon
+    python3 scripts/evaluate.py --datasets kelmarsh,penmanshiel --pred_horizons 24
 
 --datasets is a comma-separated list of DATASET_REGISTRY keys; the default
 is hill_of_towie (the sdwpf data, for one, is not in the repository).
@@ -147,47 +144,24 @@ def load_model_and_tokenizer(
     tokenizer_path: str,
     device: str,
 ) -> tuple:
-    """Load WindFM model and tokenizer, supporting both HF-format dirs and
-    single-file .pt/.pth checkpoints (for fine-tuned models)."""
+    """Load the WindFM model and tokenizer from HF-format weight directories."""
 
     model_path = Path(model_path)
     tokenizer_path = Path(tokenizer_path)
 
-    # --- Tokenizer: always loaded from a HF-format directory ---
+    # --- Tokenizer ---
     print(f"  Loading tokenizer from {tokenizer_path}")
     tokenizer = WindFMTokenizer.from_pretrained(str(tokenizer_path))
 
     # --- Model ---
     if model_path.is_dir():
-        # HF-format directory (zero-shot weights)
         print(f"  Loading model from directory {model_path}")
         model = WindFM.from_pretrained(str(model_path))
-    elif model_path.is_file() and model_path.suffix in (".pt", ".pth"):
-        # Single-file checkpoint (fine-tuned)
-        print(f"  Loading fine-tuned checkpoint from {model_path}")
-        checkpoint = torch.load(str(model_path), map_location="cpu", weights_only=False)
-
-        # The checkpoint may contain the full state dict directly, or wrap it
-        # inside a dict with a "model_state_dict" (or similar) key.
-        if isinstance(checkpoint, dict) and "model_state_dict" in checkpoint:
-            state_dict = checkpoint["model_state_dict"]
-        elif isinstance(checkpoint, dict) and "state_dict" in checkpoint:
-            state_dict = checkpoint["state_dict"]
-        else:
-            state_dict = checkpoint
-
-        # We need the architecture config.  First try loading the base model
-        # from the default HF directory so we get the correct architecture,
-        # then swap in the fine-tuned weights.
-        base_model_dir = PROJECT_ROOT / "models" / "windfm"
-        print(f"  Initializing architecture from {base_model_dir}")
-        model = WindFM.from_pretrained(str(base_model_dir))
-        model.load_state_dict(state_dict, strict=False)
     else:
         raise FileNotFoundError(
-            f"Model path {model_path} is neither a directory nor a .pt/.pth file. "
+            f"Model path {model_path} is not a directory. "
             "Download the weights to models/windfm (README, Quick start, step 2) or pass "
-            "--model_path with a weights directory or checkpoint."
+            "--model_path with a weights directory."
         )
 
     tokenizer.to(device).eval()
@@ -662,7 +636,7 @@ def parse_args() -> argparse.Namespace:
         "--model_path",
         type=str,
         default="models/windfm",
-        help="Path to model weights (directory for zero-shot, .pt file for fine-tuned).",
+        help="Path to the model weights directory.",
     )
     parser.add_argument(
         "--tokenizer_path",
@@ -864,7 +838,7 @@ def main():
     # Save results
     # ------------------------------------------------------------------
     # Derive a short model name for the output filename
-    model_name = model_path.stem if model_path.is_file() else model_path.name
+    model_name = model_path.name
     results_file = output_dir / f"results_{model_name}.json"
 
     output_payload = {

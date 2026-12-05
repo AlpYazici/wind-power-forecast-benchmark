@@ -52,8 +52,6 @@ class WindFMWrapper:
 
     def __init__(
         self,
-        model_path: str | Path | None = None,
-        tokenizer_path: str | Path | None = None,
         device: str | None = None,
         max_context: int = MAX_CONTEXT,
         clip: float = CLIP,
@@ -62,21 +60,10 @@ class WindFMWrapper:
         self.max_context = max_context
         self.clip = clip
 
-        model_path = Path(model_path) if model_path else _DEFAULT_MODEL_PATH
-        tokenizer_path = Path(tokenizer_path) if tokenizer_path else _DEFAULT_TOKENIZER_PATH
-
-        # Load tokenizer (always from HF-format directory)
         self.tokenizer: WindFMTokenizer = WindFMTokenizer.from_pretrained(
-            str(tokenizer_path)
+            str(_DEFAULT_TOKENIZER_PATH)
         )
-
-        # Load model: supports both HF directories and .pt checkpoints
-        if model_path.is_file() and model_path.suffix in (".pt", ".pth"):
-            self.model: WindFM = WindFM.from_pretrained(str(_DEFAULT_MODEL_PATH))
-            state_dict = torch.load(str(model_path), map_location="cpu", weights_only=False)
-            self.model.load_state_dict(state_dict, strict=False)
-        else:
-            self.model: WindFM = WindFM.from_pretrained(str(model_path))
+        self.model: WindFM = WindFM.from_pretrained(str(_DEFAULT_MODEL_PATH))
 
         self.tokenizer.to(self.device)
         self.model.to(self.device)

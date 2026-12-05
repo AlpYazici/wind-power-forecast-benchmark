@@ -30,16 +30,6 @@ data/*/processed/
 # Model weights (download separately)
 /models/
 
-# Training outputs (checkpoints, merged models)
-outputs/*/best_model.pt
-outputs/*/best_model_merged.pt
-outputs/*/best_lora.pt
-outputs/windfm-finetuned/
-
-# Keep training logs and evaluation results
-!outputs/*/training_log.json
-!outputs/evaluation/
-
 # Claude Code
 .claude/
 CLAUDE.md

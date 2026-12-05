@@ -35,7 +35,7 @@ narrow. Details are in
 
 | Part | Source |
 |---|---|
-| Forecasting model | [WindFM](https://github.com/shiyu-coder/WindFM) (Shi et al., 2025). The code is a git submodule (`WindFM/`); the weights are downloaded from Hugging Face (`NeoQuasar/WindFM`, `NeoQuasar/WindFM-Tokenizer`). The app and the evaluation use the published weights as they are; the fine-tuning scripts in `src/training/` are not used by either. |
+| Forecasting model | [WindFM](https://github.com/shiyu-coder/WindFM) (Shi et al., 2025). The code is a git submodule (`WindFM/`); the weights are downloaded from Hugging Face (`NeoQuasar/WindFM`, `NeoQuasar/WindFM-Tokenizer`). The app and the evaluation use the published weights as they are. |
 | Weather and elevation | [Open-Meteo](https://open-meteo.com/) forecast API (past 10 days and the next 7), historical archive API and single-runs API (archived forecasts; both for the backtest) and elevation API. No API key. |
 | Power curves | 6 published curves from the Open Energy Database turbine library (ODbL-1.0), 1 curve fitted here to Hill of Towie SCADA, 6 generic placeholders. See [Available turbines](#available-turbines). |
 | Evaluation data | Hill of Towie, Kelmarsh and Penmanshiel wind farm open datasets (Zenodo records 22662930, 16807551 and 16807304, CC-BY-4.0). Not included in the repository. |
@@ -546,25 +546,6 @@ the current scripts no longer run; on those windows persistence was also much
 easier to beat. They are kept in `outputs/evaluation/results_windfm.json` and
 explained in [docs/evaluation.md](docs/evaluation.md).
 
-## Fine-tuning scripts
-
-`src/training/` has scripts for full and LoRA fine-tuning of WindFM on
-processed parquet data (the examples below use SDWPF). The app does not use
-them, no fine-tuned model is part of the evaluation above, and both scripts
-still default to `--device mps`.
-
-```bash
-python -m src.training.finetune \
-  --train_data data/sdwpf/processed/train.parquet \
-  --val_data data/sdwpf/processed/val.parquet \
-  --output_dir outputs/finetuned
-
-python -m src.training.finetune_lora \
-  --train_data data/sdwpf/processed/train.parquet \
-  --val_data data/sdwpf/processed/val.parquet \
-  --rank 8 --alpha 16 --output_dir outputs/lora
-```
-
 ## Project structure
 
 ```
@@ -581,7 +562,6 @@ windsight/
 │   ├── data/*_loader.py      # SCADA loaders (Hill of Towie, SDWPF, Kelmarsh and Penmanshiel, La Haute Borne)
 │   ├── models/windfm_wrapper.py  # WindFM inference wrapper, device choice
 │   ├── pipeline/predictor.py # End-to-end forecast pipeline
-│   ├── training/             # Fine-tuning scripts (not used by the app)
 │   └── evaluation/           # Metrics, block bootstrap, naive baselines
 ├── scripts/evaluate.py       # WindFM on measured history vs naive baselines
 ├── scripts/evaluate_app.py   # Backtest of the app's weather-driven pipeline
