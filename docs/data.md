@@ -40,10 +40,11 @@ every file below matched.
 | Penmanshiel wind farm data | Zenodo 16807304 (doi 10.5281/zenodo.16807304), published 2025-08-13, latest version of concept record 5946807 | `Penmanshiel_SCADA_2023_WT_11-15_5964.zip` | 633,272,988 | md5 `813ad4635cf50b9d96b253ee53175086` |
 | | | `Penmanshiel_SCADA_2024_WT_11-15_5966.zip` | 653,879,317 | md5 `e0a700cad1d45f4130272feaef244b12` |
 | | | `Penmanshiel_WT_static.csv` | 2,029 | md5 `c4cd4191234c1a67a391fe5d2978256b` |
-| La Haute Borne SCADA | Mendeley Data vmyg4yp3s8 version 2 (doi 10.17632/vmyg4yp3s8.2), published 2026-09-01; version 1 has no files | `SCADA dataset of the Engie La Haute Borne wind farm _onshore_ in France.zip`, saved as `la_haute_borne_scada_v2.zip` | 77,066,903 | sha256 `2291f5c6c9016b5f48543bf212567bf1690cc54db19b354683479ed1145ec9f9` |
+| La Haute Borne SCADA | Mendeley Data vmyg4yp3s8 version 2 (doi 10.17632/vmyg4yp3s8.2), published 2026-09-01; version 1 has no files | the single zip of version 2, saved as `la_haute_borne_scada_v2.zip` | 77,066,903 | sha256 `2291f5c6c9016b5f48543bf212567bf1690cc54db19b354683479ed1145ec9f9` |
 
 Open-Meteo data (forecast probe, archive wind for the timestamp check) are
 requested by the scripts below; the exact URLs are stored in their outputs.
+Open-Meteo offers its API data under CC BY 4.0.
 
 ## Farms
 
