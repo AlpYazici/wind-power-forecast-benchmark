@@ -76,8 +76,7 @@ from src.evaluation.baselines import (  # noqa: E402
 # ---------------------------------------------------------------------------
 # rated_mw: turbine rated power, used to express errors as % of capacity.
 # reference_path: data from a period that ends before every evaluated forecast
-#   origin; climatology and blend baselines are fitted on it. None = no
-#   reference, so only persistence is scored.
+#   origin; climatology and blend baselines are fitted on it.
 # turbine_model, site_lat_lon: the turbine model in data/turbine_specs.json and
 #   the mean of the evaluated turbines' coordinates; used by the weather-driven
 #   backtests (scripts/evaluate_app.py, scripts/evaluate_nwp.py).
@@ -231,16 +230,16 @@ def turbine_windows(
 BASELINES = ["persistence", "climatology", "climatology_median", "blend"]
 
 
-def baseline_points(context_power: np.ndarray, ref: dict | None, horizon: int) -> dict:
+def baseline_points(context_power: np.ndarray, ref: dict, horizon: int) -> dict:
     """Naive point forecasts for hours 1..horizon after the context: persistence,
-    plus climatology (mean and median) and blend when the turbine's reference
-    statistics *ref* (from reference_statistics) are given."""
-    points = {"persistence": persistence_forecast(context_power, horizon)}
-    if ref is not None:
-        points["climatology"] = climatology_forecast(ref["mean"], horizon)
-        points["climatology_median"] = climatology_forecast(ref["median"], horizon)
-        points["blend"] = blend_forecast(context_power[-1], ref["mean"], ref["rho"][:horizon])
-    return points
+    climatology (mean and median) and blend, from the turbine's reference
+    statistics *ref* (from reference_statistics)."""
+    return {
+        "persistence": persistence_forecast(context_power, horizon),
+        "climatology": climatology_forecast(ref["mean"], horizon),
+        "climatology_median": climatology_forecast(ref["median"], horizon),
+        "blend": blend_forecast(context_power[-1], ref["mean"], ref["rho"][:horizon]),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -395,15 +394,11 @@ def evaluate_dataset(
         turbine_ids = [turbine_ids[i] for i in indices]
 
     # Climatology and blend are fitted on the reference period only
-    ref_stats, ref_period = None, None
-    if info["reference_path"] is None:
-        print("  No reference period: climatology and blend baselines skipped")
-    else:
-        ref_df = pd.read_parquet(info["reference_path"])
-        ref_df["time"] = pd.to_datetime(ref_df["time"])
-        ref_stats = reference_statistics(ref_df, max_h)
-        ref_period = (ref_df["time"].min(), ref_df["time"].max())
-        print(f"  Reference period: {ref_period[0]} .. {ref_period[1]}")
+    ref_df = pd.read_parquet(info["reference_path"])
+    ref_df["time"] = pd.to_datetime(ref_df["time"])
+    ref_stats = reference_statistics(ref_df, max_h)
+    ref_period = (ref_df["time"].min(), ref_df["time"].max())
+    print(f"  Reference period: {ref_period[0]} .. {ref_period[1]}")
 
     print(f"  Evaluating {len(turbine_ids)} turbine(s), origins every {origin_stride}h")
 
@@ -427,7 +422,7 @@ def evaluate_dataset(
             ctx_df = turb_df.iloc[pos : pos + lookback]
             gt_df = turb_df.iloc[pos + lookback : pos + lookback + max_h]
             origin = gt_df["time"].iloc[0]
-            if ref_period is not None and origin <= ref_period[1]:
+            if origin <= ref_period[1]:
                 raise ValueError(
                     f"Reference data reaches {ref_period[1]}, not before forecast origin {origin}"
                 )
@@ -437,15 +432,14 @@ def evaluate_dataset(
             )
 
             context_power = ctx_df["power"].to_numpy(dtype=np.float64)
-            ref = None if ref_stats is None else ref_stats[turb_id]
+            ref = ref_stats[turb_id]
             points = {
                 "windfm": np.median(y_samples, axis=1),
                 **baseline_points(context_power, ref, max_h),
             }
-            if ref is not None:
-                # Probabilistic climatology: the reference-period distribution
-                crps_clim = climatology_crps(ref["values"], y_true)
-                clim_bands.append(np.percentile(ref["values"], [5, 95]))
+            # Probabilistic climatology: the reference-period distribution
+            crps_clim = climatology_crps(ref["values"], y_true)
+            clim_bands.append(np.percentile(ref["values"], [5, 95]))
 
             record = {
                 "turbine": turb_id,
@@ -457,10 +451,9 @@ def evaluate_dataset(
                 record[str(h)] = {
                     "abs_err_sum": {m: float(np.abs(e).sum()) for m, e in err.items()},
                     "sq_err_sum": {m: float((e ** 2).sum()) for m, e in err.items()},
-                    "crps_sum": {"windfm": crps(y_true[:h], y_samples[:h]) * h},
+                    "crps_sum": {"windfm": crps(y_true[:h], y_samples[:h]) * h,
+                                 "climatology": float(crps_clim[:h].sum())},
                 }
-                if ref_stats is not None:
-                    record[str(h)]["crps_sum"]["climatology"] = float(crps_clim[:h].sum())
             records.append(record)
             y_true_all.append(y_true)
             samples_all.append(y_samples)
@@ -520,18 +513,17 @@ def evaluate_dataset(
             for m in baselines
         }
 
-        if ref_stats is not None:
-            lo = np.concatenate([np.full(h, b[0]) for b in clim_bands])
-            hi = np.concatenate([np.full(h, b[1]) for b in clim_bands])
-            metrics["baselines"]["climatology"].update({
-                "crps": float(sums("crps_sum", "climatology").sum() / yt.shape[0]),
-                "coverage_90": coverage(yt, lo, hi),
-                "pi_width_90": pi_width(lo, hi),
-            })
-            metrics["skill"]["climatology"]["crps"] = summarize_skill(
-                sums("crps_sum", "windfm"), sums("crps_sum", "climatology"),
-                blocks, turbines, root=False, seed=seed,
-            )
+        lo = np.concatenate([np.full(h, b[0]) for b in clim_bands])
+        hi = np.concatenate([np.full(h, b[1]) for b in clim_bands])
+        metrics["baselines"]["climatology"].update({
+            "crps": float(sums("crps_sum", "climatology").sum() / yt.shape[0]),
+            "coverage_90": coverage(yt, lo, hi),
+            "pi_width_90": pi_width(lo, hi),
+        })
+        metrics["skill"]["climatology"]["crps"] = summarize_skill(
+            sums("crps_sum", "windfm"), sums("crps_sum", "climatology"),
+            blocks, turbines, root=False, seed=seed,
+        )
         results_by_horizon[str(h)] = metrics
 
         print(f"  Results ({h}h): MAE={metrics['mae']:.4f}  "
@@ -552,7 +544,7 @@ def evaluate_dataset(
             "n_boot": N_BOOTSTRAP,
             "interval": "2.5-97.5 percentile",
         },
-        "reference": None if ref_stats is None else {
+        "reference": {
             "path": str(info["reference_path"].relative_to(PROJECT_ROOT)),
             "period": [ref_period[0].isoformat(), ref_period[1].isoformat()],
             "climatology_mean_mw": {t: ref_stats[t]["mean"] for t in turbine_ids},
