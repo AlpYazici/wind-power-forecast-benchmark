@@ -1,9 +1,12 @@
 # Evaluation: WindFM against naive baselines
 
 This page scores WindFM's zero-shot forecasts and four naive forecasts on the
-same forecast windows. The data is the Hill of Towie wind farm (Scotland):
-all 21 turbines, 216 windows, 2020.
+same forecast windows. The main data is the Hill of Towie wind farm
+(Scotland): all 21 turbines, 216 windows, 2020.
 Raw numbers: [`outputs/evaluation/baselines_hot2020/`](../outputs/evaluation/baselines_hot2020/).
+The same comparison on two more farms, Kelmarsh and Penmanshiel in 2024, is
+in [Two more farms](#two-more-farms-kelmarsh-and-penmanshiel-2024); it does
+not confirm WindFM's advantage over persistence.
 
 ## Result
 
@@ -31,9 +34,20 @@ Raw numbers: [`outputs/evaluation/baselines_hot2020/`](../outputs/evaluation/bas
   Its bands hold only 71–73% of the measured hours. See
   [The app's own pipeline](#the-apps-own-pipeline-against-measured-output).
 
-So the defensible 24 h sentence is: *WindFM cut the mean absolute error by
-about 7% relative to persistence (95% CI 1–13% over two sampling seeds) but
-was no better than the standard persistence-to-climatology reference.*
+- **Two more farms** (Kelmarsh 51 windows, Penmanshiel 45 windows, 2024):
+  WindFM **ties persistence** on MAE at Kelmarsh at every horizon, and at
+  Penmanshiel at every horizon but 72 h, where the win does not survive a
+  second sampling seed. Against the blend it beats on MAE only at Kelmarsh
+  at 24 h, narrowly; at Penmanshiel it loses on RMSE at every horizon. Its
+  5–95% bands are too narrow at every horizon on both farms (78–81%
+  coverage). See
+  [Two more farms](#two-more-farms-kelmarsh-and-penmanshiel-2024).
+
+So the defensible 24 h sentence for Hill of Towie is: *WindFM cut the mean
+absolute error by about 7% relative to persistence (95% CI 1–13% over two
+sampling seeds) but was no better than the standard
+persistence-to-climatology reference.* On the two other farms the
+difference from persistence was not significant.
 
 ## Setup
 
@@ -178,7 +192,8 @@ percentile of the turbine's 2019 hours.
     [Sampling noise and bootstrap block length](#sampling-noise-and-bootstrap-block-length));
   - 50 samples;
   - one forecast origin per turbine every 720 h.
-  Kelmarsh, Penmanshiel and SDWPF were not run.
+  SDWPF was not run. Kelmarsh and Penmanshiel were run later, see
+  [Two more farms](#two-more-farms-kelmarsh-and-penmanshiel-2024).
 - **2020 was windier than 2019.** The farm-mean hourly power was 0.654 MW in
   2020 against 0.623 MW in 2019. That is normal year-to-year variation, which
   a climatology cannot know about.
@@ -523,6 +538,330 @@ use the seed-0 measured run; the table above pairs seed 1 with seed 1. A
 seed-2 run was started as well and stopped after a few
 turbines to keep the wall time down; nothing from it is used.
 
+## Two more farms: Kelmarsh and Penmanshiel, 2024
+
+Everything above rests on one farm, one year and one turbine model. The same
+script, protocol and settings were therefore run on two more open datasets:
+Kelmarsh (England, 6 Senvion MM92) and Penmanshiel (Scotland, Senvion MM82,
+turbines T11–T15). Their data, years and loaders are described in
+[data.md](data.md). The years were fixed there before any model run and were
+not changed afterwards.
+Raw numbers: [`kelmarsh_2024/`](../outputs/evaluation/kelmarsh_2024/) and
+[`penmanshiel_2024/`](../outputs/evaluation/penmanshiel_2024/).
+La Haute Borne, the third new dataset, could not be scored
+([below](#la-haute-borne-is-not-scored)).
+
+### Result
+
+- **The advantage over persistence does not carry over.** WindFM's 24 h MAE
+  skill against persistence is +0.072 [+0.002, +0.135] at Hill of Towie,
+  +0.033 [−0.113, +0.152] at Kelmarsh and −0.015 [−0.087, +0.047] at
+  Penmanshiel. At Kelmarsh every horizon is a tie, and WindFM's MAE is
+  higher than persistence's at 48 and 72 h. At Penmanshiel WindFM beats
+  persistence only at 72 h (+0.090 [+0.001, +0.168]), and that win does not
+  survive a second sampling seed (both seeds pooled: +0.082
+  [−0.009, +0.164]).
+- **Climatology** (2023 mean): Kelmarsh looks like Hill of Towie. WindFM
+  beats it on MAE from 24 to 72 h and ties at 168 h; at 72 h the lower
+  bound is +0.001, and pooled over two seeds it touches 0. At Penmanshiel
+  every MAE comparison is a tie (+0.196 [−0.003, +0.387] at 24 h; a win with
+  seed 1 alone, a tie with both seeds pooled), and WindFM **loses on RMSE
+  at 72 and 168 h**.
+- **Blend:** at Kelmarsh WindFM **beats the blend on MAE at 24 h**
+  (+0.089 [+0.013, +0.167]; both seeds pooled +0.084 [+0.007, +0.159]),
+  the only MAE win over the blend on any of the three farms; from 48 h on it
+  ties. Its RMSE ties the blend up to 72 h and loses at 168 h. At
+  Penmanshiel the MAE comparisons are ties with negative
+  point estimates (−0.015 to −0.038), and WindFM **loses on RMSE at every
+  horizon**, by 15% to 18% (7% to 9% at Hill of Towie).
+- **Probabilistic:** WindFM's CRPS beats the climatological distribution at
+  24 and 48 h at Kelmarsh and ties from 72 h. At Penmanshiel it ties up to
+  72 h and **loses at 168 h** (−0.093 [−0.169, −0.015]).
+- **The bands are too narrow at every horizon on both farms.** The 5–95% band
+  holds 79.7–80.7% of the measured hours at Kelmarsh and 77.6–78.9% at
+  Penmanshiel, against about 86.5% for a calibrated 50-sample band (Hill of
+  Towie: 82.7–86.0%). The 25–75% band holds 46.0–46.6% and 36.0–39.7%,
+  against about 48%.
+- **Error level.** WindFM's 24 h MAE is 17.3% of the rating at Kelmarsh and
+  22.0% at Penmanshiel (19.3% at Hill of Towie). Every method's error level
+  differs between farms (persistence: 17.9%, 21.7% and 20.8%), so the skill
+  scores, not the MAEs, are what compares across farms.
+- **Sampling seed.** A second seed moved the skills by up to 0.012 at
+  Kelmarsh and 0.020 at Penmanshiel (0.002 at Hill of Towie). It turned six
+  verdicts with a bound near 0 between *beats* and *tie*, including the two
+  above; see [below](#sampling-seed-and-block-length-new-farms).
+
+So the defensible sentence over the three farms is: *on measured history,
+WindFM's day-ahead MAE was clearly lower than persistence's only at Hill of
+Towie (7% lower); at Kelmarsh (skill +0.03, 95% CI −0.11 to +0.15) and
+Penmanshiel (−0.02, CI −0.09 to +0.05) the difference was not significant.
+It beat a climatological mean at short horizons at two of the three farms,
+matched the persistence-to-climatology blend on MAE except for a narrow
+day-ahead win at Kelmarsh, lost to the blend on RMSE at every horizon at
+Hill of Towie and Penmanshiel (at 168 h at Kelmarsh), and its bands were
+too narrow at all three.*
+
+### What differs from the Hill of Towie run
+
+The protocol is unchanged: `scripts/evaluate.py` with 240 h of measured
+history, an origin every 720 h per turbine staggered over the turbines,
+windows with every hour present, 50 samples (temperature 1, top-p 1, seed 0,
+Apple MPS), horizons 24/48/72/168 h from one 168 h forecast, the same four
+baselines fitted on the year before, and 95% block-bootstrap intervals
+(2,000 resamples, 14-day blocks). What differs:
+
+| | Hill of Towie | Kelmarsh | Penmanshiel |
+|---|---|---|---|
+| Turbines | 21 Siemens SWT-2.3-VS-82, 2.3 MW | 6 Senvion MM92, 2.05 MW | 5 of 14 Senvion MM82 (T11–T15, the only ones with 2024 data), 2.05 MW |
+| Reference / test year | 2019 / 2020 | 2023 / 2024 | 2023 / 2024 |
+| Windows (grid origins) | 216 (245) | 51 (70) | 45 (59) |
+| Windows per turbine | 7–12 | 7–10 | 8–10 |
+| Origins of neighbouring turbines | about 34 h apart | 120 h apart | 144 h apart |
+| 14-day blocks with a window | 25 | 21 | 23 |
+| Months with a window | all | all | January–November (nacelle temperature missing for 345 h in December) |
+| Mean power, test year vs reference year | +5% | −4% | +6% |
+| Direction given to WindFM | yaw position, averaged into hours as plain numbers | wind direction, averaged on the circle | as Kelmarsh |
+| Temperature | ambient | nacelle ambient | as Kelmarsh |
+| Pressure | standard atmosphere at 350 m | standard atmosphere at each turbine's elevation | as Kelmarsh |
+| Run time, seed 0 | 51.8 min | 10.9 min | 9.6 min |
+| Environment, seed 0 | torch 2.13, pandas 3.0.5 | torch 2.15, pandas 3.1.2 | as Kelmarsh |
+
+The mean-power changes are from
+[`coverage.json`](../outputs/evaluation/farm_data/coverage.json) (mean of
+the turbines' mean hourly power) and, for Hill of Towie, from the caveats
+above. The
+input differences come from the loaders
+([data.md](data.md#from-10-minute-records-to-hourly-tables)); for the new
+farms they are corrections of the Hill of Towie flaws, not settings chosen
+after scoring. With about a quarter of Hill of Towie's windows, the
+intervals are wider: over all skill comparisons the median interval is 1.9
+times as wide as Hill of Towie's at Kelmarsh and 1.6 times at Penmanshiel.
+
+### Kelmarsh 2024 (51 windows, 6 turbines)
+
+Errors per method.
+
+| Horizon | Method | MAE (MW) | MAE (% of 2.05 MW) | RMSE (MW) | RMSE (% of 2.05 MW) |
+|---|---|---|---|---|---|
+| 24 h | **WindFM** | **0.355** | **17.3** | **0.497** | **24.3** |
+| 24 h | persistence | 0.367 | 17.9 | 0.529 | 25.8 |
+| 24 h | climatology | 0.516 | 25.2 | 0.630 | 30.7 |
+| 24 h | climatology (median) | 0.485 | 23.7 | 0.661 | 32.2 |
+| 24 h | blend | 0.389 | 19.0 | 0.504 | 24.6 |
+| 48 h | **WindFM** | **0.413** | **20.1** | **0.580** | **28.3** |
+| 48 h | persistence | 0.390 | 19.0 | 0.544 | 26.5 |
+| 48 h | climatology | 0.509 | 24.8 | 0.624 | 30.4 |
+| 48 h | climatology (median) | 0.478 | 23.3 | 0.652 | 31.8 |
+| 48 h | blend | 0.415 | 20.2 | 0.521 | 25.4 |
+| 72 h | **WindFM** | **0.442** | **21.6** | **0.617** | **30.1** |
+| 72 h | persistence | 0.432 | 21.1 | 0.599 | 29.2 |
+| 72 h | climatology | 0.510 | 24.9 | 0.622 | 30.3 |
+| 72 h | climatology (median) | 0.479 | 23.4 | 0.649 | 31.6 |
+| 72 h | blend | 0.441 | 21.5 | 0.545 | 26.6 |
+| 168 h | **WindFM** | **0.463** | **22.6** | **0.633** | **30.9** |
+| 168 h | persistence | 0.508 | 24.8 | 0.692 | 33.8 |
+| 168 h | climatology | 0.496 | 24.2 | 0.603 | 29.4 |
+| 168 h | climatology (median) | 0.464 | 22.6 | 0.627 | 30.6 |
+| 168 h | blend | 0.465 | 22.7 | 0.569 | 27.8 |
+
+Skill of WindFM against each baseline, with the 95% block-bootstrap interval.
+
+| Horizon | Baseline | MAE skill [95% CI] | Verdict | RMSE skill [95% CI] | Verdict | Turbines > 0 (range) |
+|---|---|---|---|---|---|---|
+| 24 h | persistence | +0.033 [−0.113, +0.152] | tie | +0.060 [−0.090, +0.159] | tie | 3/6 (−0.39 to +0.30) |
+| 24 h | climatology | +0.312 [+0.227, +0.398] | beats | +0.211 [+0.113, +0.284] | beats | 6/6 (+0.19 to +0.59) |
+| 24 h | climatology (median) | +0.269 [+0.165, +0.353] | beats | +0.247 [+0.122, +0.327] | beats | 6/6 (+0.15 to +0.49) |
+| 24 h | blend | +0.089 [+0.013, +0.167] | beats | +0.014 [−0.086, +0.093] | tie | 5/6 (−0.22 to +0.24) |
+| 48 h | persistence | −0.058 [−0.216, +0.098] | tie | −0.066 [−0.189, +0.059] | tie | 3/6 (−0.30 to +0.17) |
+| 48 h | climatology | +0.188 [+0.062, +0.304] | beats | +0.070 [−0.057, +0.187] | tie | 6/6 (+0.05 to +0.46) |
+| 48 h | climatology (median) | +0.136 [+0.017, +0.237] | beats | +0.110 [−0.027, +0.223] | tie | 6/6 (+0.00 to +0.35) |
+| 48 h | blend | +0.004 [−0.124, +0.126] | tie | −0.114 [−0.258, +0.016] | tie | 4/6 (−0.18 to +0.17) |
+| 72 h | persistence | −0.024 [−0.199, +0.118] | tie | −0.030 [−0.201, +0.112] | tie | 4/6 (−0.39 to +0.23) |
+| 72 h | climatology | +0.134 [+0.001, +0.254] | beats | +0.008 [−0.130, +0.136] | tie | 6/6 (+0.00 to +0.35) |
+| 72 h | climatology (median) | +0.077 [−0.049, +0.185] | tie | +0.049 [−0.098, +0.175] | tie | 5/6 (−0.08 to +0.19) |
+| 72 h | blend | −0.004 [−0.139, +0.118] | tie | −0.132 [−0.290, +0.006] | tie | 3/6 (−0.13 to +0.17) |
+| 168 h | persistence | +0.089 [−0.020, +0.194] | tie | +0.085 [−0.023, +0.193] | tie | 5/6 (−0.04 to +0.25) |
+| 168 h | climatology | +0.068 [−0.024, +0.170] | tie | −0.051 [−0.126, +0.034] | tie | 4/6 (−0.05 to +0.22) |
+| 168 h | climatology (median) | +0.003 [−0.057, +0.060] | tie | −0.011 [−0.090, +0.059] | tie | 4/6 (−0.08 to +0.11) |
+| 168 h | blend | +0.005 [−0.090, +0.110] | tie | −0.113 [−0.206, −0.012] | loses | 3/6 (−0.13 to +0.21) |
+
+WindFM as a probabilistic forecast (the climatological 90% band is the 5th to
+95th percentile of the turbine's 2023 hours).
+
+| Horizon | WindFM CRPS (MW) | Clim. distribution CRPS (MW) | CRPS skill [95% CI] | Verdict | WindFM 90% coverage | WindFM 90% width (MW) | WindFM 50% coverage | WindFM 50% width (MW) | Clim. 90% coverage / width (MW) |
+|---|---|---|---|---|---|---|---|---|---|
+| 24 h | 0.254 | 0.340 | +0.251 [+0.150, +0.336] | beats | 80.6% | 1.277 | 46.0% | 0.605 | 93.4% / 1.937 |
+| 48 h | 0.292 | 0.335 | +0.129 [+0.021, +0.223] | beats | 80.3% | 1.373 | 46.6% | 0.667 | 93.6% / 1.937 |
+| 72 h | 0.314 | 0.335 | +0.063 [−0.058, +0.173] | tie | 79.7% | 1.405 | 46.4% | 0.694 | 93.8% / 1.937 |
+| 168 h | 0.324 | 0.324 | −0.002 [−0.063, +0.060] | tie | 80.7% | 1.463 | 46.2% | 0.744 | 94.7% / 1.937 |
+
+### Penmanshiel 2024 (45 windows, turbines T11–T15)
+
+Errors per method.
+
+| Horizon | Method | MAE (MW) | MAE (% of 2.05 MW) | RMSE (MW) | RMSE (% of 2.05 MW) |
+|---|---|---|---|---|---|
+| 24 h | **WindFM** | **0.451** | **22.0** | **0.643** | **31.3** |
+| 24 h | persistence | 0.445 | 21.7 | 0.656 | 32.0 |
+| 24 h | climatology | 0.561 | 27.4 | 0.659 | 32.1 |
+| 24 h | climatology (median) | 0.511 | 24.9 | 0.689 | 33.6 |
+| 24 h | blend | 0.445 | 21.7 | 0.557 | 27.2 |
+| 48 h | **WindFM** | **0.537** | **26.2** | **0.739** | **36.1** |
+| 48 h | persistence | 0.566 | 27.6 | 0.789 | 38.5 |
+| 48 h | climatology | 0.587 | 28.6 | 0.693 | 33.8 |
+| 48 h | climatology (median) | 0.560 | 27.3 | 0.749 | 36.6 |
+| 48 h | blend | 0.525 | 25.6 | 0.643 | 31.4 |
+| 72 h | **WindFM** | **0.552** | **26.9** | **0.755** | **36.8** |
+| 72 h | persistence | 0.607 | 29.6 | 0.824 | 40.2 |
+| 72 h | climatology | 0.582 | 28.4 | 0.689 | 33.6 |
+| 72 h | climatology (median) | 0.563 | 27.5 | 0.751 | 36.7 |
+| 72 h | blend | 0.539 | 26.3 | 0.656 | 32.0 |
+| 168 h | **WindFM** | **0.551** | **26.9** | **0.745** | **36.3** |
+| 168 h | persistence | 0.603 | 29.4 | 0.814 | 39.7 |
+| 168 h | climatology | 0.556 | 27.1 | 0.654 | 31.9 |
+| 168 h | climatology (median) | 0.522 | 25.5 | 0.699 | 34.1 |
+| 168 h | blend | 0.531 | 25.9 | 0.633 | 30.9 |
+
+Skill of WindFM against each baseline, with the 95% block-bootstrap interval.
+
+| Horizon | Baseline | MAE skill [95% CI] | Verdict | RMSE skill [95% CI] | Verdict | Turbines > 0 (range) |
+|---|---|---|---|---|---|---|
+| 24 h | persistence | −0.015 [−0.087, +0.047] | tie | +0.020 [−0.032, +0.075] | tie | 2/5 (−0.18 to +0.25) |
+| 24 h | climatology | +0.196 [−0.003, +0.387] | tie | +0.025 [−0.153, +0.219] | tie | 4/5 (−0.01 to +0.42) |
+| 24 h | climatology (median) | +0.116 [−0.091, +0.315] | tie | +0.067 [−0.123, +0.253] | tie | 4/5 (−0.00 to +0.21) |
+| 24 h | blend | −0.015 [−0.138, +0.129] | tie | −0.154 [−0.250, −0.035] | loses | 3/5 (−0.13 to +0.29) |
+| 48 h | persistence | +0.051 [−0.055, +0.132] | tie | +0.062 [−0.038, +0.141] | tie | 4/5 (−0.30 to +0.19) |
+| 48 h | climatology | +0.084 [−0.052, +0.225] | tie | −0.066 [−0.170, +0.051] | tie | 4/5 (−0.08 to +0.20) |
+| 48 h | climatology (median) | +0.040 [−0.079, +0.158] | tie | +0.013 [−0.085, +0.111] | tie | 3/5 (−0.04 to +0.13) |
+| 48 h | blend | −0.023 [−0.111, +0.079] | tie | −0.150 [−0.204, −0.082] | loses | 2/5 (−0.20 to +0.09) |
+| 72 h | persistence | +0.090 [+0.001, +0.168] | beats | +0.083 [−0.013, +0.165] | tie | 4/5 (−0.16 to +0.22) |
+| 72 h | climatology | +0.051 [−0.054, +0.163] | tie | −0.095 [−0.173, −0.010] | loses | 3/5 (−0.13 to +0.21) |
+| 72 h | climatology (median) | +0.019 [−0.063, +0.102] | tie | −0.005 [−0.074, +0.063] | tie | 3/5 (−0.08 to +0.15) |
+| 72 h | blend | −0.024 [−0.103, +0.058] | tie | −0.152 [−0.213, −0.090] | loses | 2/5 (−0.20 to +0.13) |
+| 168 h | persistence | +0.087 [−0.005, +0.173] | tie | +0.085 [−0.014, +0.173] | tie | 4/5 (−0.06 to +0.20) |
+| 168 h | climatology | +0.008 [−0.090, +0.113] | tie | −0.138 [−0.206, −0.064] | loses | 2/5 (−0.13 to +0.12) |
+| 168 h | climatology (median) | −0.055 [−0.124, +0.021] | tie | −0.066 [−0.125, −0.005] | loses | 1/5 (−0.20 to +0.06) |
+| 168 h | blend | −0.038 [−0.120, +0.051] | tie | −0.176 [−0.231, −0.115] | loses | 1/5 (−0.15 to +0.06) |
+
+WindFM as a probabilistic forecast (the climatological 90% band is the 5th to
+95th percentile of the turbine's 2023 hours).
+
+| Horizon | WindFM CRPS (MW) | Clim. distribution CRPS (MW) | CRPS skill [95% CI] | Verdict | WindFM 90% coverage | WindFM 90% width (MW) | WindFM 50% coverage | WindFM 50% width (MW) | Clim. 90% coverage / width (MW) |
+|---|---|---|---|---|---|---|---|---|---|
+| 24 h | 0.326 | 0.350 | +0.069 [−0.131, +0.261] | tie | 78.9% | 1.312 | 36.0% | 0.603 | 93.8% / 2.007 |
+| 48 h | 0.378 | 0.377 | −0.004 [−0.126, +0.123] | tie | 77.6% | 1.422 | 37.5% | 0.674 | 92.8% / 2.007 |
+| 72 h | 0.392 | 0.378 | −0.037 [−0.130, +0.058] | tie | 77.7% | 1.454 | 39.7% | 0.689 | 93.2% / 2.007 |
+| 168 h | 0.388 | 0.355 | −0.093 [−0.169, −0.015] | loses | 78.7% | 1.512 | 39.7% | 0.727 | 95.2% / 2.007 |
+
+### Sampling seed and block length, new farms
+
+Both farms were run again with sampling seed 1 on the same windows
+(`seed1/` in each folder) and summarised with
+[`scripts/skill_robustness.py`](../scripts/skill_robustness.py) as for Hill
+of Towie: [`kelmarsh_2024/skill_robustness.json`](../outputs/evaluation/kelmarsh_2024/skill_robustness.json),
+[`penmanshiel_2024/skill_robustness.json`](../outputs/evaluation/penmanshiel_2024/skill_robustness.json).
+Its per-seed 14-day intervals equal the stored ones (largest difference 0).
+
+- **Seeds matter more here than at Hill of Towie**, as expected with about a
+  quarter of the windows: the skills moved by up to 0.012 at Kelmarsh and
+  0.020 at Penmanshiel, against 0.002. WindFM's MAE moved by up to 0.005 MW
+  and 0.010 MW.
+- **Penmanshiel's 72 h win over persistence is not robust:** seed 1 gives
+  +0.074, a tie, and both seeds pooled give a tie with every block length.
+- **Kelmarsh's 24 h MAE win over the blend** is a tie with seed 1 alone
+  (+0.080) and a win with both seeds pooled and with every block length.
+  Its lower bounds (+0.004 to +0.028) lie close to 0.
+- **Other verdicts that change with the seed:** at Kelmarsh, climatology at
+  72 h (MAE), climatology (median) at 48 h (MAE) and the climatological
+  distribution at 48 h (CRPS) are wins with seed 0 and ties with seed 1;
+  at Penmanshiel, climatology at 24 h (MAE) is a tie with seed 0 and a win
+  with seed 1.
+- **Longer blocks** turn several Penmanshiel MAE ties against climatology
+  into wins with 42-day blocks (24 to 72 h). Those intervals rest on 8
+  blocks (Kelmarsh: 9), too few for a reliable bootstrap, and neighbouring
+  blocks share weather, so 14-day blocks stay the reference and verdicts
+  whose bounds sit near 0 should be read as ties.
+
+Skill = 1 − error(WindFM) / error(baseline). Seed columns: skill and 14-day
+verdict of each run. Pooled: both seeds; intervals for three block lengths.
+
+| Farm | Baseline | Metric | Horizon | Seed 0 | Seed 1 | Pooled | 14-day blocks | 28-day blocks | 42-day blocks |
+|---|---|---|---|---|---|---|---|---|---|
+| Kelmarsh | persistence | MAE | 24 h | +0.033 tie | +0.023 tie | +0.028 | [−0.113, +0.145] tie | [−0.110, +0.139] tie | [−0.066, +0.140] tie |
+| Kelmarsh | persistence | MAE | 72 h | −0.024 tie | −0.022 tie | −0.023 | [−0.202, +0.123] tie | [−0.192, +0.120] tie | [−0.159, +0.117] tie |
+| Kelmarsh | persistence | MAE | 168 h | +0.089 tie | +0.094 tie | +0.091 | [−0.022, +0.199] tie | [−0.015, +0.204] tie | [−0.020, +0.198] tie |
+| Kelmarsh | climatology | MAE | 24 h | +0.312 beats | +0.306 beats | +0.309 | [+0.218, +0.394] beats | [+0.240, +0.379] beats | [+0.227, +0.378] beats |
+| Kelmarsh | climatology | MAE | 72 h | +0.134 beats | +0.135 tie | +0.134 | [−0.000, +0.255] tie | [+0.034, +0.252] beats | [+0.025, +0.245] beats |
+| Kelmarsh | climatology | MAE | 168 h | +0.068 tie | +0.073 tie | +0.070 | [−0.024, +0.175] tie | [−0.021, +0.191] tie | [−0.019, +0.179] tie |
+| Kelmarsh | blend | MAE | 24 h | +0.089 beats | +0.080 tie | +0.084 | [+0.007, +0.159] beats | [+0.004, +0.161] beats | [+0.028, +0.155] beats |
+| Kelmarsh | blend | MAE | 168 h | +0.005 tie | +0.010 tie | +0.007 | [−0.090, +0.114] tie | [−0.086, +0.124] tie | [−0.068, +0.112] tie |
+| Kelmarsh | blend | RMSE | 24 h | +0.014 tie | +0.010 tie | +0.012 | [−0.095, +0.097] tie | [−0.110, +0.104] tie | [−0.044, +0.072] tie |
+| Kelmarsh | blend | RMSE | 168 h | −0.113 loses | −0.109 loses | −0.111 | [−0.204, −0.011] loses | [−0.184, −0.015] loses | [−0.152, −0.047] loses |
+| Kelmarsh | climatological distribution | CRPS | 24 h | +0.251 beats | +0.246 beats | +0.248 | [+0.142, +0.339] beats | [+0.155, +0.326] beats | [+0.136, +0.347] beats |
+| Kelmarsh | climatological distribution | CRPS | 168 h | −0.002 tie | −0.001 tie | −0.001 | [−0.069, +0.064] tie | [−0.058, +0.064] tie | [−0.050, +0.063] tie |
+| Penmanshiel | persistence | MAE | 24 h | −0.015 tie | −0.018 tie | −0.016 | [−0.097, +0.052] tie | [−0.103, +0.046] tie | [−0.092, +0.048] tie |
+| Penmanshiel | persistence | MAE | 72 h | +0.090 beats | +0.074 tie | +0.082 | [−0.009, +0.164] tie | [−0.017, +0.172] tie | [−0.024, +0.176] tie |
+| Penmanshiel | persistence | MAE | 168 h | +0.087 tie | +0.082 tie | +0.084 | [−0.006, +0.169] tie | [−0.001, +0.178] tie | [−0.018, +0.184] tie |
+| Penmanshiel | climatology | MAE | 24 h | +0.196 tie | +0.193 beats | +0.195 | [−0.003, +0.376] tie | [−0.033, +0.381] tie | [+0.101, +0.284] beats |
+| Penmanshiel | climatology | MAE | 72 h | +0.051 tie | +0.034 tie | +0.043 | [−0.063, +0.156] tie | [−0.070, +0.151] tie | [+0.003, +0.085] beats |
+| Penmanshiel | climatology | MAE | 168 h | +0.008 tie | +0.003 tie | +0.006 | [−0.093, +0.113] tie | [−0.085, +0.091] tie | [−0.072, +0.094] tie |
+| Penmanshiel | blend | MAE | 24 h | −0.015 tie | −0.018 tie | −0.016 | [−0.135, +0.118] tie | [−0.145, +0.116] tie | [−0.081, +0.047] tie |
+| Penmanshiel | blend | MAE | 168 h | −0.038 tie | −0.044 tie | −0.041 | [−0.123, +0.050] tie | [−0.116, +0.027] tie | [−0.115, +0.041] tie |
+| Penmanshiel | blend | RMSE | 24 h | −0.154 loses | −0.147 loses | −0.151 | [−0.235, −0.040] loses | [−0.244, −0.041] loses | [−0.204, −0.082] loses |
+| Penmanshiel | blend | RMSE | 168 h | −0.176 loses | −0.180 loses | −0.178 | [−0.235, −0.118] loses | [−0.223, −0.130] loses | [−0.219, −0.132] loses |
+| Penmanshiel | climatological distribution | CRPS | 24 h | +0.069 tie | +0.076 tie | +0.072 | [−0.119, +0.259] tie | [−0.149, +0.280] tie | [−0.051, +0.200] tie |
+| Penmanshiel | climatological distribution | CRPS | 168 h | −0.093 loses | −0.099 loses | −0.096 | [−0.171, −0.018] loses | [−0.155, −0.040] loses | [−0.143, −0.046] loses |
+
+The full set of comparisons and horizons is in the two JSON files. The four
+runs took 10.9, 9.6, 10.8 and 9.6 min (Kelmarsh and Penmanshiel, seeds 0
+and 1), one after another on MPS.
+
+### La Haute Borne is not scored
+
+The protocol cannot be applied to La Haute Borne (2017), and no looser
+protocol was run:
+
+- **No window qualifies.** The published files keep only records with power
+  above 0 and wind speeds of about 2.3–17.7 m/s, so 16–20% of the hours of
+  2017 are missing, mostly calm ones. The longest run of consecutive hours is
+  196–231 h, shorter than the 240 h of history alone, and none of the 47 grid
+  origins has a complete window
+  ([`coverage.json`](../outputs/evaluation/farm_data/coverage.json)).
+- **Two of WindFM's six inputs are missing.** The files have no wind
+  direction and no outdoor temperature.
+- **A looser protocol would not be comparable.** Shorter histories, allowed
+  gaps or invented inputs would score WindFM and the baselines on a selection
+  of windy hours from which the calm ones were removed.
+
+The details are in [data.md](data.md#la-haute-borne).
+
+### Caveats for the new farms
+
+- **Small samples.** 51 and 45 windows in 21 and 23 blocks give wider
+  intervals than Hill of Towie's 216 windows. Many *ties* here mean that the
+  data cannot tell, not that the methods are equal: Penmanshiel's 24 h MAE skill
+  against climatology is +0.196 with an interval from −0.003 to +0.387.
+- **Penmanshiel is 5 of its 14 turbines**, the ones the publisher released
+  2024 data for, and has no window in December, when the nacelle
+  temperature is missing for 345 hours. Kelmarsh loses 2 windows and
+  Penmanshiel 4 to such temperature gaps
+  ([data.md](data.md#from-10-minute-records-to-hourly-tables)).
+- **Three farms are not a sample of farms.** Site, turbine model, year and
+  input processing all differ between Hill of Towie and the new farms, so
+  the cause of the differences cannot be separated. Kelmarsh and Penmanshiel
+  share the test year and the input processing but differ by site and
+  turbine model.
+- **Measured output includes stops and curtailment**, as at Hill of Towie;
+  the tables are not filtered for availability.
+- **Point forecast.** With the sample mean instead of the median, WindFM's
+  RMSE would be 0.493, 0.553, 0.586 and 0.595 MW at Kelmarsh (blend: 0.504,
+  0.521, 0.545, 0.569) and 0.617, 0.688, 0.699 and 0.690 MW at Penmanshiel
+  (blend: 0.557, 0.643, 0.656, 0.633). No interval was computed for these
+  (`rmse_sample_mean` in the JSON).
+- **CRPS estimate and band reference** as for Hill of Towie: the 1/N²
+  estimator slightly overstates WindFM's CRPS, and a calibrated 50-sample
+  band would cover about 86.5% (5–95%) and 48.0% (25–75%).
+
 ## Reproduce
 
 ```bash
@@ -552,4 +891,25 @@ python scripts/skill_robustness.py \
     --app outputs/evaluation/app_pipeline_hot2020/results_app_pipeline.json \
           outputs/evaluation/seed_check/app_seed1/results_app_pipeline.json \
     --output outputs/evaluation/seed_check/skill_robustness.json
+
+# Kelmarsh and Penmanshiel 2024 (hourly tables: data.md#reproduce), about
+# 10 min per run; then the same four commands with penmanshiel and
+# outputs/evaluation/penmanshiel_2024
+python scripts/evaluate.py --datasets kelmarsh --n_samples 50 \
+    --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device mps \
+    --output_dir outputs/evaluation/kelmarsh_2024
+python scripts/evaluate.py --datasets kelmarsh --n_samples 50 \
+    --pred_horizons 24,48,72,168 --origin_stride 720 --seed 1 --device mps \
+    --output_dir outputs/evaluation/kelmarsh_2024/seed1
+python scripts/skill_robustness.py \
+    --measured outputs/evaluation/kelmarsh_2024/results_windfm.json \
+               outputs/evaluation/kelmarsh_2024/seed1/results_windfm.json \
+    --output outputs/evaluation/kelmarsh_2024/skill_robustness.json
+python scripts/evaluation_tables.py outputs/evaluation/kelmarsh_2024/results_windfm.json
 ```
+
+The three tables per farm of WindFM against the baselines (Hill of Towie
+under [Results](#results), Kelmarsh and Penmanshiel under
+[Two more farms](#two-more-farms-kelmarsh-and-penmanshiel-2024)) are the
+output of `scripts/evaluation_tables.py`; `tests/test_evaluation_tables.py`
+checks that they still match the stored result files.

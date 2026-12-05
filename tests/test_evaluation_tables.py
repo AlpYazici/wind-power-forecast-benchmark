@@ -12,6 +12,8 @@ _spec.loader.exec_module(evaluation_tables)
 
 RESULT_FILES = {
     "hill_of_towie": "outputs/evaluation/baselines_hot2020/results_windfm.json",
+    "kelmarsh": "outputs/evaluation/kelmarsh_2024/results_windfm.json",
+    "penmanshiel": "outputs/evaluation/penmanshiel_2024/results_windfm.json",
 }
 
 
