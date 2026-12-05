@@ -1,0 +1,831 @@
+{
+ "command": "python scripts/build_hourly_tables.py",
+ "git_commit": "194c754fdc4a9676d77728c3e6c8001136529fde",
+ "git_dirty": false,
+ "inputs_md5": {
+  "data/hill_of_towie/raw/Hill_of_Towie_turbine_metadata.csv": "bb9673e7adb522b7e15a62f3e7ada6c8",
+  "data/hill_of_towie/raw/2017.zip": "c7cbe0b4d99c69994b95b1c1557ce0a4",
+  "data/hill_of_towie/raw/2018.zip": "5d3a77aa05c75ea8476cc279a24d48ac",
+  "data/hill_of_towie/raw/2019.zip": "ca240b179200f5db25a273a1291eb597",
+  "data/hill_of_towie/raw/2020.zip": "51b9cd3a98469373302722d1ab8094b7",
+  "data/hill_of_towie/raw/2021.zip": "86d59d93afab4916bf06949a8986e644",
+  "data/hill_of_towie/raw/2022.zip": "3861de12eb3ba588f48259c918ade242",
+  "data/hill_of_towie/raw/2023.zip": "45eceb1855af89cf4dc215f2ab97eda1",
+  "data/hill_of_towie/raw/2024.zip": "89783562792fd71fc7a8543faf93ab18",
+  "data/hill_of_towie/raw/2025.zip": "d3cd7edb535a45ffca1c7028b397f035",
+  "data/kelmarsh/raw/Kelmarsh_WT_static.csv": "af3a038f0f7fddfc1608ad0bfc8cf5ba",
+  "data/kelmarsh/raw/Kelmarsh_SCADA_2017_3083.zip": "c78263ee52ee0e48e2cb4bbaa1ba211a",
+  "data/kelmarsh/raw/Kelmarsh_SCADA_2018_3084.zip": "972e5280172216a5fe76dcab19c741b0",
+  "data/kelmarsh/raw/Kelmarsh_SCADA_2019_3085.zip": "14348a1572b722e1be10e53cd145c39a",
+  "data/kelmarsh/raw/Kelmarsh_SCADA_2020_3086.zip": "e189e02da98f32e74acc72e8559ef0db",
+  "data/kelmarsh/raw/Kelmarsh_SCADA_2021_4456.zip": "4e0ef3d65f067fd3d8f3d30e79ab01ae",
+  "data/kelmarsh/raw/Kelmarsh_SCADA_2022_4457.zip": "b695d2b21cd5a236b2e690e0a43df5ab",
+  "data/kelmarsh/raw/Kelmarsh_SCADA_2023_5961.zip": "685d9589347d1866f6f2cfe45b9af4f4",
+  "data/kelmarsh/raw/Kelmarsh_SCADA_2024_5962.zip": "e9e3318f5b393d8596ff1801f8da0414",
+  "data/penmanshiel/raw/Penmanshiel_WT_static.csv": "c4cd4191234c1a67a391fe5d2978256b",
+  "data/penmanshiel/raw/Penmanshiel_SCADA_2017_WT01-10_3114.zip": "c8279e34a5e33d688e2219aa9abab74e",
+  "data/penmanshiel/raw/Penmanshiel_SCADA_2017_WT11-15_3115.zip": "d41874e3d195e88506949492b5758cf6",
+  "data/penmanshiel/raw/Penmanshiel_SCADA_2018_WT01-10_3113.zip": "6389e5c4ea59d6565f6712db43a504ce",
+  "data/penmanshiel/raw/Penmanshiel_SCADA_2018_WT11-15_3116.zip": "7c40dc00df6d6301427213e15170b927",
+  "data/penmanshiel/raw/Penmanshiel_SCADA_2019_WT01-10_3112.zip": "78389603cb4ae20a6a9b878f5a84bc7b",
+  "data/penmanshiel/raw/Penmanshiel_SCADA_2019_WT11-15_3117.zip": "92747a976716c5f35d9ee6462958fd7a",
+  "data/penmanshiel/raw/Penmanshiel_SCADA_2020_WT01-10_3109.zip": "46f679f2e4ab3d69c04b31c8dc625106",
+  "data/penmanshiel/raw/Penmanshiel_SCADA_2020_WT11-15_3118.zip": "c73323f21451c08247dbdb5d1a1434a9",
+  "data/penmanshiel/raw/Penmanshiel_SCADA_2021_WT01-10_4460.zip": "7a0839cf3cd5e7044d6ab814fef3c43f",
+  "data/penmanshiel/raw/Penmanshiel_SCADA_2021_WT11-15_4461.zip": "f5804b90089ce4d50dc5117fda6f675c",
+  "data/penmanshiel/raw/Penmanshiel_SCADA_2022_WT01-10_4462.zip": "91351469cdeb3ca95be1a0414dcfec8f",
+  "data/penmanshiel/raw/Penmanshiel_SCADA_2022_WT11-15_4463.zip": "5f4743133a9cf65ad33de139b43f96b4",
+  "data/penmanshiel/raw/Penmanshiel_SCADA_2023_WT_11-15_5964.zip": "813ad4635cf50b9d96b253ee53175086",
+  "data/penmanshiel/raw/Penmanshiel_SCADA_2024_WT_11-15_5966.zip": "e0a700cad1d45f4130272feaef244b12"
+ },
+ "outputs_md5": {
+  "data/hill_of_towie/processed/study_hourly.parquet": "6e63748f84636dc8549877ac38a67cbd",
+  "data/kelmarsh/processed/study_hourly.parquet": "d86ad352f7ff32e160b5053a6ba3f720",
+  "data/penmanshiel/processed/study_hourly.parquet": "f791287a34454dcd640adc8ea8b464ec"
+ },
+ "producing_hour": "mean power at least 5% of rated",
+ "farms": {
+  "hill_of_towie": {
+   "years": {
+    "2017": {
+     "records_10min_read": 1088103,
+     "yaw_vs_wind_direction": null,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 21,
+      "hours_with_a_valid_record": 181489,
+      "hours_dropped_missing_a_feature": 0,
+      "hours_present": 181489,
+      "share_present": 0.9866,
+      "hours_present_per_turbine": {
+       "T01": 8533,
+       "T02": 8650,
+       "T03": 8609,
+       "T04": 8674,
+       "T05": 8654,
+       "T06": 8592,
+       "T07": 8674,
+       "T08": 8658,
+       "T09": 8674,
+       "T10": 8659,
+       "T11": 8674,
+       "T12": 8680,
+       "T13": 8500,
+       "T14": 8579,
+       "T15": 8676,
+       "T16": 8673,
+       "T17": 8667,
+       "T18": 8635,
+       "T19": 8674,
+       "T20": 8673,
+       "T21": 8681
+      }
+     }
+    },
+    "2018": {
+     "records_10min_read": 1095328,
+     "yaw_vs_wind_direction": null,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 21,
+      "hours_with_a_valid_record": 182681,
+      "hours_dropped_missing_a_feature": 0,
+      "hours_present": 182681,
+      "share_present": 0.993,
+      "hours_present_per_turbine": {
+       "T01": 8716,
+       "T02": 8673,
+       "T03": 8727,
+       "T04": 8734,
+       "T05": 8729,
+       "T06": 8722,
+       "T07": 8730,
+       "T08": 8729,
+       "T09": 8676,
+       "T10": 8728,
+       "T11": 8612,
+       "T12": 8736,
+       "T13": 8734,
+       "T14": 8526,
+       "T15": 8727,
+       "T16": 8636,
+       "T17": 8721,
+       "T18": 8703,
+       "T19": 8730,
+       "T20": 8714,
+       "T21": 8678
+      }
+     }
+    },
+    "2019": {
+     "records_10min_read": 1100894,
+     "yaw_vs_wind_direction": null,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 21,
+      "hours_with_a_valid_record": 183506,
+      "hours_dropped_missing_a_feature": 0,
+      "hours_present": 183506,
+      "share_present": 0.9975,
+      "hours_present_per_turbine": {
+       "T01": 8702,
+       "T02": 8752,
+       "T03": 8752,
+       "T04": 8680,
+       "T05": 8752,
+       "T06": 8731,
+       "T07": 8743,
+       "T08": 8751,
+       "T09": 8752,
+       "T10": 8752,
+       "T11": 8750,
+       "T12": 8753,
+       "T13": 8752,
+       "T14": 8749,
+       "T15": 8752,
+       "T16": 8752,
+       "T17": 8744,
+       "T18": 8751,
+       "T19": 8752,
+       "T20": 8751,
+       "T21": 8633
+      }
+     }
+    },
+    "2020": {
+     "records_10min_read": 1101528,
+     "yaw_vs_wind_direction": null,
+     "coverage": {
+      "hours_in_year": 8784,
+      "turbines": 21,
+      "hours_with_a_valid_record": 183629,
+      "hours_dropped_missing_a_feature": 0,
+      "hours_present": 183629,
+      "share_present": 0.9955,
+      "hours_present_per_turbine": {
+       "T01": 8778,
+       "T02": 8773,
+       "T03": 8728,
+       "T04": 8778,
+       "T05": 8724,
+       "T06": 8748,
+       "T07": 8734,
+       "T08": 8752,
+       "T09": 8613,
+       "T10": 8775,
+       "T11": 8778,
+       "T12": 8772,
+       "T13": 8761,
+       "T14": 8778,
+       "T15": 8777,
+       "T16": 8778,
+       "T17": 8609,
+       "T18": 8720,
+       "T19": 8749,
+       "T20": 8776,
+       "T21": 8728
+      }
+     }
+    },
+    "2021": {
+     "records_10min_read": 1091162,
+     "yaw_vs_wind_direction": null,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 21,
+      "hours_with_a_valid_record": 181923,
+      "hours_dropped_missing_a_feature": 0,
+      "hours_present": 181923,
+      "share_present": 0.9889,
+      "hours_present_per_turbine": {
+       "T01": 8725,
+       "T02": 8705,
+       "T03": 8648,
+       "T04": 8752,
+       "T05": 8754,
+       "T06": 8754,
+       "T07": 8755,
+       "T08": 8737,
+       "T09": 8755,
+       "T10": 8733,
+       "T11": 8734,
+       "T12": 8726,
+       "T13": 8755,
+       "T14": 8755,
+       "T15": 8754,
+       "T16": 8734,
+       "T17": 8755,
+       "T18": 8703,
+       "T19": 8753,
+       "T20": 7236,
+       "T21": 8700
+      }
+     }
+    },
+    "2022": {
+     "records_10min_read": 1048452,
+     "yaw_vs_wind_direction": {
+      "first_hour": "2022-04-04T08:00:00+00:00",
+      "n_hours": 130000,
+      "producing": {
+       "n_hours": 77224,
+       "mean_abs_deg": 0.55,
+       "median_abs_deg": 0.35,
+       "share_over_30_deg": 0.0006
+      },
+      "not_producing": {
+       "n_hours": 52776,
+       "mean_abs_deg": 15.49,
+       "median_abs_deg": 1.67,
+       "share_over_30_deg": 0.1468
+      }
+     },
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 21,
+      "hours_with_a_valid_record": 174870,
+      "hours_dropped_missing_a_feature": 0,
+      "hours_present": 174870,
+      "share_present": 0.9506,
+      "hours_present_per_turbine": {
+       "T01": 8389,
+       "T02": 8391,
+       "T03": 8391,
+       "T04": 8392,
+       "T05": 8391,
+       "T06": 7284,
+       "T07": 8444,
+       "T08": 8316,
+       "T09": 8470,
+       "T10": 8471,
+       "T11": 8215,
+       "T12": 8271,
+       "T13": 8267,
+       "T14": 8268,
+       "T15": 8138,
+       "T16": 8442,
+       "T17": 8489,
+       "T18": 8478,
+       "T19": 8466,
+       "T20": 8398,
+       "T21": 8499
+      }
+     }
+    },
+    "2023": {
+     "records_10min_read": 1098794,
+     "yaw_vs_wind_direction": {
+      "first_hour": "2023-01-01T00:00:00+00:00",
+      "n_hours": 183188,
+      "producing": {
+       "n_hours": 111809,
+       "mean_abs_deg": 0.52,
+       "median_abs_deg": 0.33,
+       "share_over_30_deg": 0.0003
+      },
+      "not_producing": {
+       "n_hours": 71379,
+       "mean_abs_deg": 11.84,
+       "median_abs_deg": 1.75,
+       "share_over_30_deg": 0.1108
+      }
+     },
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 21,
+      "hours_with_a_valid_record": 183167,
+      "hours_dropped_missing_a_feature": 2,
+      "hours_present": 183165,
+      "share_present": 0.9957,
+      "hours_present_per_turbine": {
+       "T01": 8755,
+       "T02": 8756,
+       "T03": 8758,
+       "T04": 8757,
+       "T05": 8659,
+       "T06": 8755,
+       "T07": 8683,
+       "T08": 8714,
+       "T09": 8757,
+       "T10": 8758,
+       "T11": 8734,
+       "T12": 8753,
+       "T13": 8711,
+       "T14": 8758,
+       "T15": 8747,
+       "T16": 8396,
+       "T17": 8734,
+       "T18": 8758,
+       "T19": 8705,
+       "T20": 8757,
+       "T21": 8760
+      }
+     }
+    },
+    "2024": {
+     "records_10min_read": 1103176,
+     "yaw_vs_wind_direction": {
+      "first_hour": "2024-01-01T00:00:00+00:00",
+      "n_hours": 183931,
+      "producing": {
+       "n_hours": 122303,
+       "mean_abs_deg": 0.5,
+       "median_abs_deg": 0.33,
+       "share_over_30_deg": 0.0002
+      },
+      "not_producing": {
+       "n_hours": 61628,
+       "mean_abs_deg": 14.15,
+       "median_abs_deg": 1.75,
+       "share_over_30_deg": 0.1382
+      }
+     },
+     "coverage": {
+      "hours_in_year": 8784,
+      "turbines": 21,
+      "hours_with_a_valid_record": 183910,
+      "hours_dropped_missing_a_feature": 0,
+      "hours_present": 183910,
+      "share_present": 0.997,
+      "hours_present_per_turbine": {
+       "T01": 8782,
+       "T02": 8763,
+       "T03": 8781,
+       "T04": 8688,
+       "T05": 8782,
+       "T06": 8760,
+       "T07": 8728,
+       "T08": 8740,
+       "T09": 8782,
+       "T10": 8684,
+       "T11": 8782,
+       "T12": 8783,
+       "T13": 8781,
+       "T14": 8731,
+       "T15": 8709,
+       "T16": 8752,
+       "T17": 8771,
+       "T18": 8781,
+       "T19": 8765,
+       "T20": 8781,
+       "T21": 8784
+      }
+     }
+    },
+    "2025": {
+     "records_10min_read": 1059716,
+     "yaw_vs_wind_direction": {
+      "first_hour": "2025-01-01T00:00:00+00:00",
+      "n_hours": 176744,
+      "producing": {
+       "n_hours": 113386,
+       "mean_abs_deg": 0.53,
+       "median_abs_deg": 0.35,
+       "share_over_30_deg": 0.0002
+      },
+      "not_producing": {
+       "n_hours": 63358,
+       "mean_abs_deg": 11.81,
+       "median_abs_deg": 1.8,
+       "share_over_30_deg": 0.1155
+      }
+     },
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 21,
+      "hours_with_a_valid_record": 176723,
+      "hours_dropped_missing_a_feature": 0,
+      "hours_present": 176723,
+      "share_present": 0.9607,
+      "hours_present_per_turbine": {
+       "T01": 8449,
+       "T02": 8283,
+       "T03": 8448,
+       "T04": 8447,
+       "T05": 8264,
+       "T06": 8446,
+       "T07": 8427,
+       "T08": 8263,
+       "T09": 8449,
+       "T10": 8449,
+       "T11": 8396,
+       "T12": 8430,
+       "T13": 8380,
+       "T14": 8447,
+       "T15": 8448,
+       "T16": 8449,
+       "T17": 8448,
+       "T18": 8448,
+       "T19": 8449,
+       "T20": 8449,
+       "T21": 8454
+      }
+     }
+    }
+   },
+   "records_10min": {
+    "read": 9787153,
+    "exact_repeats_removed": 2150,
+    "with_wind_speed_and_power": 9783979,
+    "conflicting_repeats_dropped": 108
+   },
+   "hours_missing_each_feature": {
+    "density": 2,
+    "temperature": 2
+   },
+   "rows": 1631896,
+   "period": [
+    "2017-01-01T00:00:00+00:00",
+    "2025-12-31T23:00:00+00:00"
+   ]
+  },
+  "kelmarsh": {
+   "years": {
+    "2017": {
+     "records_10min_read": 311773,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 6,
+      "hours_with_a_valid_record": 52009,
+      "hours_dropped_missing_a_feature": 0,
+      "hours_present": 52009,
+      "share_present": 0.9895,
+      "hours_present_per_turbine": {
+       "KWF1": 8668,
+       "KWF2": 8683,
+       "KWF3": 8680,
+       "KWF4": 8684,
+       "KWF5": 8686,
+       "KWF6": 8608
+      }
+     }
+    },
+    "2018": {
+     "records_10min_read": 304358,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 6,
+      "hours_with_a_valid_record": 50721,
+      "hours_dropped_missing_a_feature": 0,
+      "hours_present": 50721,
+      "share_present": 0.965,
+      "hours_present_per_turbine": {
+       "KWF1": 8468,
+       "KWF2": 8466,
+       "KWF3": 8414,
+       "KWF4": 8467,
+       "KWF5": 8438,
+       "KWF6": 8468
+      }
+     }
+    },
+    "2019": {
+     "records_10min_read": 314944,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 6,
+      "hours_with_a_valid_record": 52519,
+      "hours_dropped_missing_a_feature": 390,
+      "hours_present": 52129,
+      "share_present": 0.9918,
+      "hours_present_per_turbine": {
+       "KWF1": 8361,
+       "KWF2": 8753,
+       "KWF3": 8752,
+       "KWF4": 8756,
+       "KWF5": 8752,
+       "KWF6": 8755
+      }
+     }
+    },
+    "2020": {
+     "records_10min_read": 313443,
+     "coverage": {
+      "hours_in_year": 8784,
+      "turbines": 6,
+      "hours_with_a_valid_record": 52331,
+      "hours_dropped_missing_a_feature": 240,
+      "hours_present": 52091,
+      "share_present": 0.9884,
+      "hours_present_per_turbine": {
+       "KWF1": 8681,
+       "KWF2": 8683,
+       "KWF3": 8678,
+       "KWF4": 8683,
+       "KWF5": 8683,
+       "KWF6": 8683
+      }
+     }
+    },
+    "2021": {
+     "records_10min_read": 311187,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 6,
+      "hours_with_a_valid_record": 51904,
+      "hours_dropped_missing_a_feature": 2295,
+      "hours_present": 49609,
+      "share_present": 0.9439,
+      "hours_present_per_turbine": {
+       "KWF1": 8297,
+       "KWF2": 8298,
+       "KWF3": 8220,
+       "KWF4": 8297,
+       "KWF5": 8202,
+       "KWF6": 8295
+      }
+     }
+    },
+    "2022": {
+     "records_10min_read": 314046,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 6,
+      "hours_with_a_valid_record": 52369,
+      "hours_dropped_missing_a_feature": 42,
+      "hours_present": 52327,
+      "share_present": 0.9956,
+      "hours_present_per_turbine": {
+       "KWF1": 8669,
+       "KWF2": 8745,
+       "KWF3": 8740,
+       "KWF4": 8718,
+       "KWF5": 8740,
+       "KWF6": 8715
+      }
+     }
+    },
+    "2023": {
+     "records_10min_read": 314308,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 6,
+      "hours_with_a_valid_record": 52087,
+      "hours_dropped_missing_a_feature": 0,
+      "hours_present": 52087,
+      "share_present": 0.991,
+      "hours_present_per_turbine": {
+       "KWF1": 8753,
+       "KWF2": 8754,
+       "KWF3": 8728,
+       "KWF4": 8416,
+       "KWF5": 8717,
+       "KWF6": 8719
+      }
+     }
+    },
+    "2024": {
+     "records_10min_read": 314407,
+     "coverage": {
+      "hours_in_year": 8784,
+      "turbines": 6,
+      "hours_with_a_valid_record": 52444,
+      "hours_dropped_missing_a_feature": 622,
+      "hours_present": 51822,
+      "share_present": 0.9833,
+      "hours_present_per_turbine": {
+       "KWF1": 8664,
+       "KWF2": 8668,
+       "KWF3": 8664,
+       "KWF4": 8617,
+       "KWF5": 8659,
+       "KWF6": 8550
+      }
+     }
+    }
+   },
+   "records_10min": {
+    "read": 2498466,
+    "exact_repeats_removed": 0,
+    "with_wind_speed_and_power": 2495716,
+    "conflicting_repeats_dropped": 0
+   },
+   "hours_missing_each_feature": {
+    "density": 3589,
+    "temperature": 3589
+   },
+   "rows": 412795,
+   "period": [
+    "2017-01-01T00:00:00+00:00",
+    "2024-12-31T23:00:00+00:00"
+   ]
+  },
+  "penmanshiel": {
+   "years": {
+    "2017": {
+     "records_10min_read": 733501,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 14,
+      "hours_with_a_valid_record": 122328,
+      "hours_dropped_missing_a_feature": 0,
+      "hours_present": 122328,
+      "share_present": 0.9975,
+      "hours_present_per_turbine": {
+       "T01": 8739,
+       "T02": 8727,
+       "T04": 8743,
+       "T05": 8743,
+       "T06": 8714,
+       "T07": 8743,
+       "T08": 8747,
+       "T09": 8714,
+       "T10": 8743,
+       "T11": 8743,
+       "T12": 8742,
+       "T13": 8743,
+       "T14": 8744,
+       "T15": 8743
+      }
+     }
+    },
+    "2018": {
+     "records_10min_read": 732141,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 14,
+      "hours_with_a_valid_record": 122109,
+      "hours_dropped_missing_a_feature": 21155,
+      "hours_present": 100954,
+      "share_present": 0.8232,
+      "hours_present_per_turbine": {
+       "T01": 6425,
+       "T02": 7267,
+       "T04": 7293,
+       "T05": 7292,
+       "T06": 7240,
+       "T07": 7293,
+       "T08": 7286,
+       "T09": 7264,
+       "T10": 7176,
+       "T11": 7283,
+       "T12": 7284,
+       "T13": 7284,
+       "T14": 7284,
+       "T15": 7283
+      }
+     }
+    },
+    "2019": {
+     "records_10min_read": 728900,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 14,
+      "hours_with_a_valid_record": 121588,
+      "hours_dropped_missing_a_feature": 253,
+      "hours_present": 121335,
+      "share_present": 0.9894,
+      "hours_present_per_turbine": {
+       "T01": 8687,
+       "T02": 8703,
+       "T04": 8698,
+       "T05": 8671,
+       "T06": 8666,
+       "T07": 8416,
+       "T08": 8709,
+       "T09": 8700,
+       "T10": 8683,
+       "T11": 8675,
+       "T12": 8676,
+       "T13": 8700,
+       "T14": 8676,
+       "T15": 8675
+      }
+     }
+    },
+    "2020": {
+     "records_10min_read": 696753,
+     "coverage": {
+      "hours_in_year": 8784,
+      "turbines": 14,
+      "hours_with_a_valid_record": 116299,
+      "hours_dropped_missing_a_feature": 303,
+      "hours_present": 115996,
+      "share_present": 0.9432,
+      "hours_present_per_turbine": {
+       "T01": 8255,
+       "T02": 8261,
+       "T04": 8267,
+       "T05": 8268,
+       "T06": 8294,
+       "T07": 8278,
+       "T08": 8304,
+       "T09": 8318,
+       "T10": 8299,
+       "T11": 8281,
+       "T12": 8304,
+       "T13": 8281,
+       "T14": 8304,
+       "T15": 8282
+      }
+     }
+    },
+    "2021": {
+     "records_10min_read": 733671,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 14,
+      "hours_with_a_valid_record": 122181,
+      "hours_dropped_missing_a_feature": 393,
+      "hours_present": 121788,
+      "share_present": 0.9931,
+      "hours_present_per_turbine": {
+       "T01": 8718,
+       "T02": 8718,
+       "T04": 8715,
+       "T05": 8711,
+       "T06": 8707,
+       "T07": 8692,
+       "T08": 8713,
+       "T09": 8713,
+       "T10": 8714,
+       "T11": 8657,
+       "T12": 8724,
+       "T13": 8571,
+       "T14": 8723,
+       "T15": 8712
+      }
+     }
+    },
+    "2022": {
+     "records_10min_read": 729137,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 14,
+      "hours_with_a_valid_record": 121466,
+      "hours_dropped_missing_a_feature": 1726,
+      "hours_present": 119740,
+      "share_present": 0.9764,
+      "hours_present_per_turbine": {
+       "T01": 8633,
+       "T02": 8511,
+       "T04": 8519,
+       "T05": 8467,
+       "T06": 8622,
+       "T07": 8629,
+       "T08": 8626,
+       "T09": 8633,
+       "T10": 8628,
+       "T11": 8007,
+       "T12": 8603,
+       "T13": 8629,
+       "T14": 8604,
+       "T15": 8629
+      }
+     }
+    },
+    "2023": {
+     "records_10min_read": 261617,
+     "coverage": {
+      "hours_in_year": 8760,
+      "turbines": 5,
+      "hours_with_a_valid_record": 43609,
+      "hours_dropped_missing_a_feature": 0,
+      "hours_present": 43609,
+      "share_present": 0.9956,
+      "hours_present_per_turbine": {
+       "T11": 8737,
+       "T12": 8701,
+       "T13": 8732,
+       "T14": 8702,
+       "T15": 8737
+      }
+     }
+    },
+    "2024": {
+     "records_10min_read": 261794,
+     "coverage": {
+      "hours_in_year": 8784,
+      "turbines": 5,
+      "hours_with_a_valid_record": 43535,
+      "hours_dropped_missing_a_feature": 345,
+      "hours_present": 43190,
+      "share_present": 0.9834,
+      "hours_present_per_turbine": {
+       "T11": 8654,
+       "T12": 8587,
+       "T13": 8702,
+       "T14": 8658,
+       "T15": 8589
+      }
+     }
+    }
+   },
+   "records_10min": {
+    "read": 4877514,
+    "exact_repeats_removed": 0,
+    "with_wind_speed_and_power": 4874466,
+    "conflicting_repeats_dropped": 0
+   },
+   "hours_missing_each_feature": {
+    "density": 24175,
+    "temperature": 24175
+   },
+   "rows": 788940,
+   "period": [
+    "2017-01-01T00:00:00+00:00",
+    "2024-12-31T23:00:00+00:00"
+   ]
+  }
+ }
+}
