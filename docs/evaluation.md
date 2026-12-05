@@ -225,19 +225,6 @@ percentile of the turbine's 2019 hours.
 - **2020 was windier than 2019.** The farm-mean hourly power was 0.654 MW in
   2020 against 0.623 MW in 2019. That is normal year-to-year variation, which
   a climatology cannot know about.
-- **Earlier versions of the README reported numbers from an older
-  protocol** (`outputs/evaluation/results_windfm.json`). That protocol used 5
-  turbines and 10 windows each, chosen separately for each horizon from about
-  26 distinct days. A bug in WindFM's predictor also kept only 24 samples at
-  24 h. Those windows were easier: persistence's 24 h MAE on them is
-  0.364 MW, against 0.479 MW on the 216 windows here
-  ([`old_windows_check.json`](../outputs/evaluation/baselines_hot2020/old_windows_check.json)).
-  WindFM's 24 h skill against persistence on the old windows (0.11) is in line
-  with the 0.07 [0.00, 0.14] found here. The lower absolute MAE reported then
-  (0.323 MW, against 0.445 MW here) mostly reflects which windows were picked.
-  The current `evaluate.py` cannot regenerate those files (the old protocol
-  is in commit `bae686b`). The SDWPF numbers reported then come from the same
-  older protocol and were not re-run.
 - **Environment.** These numbers come from an existing interpreter (Python
   3.12, torch 2.13, pandas 3.0.5), not from a fresh install of
   `requirements.txt`. See `provenance.json`.

@@ -543,13 +543,6 @@ including the seed re-runs, the Kelmarsh and Penmanshiel runs (about
 and docs/evaluation.md quote for the new farms and the pooled evaluation
 comes from a stored result file or is a setting of the protocol.
 
-Earlier versions of this README reported a 24 h MAE of 0.323 MW and 89.6%
-band coverage for Hill of Towie, and a table for the SDWPF dataset. Those
-numbers came from an older protocol (5 turbines, 50 windows per horizon) that
-the current scripts no longer run; on those windows persistence was also much
-easier to beat. They are kept in `outputs/evaluation/results_windfm.json` and
-explained in [docs/evaluation.md](docs/evaluation.md).
-
 ## Project structure
 
 ```
