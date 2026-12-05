@@ -25,7 +25,7 @@ Usage examples:
     python3 scripts/evaluate.py --datasets kelmarsh,penmanshiel --pred_horizons 24
 
 --datasets is a comma-separated list of DATASET_REGISTRY keys; the default
-is hill_of_towie (the sdwpf data, for one, is not in the repository).
+is hill_of_towie.
 """
 
 import argparse
@@ -84,13 +84,6 @@ from src.evaluation.baselines import (  # noqa: E402
 # hub_heights_m: each turbine's hub height from the dataset's static file
 #   (scripts/evaluate_nwp.py).
 DATASET_REGISTRY = {
-    "sdwpf": {
-        "path": PROJECT_ROOT / "data" / "sdwpf" / "processed" / "test.parquet",
-        "name": "SDWPF",
-        "rated_mw": 1.5,
-        # Chronological split: train ends before 2021-09-01, test starts 2021-11-01
-        "reference_path": PROJECT_ROOT / "data" / "sdwpf" / "processed" / "train.parquet",
-    },
     "kelmarsh": {
         "path": PROJECT_ROOT / "data" / "kelmarsh" / "processed" / "eval.parquet",
         "name": "Kelmarsh",

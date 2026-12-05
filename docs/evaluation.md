@@ -220,7 +220,7 @@ percentile of the turbine's 2019 hours.
     [Sampling noise and bootstrap block length](#sampling-noise-and-bootstrap-block-length));
   - 50 samples;
   - one forecast origin per turbine every 720 h.
-  SDWPF was not run. Kelmarsh and Penmanshiel were run later, see
+  Kelmarsh and Penmanshiel were run later, see
   [Two more farms](#two-more-farms-kelmarsh-and-penmanshiel-2024).
 - **2020 was windier than 2019.** The farm-mean hourly power was 0.654 MW in
   2020 against 0.623 MW in 2019. That is normal year-to-year variation, which

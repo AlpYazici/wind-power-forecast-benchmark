@@ -75,7 +75,7 @@ def test_saved_model_paths_are_relative_to_project_root():
 
 
 def test_default_dataset_is_hill_of_towie():
-    # sdwpf is registered but its data is not in the repository, so a default
-    # of every registered dataset made a plain `python scripts/evaluate.py` fail.
+    # A default of every registered dataset would make a plain
+    # `python scripts/evaluate.py` fail unless every farm's data were prepared.
     with mock.patch.object(sys, "argv", ["evaluate.py"]):
         assert evaluate.parse_args().datasets == "hill_of_towie"

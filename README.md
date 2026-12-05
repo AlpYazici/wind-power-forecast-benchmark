@@ -559,7 +559,7 @@ windsight/
 ├── src/
 │   ├── api/weather.py        # Open-Meteo client, hub-height wind, air density
 │   ├── data/turbine_db.py    # Turbine specs and power-curve lookup
-│   ├── data/*_loader.py      # SCADA loaders (Hill of Towie, SDWPF, Kelmarsh and Penmanshiel, La Haute Borne)
+│   ├── data/*_loader.py      # SCADA loaders (Hill of Towie, Kelmarsh and Penmanshiel, La Haute Borne)
 │   ├── models/windfm_wrapper.py  # WindFM inference wrapper, device choice
 │   ├── pipeline/predictor.py # End-to-end forecast pipeline
 │   └── evaluation/           # Metrics, block bootstrap, naive baselines
@@ -589,7 +589,6 @@ windsight/
 | Dataset | Turbines | Location | Source | Used here |
 |---------|----------|----------|--------|-----------|
 | Hill of Towie | 21 × Siemens SWT-2.3-VS-82 | Scotland | Zenodo record 22662930 (CC-BY-4.0) | Evaluation (2020), baselines and power-curve fit (2019) |
-| SDWPF | 134 × Sinovel 1.5 MW | China | Baidu KDD Cup 2022 | Loader and fine-tuning examples; not evaluated here |
 | Kelmarsh | 6 × Senvion MM92 | England | Zenodo record 16807551 (CC-BY-4.0) | Evaluation of WindFM on measured history (2024), baselines (2023) |
 | Penmanshiel | 14 × Senvion MM82 | Scotland | Zenodo record 16807304 (CC-BY-4.0) | As Kelmarsh, turbines T11–T15 only (the only ones with 2024 data) |
 | La Haute Borne | 4 × Senvion MM82 | France | Mendeley Data vmyg4yp3s8 v2 (CC-BY-4.0) | Loader only: the published files are filtered and lack direction and temperature, so no evaluation window qualifies |
