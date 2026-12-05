@@ -16,14 +16,20 @@ these hours have the same distribution as an h-hour run). Skill confidence inter
 bootstrap over BOOTSTRAP_BLOCK_HOURS blocks of forecast origins.
 
 Usage examples:
-    # Zero-shot evaluation on all datasets
-    python3 scripts/evaluate.py --model_path models/windfm
+    # Pre-trained WindFM on Hill of Towie 2020 (README, Reproducing the evaluation)
+    python3 scripts/evaluate.py --datasets hill_of_towie --n_samples 50 \
+        --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device mps \
+        --output_dir outputs/evaluation/baselines_hot2020
 
-    # Fine-tuned model, specific datasets, single horizon
+    # Fine-tuned checkpoint (src/training writes best_model.pt), two datasets, one horizon
     python3 scripts/evaluate.py \
-        --model_path outputs/windfm-finetuned/best_model.pt \
-        --datasets sdwpf kelmarsh \
+        --model_path outputs/stage1/best_model.pt \
+        --datasets kelmarsh,penmanshiel \
         --pred_horizons 24
+
+--datasets is a comma-separated list. Its default is every dataset in
+DATASET_REGISTRY, including sdwpf, whose data is not in the repository, so
+name the datasets to run.
 """
 
 import argparse
