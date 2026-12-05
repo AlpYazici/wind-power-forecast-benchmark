@@ -592,9 +592,18 @@ windsight/
 None of these datasets is included in the repository. Versions, checksums,
 years and coverage are in [docs/data.md](docs/data.md).
 
-## License
+## Licence
 
-MIT, except `data/power_curves/oedb_*.csv`, which are ODbL-1.0
-((c) Reiner Lemoine Institut); see `data/power_curves/README.md`. The WindFM
-submodule has its own MIT licence; the weights are distributed by their
-authors on Hugging Face.
+- **This repository's code** is MIT-licensed; see [LICENSE](LICENSE).
+- **WindFM**: the model code is the `WindFM/` git submodule under its own MIT
+  licence. The weights are downloaded from the authors' Hugging Face
+  repositories (Quick start, step 2) and are not redistributed here.
+- **Power curves**: `data/power_curves/oedb_power_curves.csv` and
+  `data/power_curves/oedb_turbine_data.csv` are ODbL-1.0, not MIT:
+  "Wind Turbine Library" (c) Reiner Lemoine Institut, as redistributed by
+  windpowerlib; see `data/power_curves/README.md`.
+- **Wind-farm datasets** (Hill of Towie, Kelmarsh, Penmanshiel, La Haute
+  Borne) are CC BY 4.0 and are not redistributed in this repository; their
+  sources are under [Data sources](#data-sources).
+- **Open-Meteo** weather, elevation and geocoding data are CC BY 4.0; the
+  dashboard credits Open-Meteo.
