@@ -83,6 +83,7 @@ def fetch(endpoint: str, params: dict) -> tuple[str, dict]:
 
 
 def day_params(site: str, day: dt.date, variables: list[str], model: str) -> dict:
+    """Query parameters for one UTC day of *variables* from *model* at *site*."""
     lat, lon = SITES[site]
     return {"latitude": lat, "longitude": lon, "start_date": day.isoformat(),
             "end_date": day.isoformat(), "hourly": ",".join(variables), "models": model,
@@ -90,6 +91,7 @@ def day_params(site: str, day: dt.date, variables: list[str], model: str) -> dic
 
 
 def run_params(site: str, run: dt.datetime, variables: list[str], model: str) -> dict:
+    """Query parameters for the 9-day forecast of *model* initialised at *run* (UTC)."""
     lat, lon = SITES[site]
     return {"latitude": lat, "longitude": lon, "run": run.strftime("%Y-%m-%dT%H:%M"),
             "hourly": ",".join(variables), "models": model, "wind_speed_unit": "ms",
@@ -110,6 +112,7 @@ def summarise(url: str, resp: dict, variables: list[str]) -> dict:
 
 
 def has_data(endpoint: str, day: dt.date, var: str, variables: list[str], model: str) -> bool:
+    """Whether *endpoint* returns any non-null hour of *var* for *day* at Kelmarsh."""
     _, resp = fetch(endpoint, day_params("kelmarsh", day, variables, model))
     return any(x is not None for x in resp.get("hourly", {}).get(var, []))
 

@@ -140,6 +140,9 @@ def load(seed: int) -> dict:
 
 
 def farm_arrays(windows: list[dict], h: str, kind: str, methods: list[str]) -> tuple[np.ndarray, ...]:
+    """Per-window error sums of *kind* at horizon *h* (one column per method,
+    in MW or MW^2 for squared errors), with each window's bootstrap block and
+    turbine."""
     sums = np.array([[w[h][kind][m] for m in methods] for w in windows])
     blocks = np.array([w["block"] for w in windows])
     turbines = np.array([w["turbine"] for w in windows])
@@ -182,6 +185,8 @@ def check_stored(farms: dict, seed: int) -> None:
 
 
 def check_skill(windows, h, ref, metric, stored, seed, what) -> None:
+    """Raise if WindFM's skill against *ref*, recomputed from the per-window
+    sums, differs from the *stored* skill, interval or verdict."""
     kind, root = KIND[metric]
     sums, blocks, turbines = farm_arrays(windows, h, kind, ["windfm", ref])
     s = ev.summarize_skill(sums[:, 0], sums[:, 1], blocks, turbines, root=root, seed=seed)
@@ -235,6 +240,7 @@ def resampled_sums(sums: dict, blocks: dict, strata: list[list[str]], seed: int)
 
 
 def verdict(lo: float, hi: float) -> str:
+    """"beats" if the whole 95% skill interval is above 0, "loses" if below, else "tie"."""
     return "beats" if lo > 0 else ("loses" if hi < 0 else "tie")
 
 

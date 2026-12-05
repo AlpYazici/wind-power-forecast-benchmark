@@ -125,6 +125,8 @@ def app_curve(bins: list[dict]) -> tuple[np.ndarray, np.ndarray]:
 
 
 def generic_curve(v: np.ndarray) -> np.ndarray:
+    """Power (kW) of the generic cubic curve at wind speeds *v* (m/s): cubic
+    from GENERIC cut-in to rated speed, RATED_KW up to cut-out, 0 outside."""
     ci, vr, co = GENERIC["cut_in"], GENERIC["rated_speed"], GENERIC["cut_out"]
     p = RATED_KW * ((v - ci) / (vr - ci)) ** 3
     p = np.where(v >= vr, RATED_KW, p)
@@ -154,12 +156,17 @@ GRID = np.arange(0.0, 20.0001, 0.01)
 
 
 def speed_at_fraction(f, frac: float) -> float:
+    """Lowest wind speed (m/s) on GRID at which curve *f* gives *frac* of
+    RATED_KW; None if it never does below 20 m/s."""
     grid = GRID
     hit = np.nonzero(f(grid) >= frac * RATED_KW)[0]
     return round(float(grid[hit[0]]), 2) if len(hit) else None
 
 
 def score(f, rec: pd.DataFrame) -> dict:
+    """Curve *f* against the measured records *rec* (columns ws in m/s,
+    power_kw): mean power, bias and MAE in kW, and the speeds at 50% and 95%
+    of rated power."""
     pred = f(rec["ws"].to_numpy())
     meas = rec["power_kw"].to_numpy()
     return {
@@ -173,6 +180,8 @@ def score(f, rec: pd.DataFrame) -> dict:
 
 
 def max_gap(f, g) -> dict:
+    """Largest difference f - g (kW) between two curves on GRID, and the wind
+    speed (m/s) where it occurs."""
     grid = GRID
     d = f(grid) - g(grid)
     i = int(np.argmax(np.abs(d)))

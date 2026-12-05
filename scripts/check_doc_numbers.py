@@ -53,6 +53,7 @@ FARMS = {"hill_of_towie": "Hill of Towie", **NEW_FARMS}
 
 @cache
 def j(path: str) -> dict:
+    """A stored result file, by its path under outputs/evaluation/ (read once)."""
     return json.loads((PROJECT_ROOT / "outputs" / "evaluation" / path).read_text())
 
 
@@ -62,23 +63,28 @@ def measured(farm: str, seed: int = 0) -> dict:
 
 
 def app(farm: str, seed: int = 0) -> dict:
+    """The farm's evaluate_app.py result file for sampling seed *seed*."""
     return j(pe.FILES[seed][farm]["app"].removeprefix("outputs/evaluation/"))
 
 
 def nwp(farm: str, seed: int = 0) -> dict:
+    """The farm's evaluate_nwp.py result file for sampling seed *seed*."""
     return j(pe.FILES[seed][farm]["nwp"].removeprefix("outputs/evaluation/"))
 
 
 def pooled() -> dict:
+    """The pooled_evaluation.py result file."""
     return j("pooled/results_pooled.json")
 
 
 # Formatting as in the docs (typographic minus for negative numbers)
 def s(x: float, digits: int = 3) -> str:
+    """Signed: +0.123 / −0.123."""
     return et.signed(x, digits)
 
 
 def f(x: float, digits: int = 3) -> str:
+    """Unsigned unless negative: 0.123 / −0.123."""
     return f"{x:.{digits}f}".replace("-", "−")
 
 
@@ -88,10 +94,12 @@ def pct(x: float, digits: int = 1) -> str:
 
 
 def cell(skill: dict) -> str:
+    """A skill table cell: "+0.123 [+0.050, +0.190]"."""
     return et.skill_cell(skill)
 
 
 def ci(skill: dict, digits: int = 3) -> str:
+    """The 95% interval of a skill entry: "[+0.050, +0.190]"."""
     lo, hi = skill["ci95"]
     return f"[{s(lo, digits)}, {s(hi, digits)}]"
 
@@ -220,6 +228,7 @@ def readme_forecast_lines() -> list[str]:
 
 
 def table_lines() -> set[str]:
+    """Every table row, rebuilt from the stored results, that holds a number."""
     lines = []
     for farm in FARMS:
         r = measured(farm)
@@ -726,6 +735,7 @@ def claims() -> list[tuple[str, str]]:
 # ---------------------------------------------------------------------------
 
 def regions(text: str) -> list[tuple[int, int]]:
+    """(start, end) character offsets of the text between each START and END marker."""
     out, pos = [], 0
     while (i := text.find(START, pos)) >= 0:
         k = text.index(END, i)

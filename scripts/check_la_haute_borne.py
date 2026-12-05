@@ -43,6 +43,8 @@ LAGS = range(-3, 4)
 
 
 def archive_wind(site: str) -> tuple[str, pd.Series]:
+    """Request URL and hourly 100 m wind speed (m/s, UTC index) of the
+    Open-Meteo archive at *site* over its period in SITES."""
     (lat, lon), start, end = SITES[site]
     params = {"latitude": lat, "longitude": lon, "start_date": start, "end_date": end,
               "hourly": "wind_speed_100m", "wind_speed_unit": "ms", "timezone": "UTC"}
@@ -53,6 +55,8 @@ def archive_wind(site: str) -> tuple[str, pd.Series]:
 
 
 def lag_correlations(scada: pd.Series, archive: pd.Series) -> dict:
+    """Per season, the correlation of the hourly SCADA wind with the archive
+    wind shifted by each lag in LAGS (hours), and the best lag."""
     out = {}
     for season, months in SEASONS.items():
         s = scada[scada.index.month.isin(months)]

@@ -65,6 +65,9 @@ COMPARISONS = (
 
 
 def load(path: str, source: str) -> dict:
+    """One result file (*source* "measured": evaluate.py, "app":
+    evaluate_app.py) with its windows keyed by (turbine, origin), its dataset,
+    sampling seed and block-grid start t0."""
     d = json.loads((PROJECT_ROOT / path).read_text())
     if source == "measured":
         if len(d["windows"]) != 1:
@@ -81,6 +84,7 @@ def load(path: str, source: str) -> dict:
 
 
 def stored_skill(run: dict, source: str, label_model: str, ref: str, h: str, metric: str):
+    """The skill entry the file itself stores for this comparison, or None."""
     res = run["data"]["results"]
     if source == "measured":
         return res[run["dataset"]][h]["skill"].get(ref, {}).get(metric)

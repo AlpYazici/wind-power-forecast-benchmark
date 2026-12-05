@@ -29,11 +29,13 @@ def signed(x: float, digits: int = 3) -> str:
 
 
 def skill_cell(s: dict) -> str:
+    """Skill and its 95% interval: "+0.123 [+0.050, +0.190]"."""
     lo, hi = s["ci95"]
     return f"{signed(s['skill'])} [{signed(lo)}, {signed(hi)}]"
 
 
 def pct(x: float) -> str:
+    """A fraction as a percentage with one decimal: 0.903 -> "90.3%"."""
     return f"{100 * x:.1f}%"
 
 
