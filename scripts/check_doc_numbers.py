@@ -104,6 +104,13 @@ def ci(skill: dict, digits: int = 3) -> str:
     return f"[{s(lo, digits)}, {s(hi, digits)}]"
 
 
+def km_between(a, b) -> float:
+    """Great-circle distance in km between two (lat, lon) points in degrees."""
+    (lat1, lon1), (lat2, lon2) = np.radians(a), np.radians(b)
+    h = np.sin((lat2 - lat1) / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2) ** 2
+    return float(2 * 6371.0 * np.arcsin(np.sqrt(h)))
+
+
 def span(values, fmt) -> str:
     """'a–b' of the smallest and largest value, both formatted with *fmt*."""
     return f"{fmt(min(values))}–{fmt(max(values))}"
@@ -632,6 +639,8 @@ def claims() -> list[tuple[str, str]]:
         f"**Leads start at {lead['min']} h.** With the {delay} h delay",
         f"covers leads {lead['min']}–{lead['min'] + 23} h, not 0–23 h",
         f"and {mm92.hub_height_m:g} m for all Kelmarsh turbines, including the\n  two at {min(hubs.values()):g} m",
+        "lies {:.1f} km from that centroid at\n  Kelmarsh and {:.1f} km at Penmanshiel".format(
+            *(km_between(nwp(x)["site_lat_lon"], cells[x][:2]) for x in NEW_FARMS)),
         )
 
     # All farms pooled

@@ -1325,8 +1325,10 @@ Skill of the app without forecast-hour weather. The JSON has more pairs.
   the rotor) to power and are applied here to model wind, with no nacelle
   transfer function. This may be why the fitted curve does slightly worse
   than the published one at Kelmarsh.
-- **One grid cell per farm**, at the centroid of the turbines used. The
-  hub heights differ per turbine, the wind profile does not.
+- **One grid cell per farm**, requested at the centroid of the turbines
+  used. The cell Open-Meteo returns lies 4.0 km from that centroid at
+  Kelmarsh and 8.7 km at Penmanshiel. The hub heights differ per turbine,
+  the wind profile does not.
 - **Previous Runs API not used.** It has more models from January and
   February 2024, but only at fixed lead days up to 7, so it cannot supply
   the last hours of a 168 h window from runs issued before the origin, and
