@@ -19,7 +19,11 @@ history was then run on 2024 at two more farms (Kelmarsh, England;
 Penmanshiel, Scotland). There it was not clearly better than persistence at
 any horizon over two sampling seeds, beat the persistence-to-climatology
 reference only on day-ahead MAE at Kelmarsh, and its bands were again too
-narrow. Details are in [How well it works](#how-well-it-works) and
+narrow. At those two farms a plain physical forecast, an ECMWF weather
+forecast issued before each window with its hub-height wind put through the
+power curve, beat WindFM on MAE and RMSE at every horizon up to 7 days, and
+the app's own pipeline was no better than WindFM on measured history.
+Details are in [How well it works](#how-well-it-works) and
 [docs/evaluation.md](docs/evaluation.md).
 
 ## What comes from where
@@ -27,10 +31,10 @@ narrow. Details are in [How well it works](#how-well-it-works) and
 | Part | Source |
 |---|---|
 | Forecasting model | [WindFM](https://github.com/shiyu-coder/WindFM) (Shi et al., 2025). The code is a git submodule (`WindFM/`); the weights are downloaded from Hugging Face (`NeoQuasar/WindFM`, `NeoQuasar/WindFM-Tokenizer`). The app uses the published weights as they are; nothing in this repository trains or changes them. |
-| Weather and elevation | [Open-Meteo](https://open-meteo.com/) forecast API (past 10 days and the next 7), historical archive API (for the backtest) and elevation API. No API key. |
+| Weather and elevation | [Open-Meteo](https://open-meteo.com/) forecast API (past 10 days and the next 7), historical archive API and single-runs API (archived forecasts; both for the backtest) and elevation API. No API key. |
 | Power curves | 6 published curves from the Open Energy Database turbine library (ODbL-1.0), 1 curve fitted here to Hill of Towie SCADA, 6 generic placeholders. See [Available turbines](#available-turbines). |
 | Evaluation data | Hill of Towie, Kelmarsh and Penmanshiel wind farm open datasets (Zenodo records 22662930, 16807551 and 16807304, CC-BY-4.0). Not included in the repository. |
-| Written for this project | The forecast pipeline (`src/pipeline/predictor.py`), the Open-Meteo client with hub-height wind and air density (`src/api/weather.py`), turbine specs and power-curve handling (`src/data/turbine_db.py`), the FastAPI backend (`api.py`), the Next.js frontend (`frontend/`), the dataset loaders (`src/data/*_loader.py`), the evaluation code (`scripts/evaluate.py`, `scripts/evaluate_app.py`, `src/evaluation/`), the power-curve fit (`scripts/fit_power_curve.py`), the timing script and the tests. |
+| Written for this project | The forecast pipeline (`src/pipeline/predictor.py`), the Open-Meteo client with hub-height wind and air density (`src/api/weather.py`), turbine specs and power-curve handling (`src/data/turbine_db.py`), the FastAPI backend (`api.py`), the Next.js frontend (`frontend/`), the dataset loaders (`src/data/*_loader.py`), the evaluation code (`scripts/evaluate.py`, `scripts/evaluate_app.py`, `scripts/evaluate_nwp.py`, `src/evaluation/`), the power-curve fit (`scripts/fit_power_curve.py`), the timing script and the tests. |
 
 ## How a forecast is made
 
@@ -163,7 +167,7 @@ wind forecast would be expected to do worse.
 **Two more farms.** The measured-history run was repeated, with the same
 script and protocol, on Kelmarsh (6 Senvion MM92, 2.05 MW) and Penmanshiel
 (Senvion MM82, turbines T11–T15) in 2024, with 2023 as the reference year.
-The app pipeline was not run there. WindFM on measured history: MAE in MW
+WindFM on measured history: MAE in MW
 (share of the rating), MAE skill against each baseline (seed 0; the 95%
 block-bootstrap interval decides the verdict) and 5–95% band coverage:
 
@@ -187,13 +191,44 @@ block-bootstrap interval decides the verdict) and 5–95% band coverage:
   Borne, could not be scored: its published files have calm hours removed
   and no wind direction or temperature.
 
+**Against an issued weather forecast.** For 2024 Open-Meteo keeps whole
+ECMWF IFS HRES runs from 14 March on, so Kelmarsh (39 windows) and
+Penmanshiel (35) could also be scored against the usual physical reference:
+the run issued 12 h before each window's origin (leads 12–179 h), its wind
+brought to each turbine's hub height and put through a power curve
+(`scripts/evaluate_nwp.py`). MAE in MW (share of the 2.05 MW rating) on
+those windows:
+
+| Farm (windows) | Forecast → library curve, 24 h / 168 h | Forecast → curve fitted on 2023 SCADA, 24 h / 168 h | WindFM on measured history, 24 h / 168 h | WindFM's MAE skill against the forecast (library curve), 24 h / 168 h |
+|---|---|---|---|---|
+| Kelmarsh (39) | 0.217 (10.6%) / 0.311 (15.2%) | 0.224 (10.9%) / 0.317 (15.5%) | 0.325 (15.9%) / 0.420 (20.5%) | −0.500 loses / −0.349 loses |
+| Penmanshiel (35) | 0.288 (14.0%) / 0.385 (18.8%) | 0.222 (10.8%) / 0.344 (16.8%) | 0.424 (20.7%) / 0.525 (25.6%) | −0.473 loses / −0.365 loses |
+
+- WindFM loses to the forecast on MAE and RMSE at every horizon on both
+  farms, with both curves and two sampling seeds. On CRPS (the forecast's
+  absolute error) it ties in 12 of 16 comparisons and loses in 4.
+- The forecast beats persistence and the blend on MAE at every horizon. For
+  the MM82 the library has only a generic curve; a curve fitted on
+  Penmanshiel's 2023 SCADA lowered the forecast's day-ahead MAE by 23%.
+- The app's own pipeline, run on all windows of both farms, had a higher
+  MAE than WindFM on measured history at Kelmarsh (by 16% to 24%) and tied
+  it at Penmanshiel except at 72 h; its bands held 79–81% of measured hours
+  at Kelmarsh and 64–68% at Penmanshiel.
+- Hill of Towie 2020 has no such forecast on Open-Meteo, so its
+  weather-driven reference stays the archive (analysed) wind, an
+  approximate upper bound.
+
 ## Limitations
 
-- **Few farms, one year each.** The app's own pipeline has been checked only
-  at Hill of Towie in 2020, with one turbine model and one weather grid cell
-  for all 21 turbines. Kelmarsh and Penmanshiel (2024) test only WindFM on
-  measured history, with 51 and 45 windows. The app runs for any location
-  Open-Meteo covers, but its accuracy elsewhere is unknown.
+- **Few farms, one year each.** The app's own pipeline has been checked at
+  Hill of Towie in 2020 and at Kelmarsh and Penmanshiel in 2024 (51 and 45
+  windows), with one turbine model and one weather grid cell per farm. The
+  app runs for any location Open-Meteo covers, but its accuracy elsewhere is
+  unknown.
+- **A plain weather forecast does better.** At Kelmarsh and Penmanshiel an
+  issued ECMWF forecast through the power curve beat WindFM at every
+  horizon, so the app's current use of WindFM, which ignores the forecast
+  weather apart from calm and storm hours, is not the better forecast there.
 - **Conditions favour the app in the backtest.** The SWT-2.3-VS-82 power
   curve was fitted on 2019 SCADA from the same turbines (out-of-sample only in
   time). The history is archive (analysis) weather, which can include
@@ -426,8 +461,9 @@ python scripts/evaluate_app.py --output_dir outputs/evaluation/app_pipeline_hot2
 ```
 
 Each result file stores the exact command that produced it. The full list,
-including the seed re-runs and the Kelmarsh and Penmanshiel runs (about
-10 min each), is in [docs/evaluation.md](docs/evaluation.md#reproduce).
+including the seed re-runs, the Kelmarsh and Penmanshiel runs (about
+10 min each) and the issued-forecast baseline, is in
+[docs/evaluation.md](docs/evaluation.md#reproduce).
 
 Earlier versions of this README reported a 24 h MAE of 0.323 MW and 89.6%
 band coverage for Hill of Towie, and a table for the SDWPF dataset. Those
@@ -475,6 +511,7 @@ windsight/
 │   └── evaluation/           # Metrics, block bootstrap, naive baselines
 ├── scripts/evaluate.py       # WindFM on measured history vs naive baselines
 ├── scripts/evaluate_app.py   # Backtest of the app's weather-driven pipeline
+├── scripts/evaluate_nwp.py   # Issued weather forecast through the power curve, on the same windows
 ├── scripts/skill_robustness.py  # Skill across sampling seeds and bootstrap block lengths
 ├── scripts/evaluation_tables.py # Result tables of docs/evaluation.md from an evaluate.py file
 ├── scripts/fit_power_curve.py   # Empirical SWT-2.3-VS-82 curve from Hill of Towie SCADA

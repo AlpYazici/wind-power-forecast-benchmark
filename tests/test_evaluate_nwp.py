@@ -315,3 +315,11 @@ class TestScore:
         assert "| **NWP forecast → library curve** | **" in mae_table
         assert "(analysed weather, not a forecast)" in rmse_table
         assert "| WindFM, measured history vs NWP forecast → empirical curve | CRPS |" in skill_table
+
+
+def test_docs_tables_match_the_stored_results():
+    doc = (ROOT / "docs" / "evaluation.md").read_text()
+    for farm in ("kelmarsh", "penmanshiel"):
+        path = ROOT / "outputs" / "evaluation" / f"{farm}_2024" / "nwp_baseline" / "results_nwp.json"
+        for table in EN.markdown_tables(json.loads(path.read_text())["results"]):
+            assert table in doc, f"{path.relative_to(ROOT)}: table not in docs/evaluation.md:\n{table}"
