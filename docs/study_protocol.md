@@ -255,4 +255,116 @@ numbers in [`outputs/study/`](../outputs/study/)).
 
 ## Changes
 
-None yet.
+### 5 December 2026: four amendments before any design is trained
+
+Made before any model of the study was trained and before anything was
+scored on 2024 or 2025. None draws on a 2024 or 2025 result; the only 2024
+and 2025 numbers looked at so far are the weather comparison of guard 6.
+
+**1. Two stage-1 decisions stand.** The two transformer-versus-A tests keep
+the 97.5% interval of criterion 1 of the success criterion, and design B
+receives the weather only at the 168 forecast positions (zero before the
+origin, guard 3). Both were questioned while the data were built; neither is
+changed.
+
+**2. A secondary, dense test grid.** The primary test set has about 20
+blocks of 14 days per farm, so only large differences can show (threat 2). A
+second test set is added; it is secondary, and the primary test set, the
+primary metric and the success criterion do not change.
+
+- *Windows.* Every turbine of the test split, at all three farms, gets one
+  origin a day at 00 UTC from 15 March to 25 December 2024; every Hill of
+  Towie turbine gets one from 11 January to 25 December 2025. 15 March 2024
+  is the first 00 UTC origin whose 12 UTC run of the day before Open-Meteo
+  holds; the last origin is 168 h before the year ends, the first of 2025
+  240 h after it starts, as in the other splits. All turbines of a farm share
+  the origins, so a farm needs one run a day. A window is kept by the same
+  rules as the primary windows: all 408 hours in the hourly table, and the
+  newest run initialised at least 7 h before the origin that covers the 168
+  forecast hours (the 12 UTC run of the day before; an earlier 00 or 12 UTC
+  run if that one is missing). `build_windows.py` writes them to the index
+  as the splits `test_dense` and `confirmation_dense`; `fetch_weather.py`
+  fetches their runs.
+- *Scoring.* The metrics of [Scoring](#scoring), per farm and with equal
+  farm weights; 95% intervals from the same block bootstrap (14-day blocks
+  of origins, drawn separately for each farm, 2,000 resamples, seed 0). A
+  window's 168 target hours overlap those of the windows of the six days
+  before and after it; 14-day blocks keep most overlapping windows together,
+  and windows of one farm and day, which share the weather, always.
+- *What it is not.* The dense windows cover the period of the primary
+  windows and partly the same hours; they are more windows of the same
+  year, not an independent year, and Hill of Towie's 21 turbines still share
+  one run a day.
+
+**3. Rolling recalibration of forecast-driven methods (guard 7, threat 1).**
+Decided now that a rolling recalibration is used, and fixed as follows. For
+every forecast-driven method (A, B, C, the forecast through the library
+curve and through the fitted curve), every farm and every lead day d (forecast
+hours 24d − 23 to 24d), a window with origin O is corrected with the
+method's own raw forecasts on the dense-grid windows of the same farm whose
+168 target hours all lie in the 42 days before O. Each quantile q of lead day
+d becomes m′ + s × (a + b × q − m′), where m′ = a + b × m is the corrected
+median, a and b come from a least-squares fit of the measured power on the
+median m over the hours of lead day d of those windows, and s is the
+factor from 0.5, 0.6, …, 3.0 that gives the lowest probabilistic score on
+the same hours; the result is clipped to [0, rated] and sorted. If those
+windows have fewer than 21 distinct origins (in 2024, origins before
+about 11 April) the raw forecast is kept.
+
+- *Why.* Threat 1 predicts that a method trained on analysed weather trusts
+  an issued forecast as if it were perfect: at long leads its median should
+  move towards the mean and its band should widen, and nothing in 2023 can
+  show by how much. A slope b below 1 moves the median towards the recent
+  mean power of that lead day, a removes a level bias, and s widens or
+  narrows the band. The correction uses only runs issued and power measured
+  before O (guard 7), and it needs the dense grid, because the primary grid
+  has too few windows to fit seven lead days. Least squares is used rather
+  than the median regression that would suit the MAE, because the fit is
+  repeated for every day, method and farm and must stay simple. A point
+  method (the two curves) has no band, so only its median changes. 42 days
+  is long enough for several weather regimes and short enough to follow the
+  season.
+- *How it is reported.* Every result is reported raw (primary) and
+  recalibrated (secondary), on the primary, dense and confirmation windows.
+  The success criterion and the choice of the app's method use the raw
+  results. The fits use raw forecasts only, never corrected ones, and the
+  same code serves every method; 2025 windows at Hill of Towie may use 2024
+  dense windows that end before them.
+
+**4. Transfer to a site without measurements (the app question; secondary).**
+The app forecasts for any location and turbine model, where no SCADA exists,
+so a design that reads a turbine's identity or measured history cannot run
+there as trained. This replaces the sentence of [Question](#question) that
+put this outside the protocol.
+
+- *App-eligible variants.* For each design a variant is trained with the
+  chosen configuration but without the turbine's identity and without SCADA
+  as an input: the forecast through the fitted curve (fitted on SCADA) is
+  replaced by the forecast through the turbine model's library curve, and
+  where a design reads a history (B, C), the 240 h before the origin are the
+  hub-height wind of those hours through the library curve, as in the app
+  (`predictor.prepare_model_inputs`). That past weather is the analysis in
+  training and validation; in test each past hour is taken from the newest
+  12 UTC run initialised at or before it and at least 7 h before the origin
+  (the dense grid's runs). Measured power stays the target. A needs no
+  history: its variant drops recent power and recent forecast bias.
+- *Leave one farm out.* Each variant is trained on the 2017–2022 windows of
+  two farms and scored on the third farm's windows, for each of the three
+  farms in turn. Validation (2023, analysis weather) is reported. The test
+  uses the primary test windows whose 240 h of history the held runs cover
+  (origin on or after 24 March 2024 12:00 UTC, 240 h after the 12 UTC run
+  of 14 March), the same windows for every variant and for the comparator.
+- *Comparator and decision.* The comparator is the forecast through the
+  library curve. The app adopts a trained model only if its app-eligible
+  variant **beats** the forecast through the library curve on the 24 h MAE
+  in this test (95% interval above 0, the three farms weighted equally);
+  otherwise the app uses the forecast through the library curve. If more
+  than one variant qualifies, the rule of [Question](#question) applies
+  among them: from the simplest (A, C, B), a variant replaces the current
+  choice only if it beats it in this test.
+- *Caveat.* The library curve of the Siemens SWT-2.3-VS-82 is a fit to Hill
+  of Towie's 2019 SCADA (README, Available turbines), so at Hill of Towie
+  the comparator and every variant that reads it have seen that farm's
+  measurements; that fold is not a clean case of a site without
+  measurements. Penmanshiel's Senvion MM82 has only a generic placeholder
+  curve.
