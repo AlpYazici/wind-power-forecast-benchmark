@@ -12,12 +12,9 @@ pyarrow>=15.0
 # API & Web
 fastapi>=0.110
 uvicorn>=0.27
-streamlit>=1.30
-plotly>=5.18
 requests>=2.31
 
-# Evaluation & Visualization
-scikit-learn>=1.4
+# Plots of notebooks/01_eda.ipynb
 matplotlib>=3.8
 seaborn>=0.13
 
