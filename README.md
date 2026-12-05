@@ -544,6 +544,30 @@ including the seed re-runs, the Kelmarsh and Penmanshiel runs (about
 and docs/evaluation.md quote for the new farms and the pooled evaluation
 comes from a stored result file or is a setting of the protocol.
 
+## Reproduce the study
+
+The forecasting study of [docs/study_protocol.md](docs/study_protocol.md)
+(models that use the issued weather forecast) is built from public sources
+only, in this order, from the repository root:
+
+```bash
+pip install -r requirements-lock.txt     # the exact versions the data were built with
+
+python scripts/download_data.py          # 35 Zenodo files, 23.1 GB, MD5-checked; present files are kept
+python scripts/fetch_weather.py          # Open-Meteo ECMWF IFS analysis and issued runs, cached
+python scripts/build_hourly_tables.py    # one hourly SCADA table per farm, 2017-2024/2025
+python scripts/build_windows.py          # the window index: every training, validation and test example
+python scripts/check_study_data.py       # power and direction against the analysed weather, 2017-2023
+```
+
+Raw files, the weather cache, the tables and the window index stay under
+`data/` (git-ignored). Each step writes a small JSON under
+[`outputs/study/`](outputs/study/) with the command, the git commit and the
+MD5 of every input and output, so a rebuilt file can be checked against the
+one the study used. Nothing in these steps is random; the seeds of the later
+stages are fixed in the protocol. What the files contain is described in
+[docs/data.md](docs/data.md#the-forecasting-study).
+
 ## Project structure
 
 ```
@@ -573,11 +597,18 @@ windsight/
 ├── scripts/farm_data_coverage.py   # Hours present and evaluation windows per farm
 ├── scripts/probe_forecast_archive.py # Archived weather forecasts on Open-Meteo per farm
 ├── scripts/check_la_haute_borne.py # Timestamp and gap checks of the La Haute Borne files
+├── scripts/download_data.py  # The study's wind-farm files from Zenodo, MD5-checked
+├── scripts/fetch_weather.py  # Open-Meteo ECMWF IFS analysis and issued runs for the study
+├── scripts/build_hourly_tables.py # Multi-year hourly SCADA tables per farm
+├── scripts/build_windows.py  # Window index of the study (farm, turbine, origin, split)
+├── scripts/check_study_data.py # Power and direction against the analysed weather
 ├── data/turbine_specs.json   # 13 turbine specs, curve type and source per turbine
 ├── data/power_curves/        # Vendored oedb curves (ODbL-1.0) and source notes
 ├── docs/evaluation.md        # Evaluation method, all result tables, caveats
 ├── docs/data.md              # Wind-farm data: sources, years, coverage, archived forecasts
+├── docs/study_protocol.md    # Pre-registered protocol of the forecasting study
 ├── outputs/evaluation/       # Saved results, each with the command that made it
+├── outputs/study/            # Reports and provenance of the study's data
 ├── WindFM/                   # WindFM model code (git submodule)
 └── models/                   # Model weights (not in the repository)
 ```
@@ -586,9 +617,9 @@ windsight/
 
 | Dataset | Turbines | Location | Source | Used here |
 |---------|----------|----------|--------|-----------|
-| Hill of Towie | 21 × Siemens SWT-2.3-VS-82 | Scotland | Zenodo record 22662930 (CC-BY-4.0) | Evaluation (2020), baselines and power-curve fit (2019) |
-| Kelmarsh | 6 × Senvion MM92 | England | Zenodo record 16807551 (CC-BY-4.0) | Evaluation of WindFM on measured history (2024), baselines (2023) |
-| Penmanshiel | 14 × Senvion MM82 | Scotland | Zenodo record 16807304 (CC-BY-4.0) | As Kelmarsh, turbines T11–T15 only (the only ones with 2024 data) |
+| Hill of Towie | 21 × Siemens SWT-2.3-VS-82 | Scotland | Zenodo record 22662930 (CC-BY-4.0) | Evaluation (2020), baselines and power-curve fit (2019); study 2017–2025 |
+| Kelmarsh | 6 × Senvion MM92 | England | Zenodo record 16807551 (CC-BY-4.0) | Evaluation of WindFM on measured history (2024), baselines (2023); study 2017–2024 |
+| Penmanshiel | 14 × Senvion MM82 | Scotland | Zenodo record 16807304 (CC-BY-4.0) | As Kelmarsh, turbines T11–T15 only (the only ones with 2024 data); study 2017–2024, T01–T10 in training only |
 | La Haute Borne | 4 × Senvion MM82 | France | Mendeley Data vmyg4yp3s8 v2 (CC-BY-4.0) | Loader only: the published files are filtered and lack direction and temperature, so no evaluation window qualifies |
 
 None of these datasets is included in the repository. Versions, checksums,

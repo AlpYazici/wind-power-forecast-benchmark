@@ -7,6 +7,8 @@ described in [evaluation.md](evaluation.md#setup). No dataset is in the
 repository: raw files go to `data/<farm>/raw/`, hourly tables to
 `data/<farm>/processed/` (both git-ignored).
 Raw numbers: [`outputs/evaluation/farm_data/`](../outputs/evaluation/farm_data/).
+The data of the forecasting study (2017–2025, weather inputs, window index)
+are in [their own section](#the-forecasting-study).
 
 ## Summary
 
@@ -112,7 +114,8 @@ loaders. The output has the columns and units of Hill of Towie's
 - **Directions are averaged on the circle** (as unit vectors).
   `hot_loader.py` still averages Hill of Towie's yaw position as plain
   numbers, a flaw already noted in [evaluation.md](evaluation.md). It was
-  left alone so that the committed Hill of Towie results stay reproducible.
+  left alone so that the committed Hill of Towie results stay reproducible;
+  the study's tables average it on the circle.
 - **Inputs per source.**
 
 | | Hill of Towie | Kelmarsh, Penmanshiel | La Haute Borne |
@@ -258,6 +261,243 @@ Windows that start after these dates (test year 2024):
 For Hill of Towie 2020 this corrects the earlier finding that Open-Meteo has
 no archived forecasts: `jma_gsm`, which was not tried then, has 10 m wind at
 lead days 1–4. It is a coarse global model without hub-height wind.
+
+## The forecasting study
+
+The study of [study_protocol.md](study_protocol.md) uses more years than the
+evaluation above: Hill of Towie 2017–2025, Kelmarsh and Penmanshiel
+2017–2024. Five scripts build its data, in the order given under
+[Reproduce the study](../README.md#reproduce-the-study). Each writes a report
+with the command, the git commit and the MD5 of every input and output to
+[`outputs/study/`](../outputs/study/); the numbers below come from those
+reports unless marked otherwise. The tables and results of the sections above
+are unchanged.
+
+### Files
+
+`scripts/download_data.py` fetches the 35 files listed, with Zenodo's sizes
+and MD5s, in `FILES` of [`src/data/study.py`](../src/data/study.py)
+(23.1 GB). A file already present with the published size and MD5 is kept, an
+interrupted download resumes, and a file that differs is reported and left
+alone.
+
+| Record | Files |
+|---|---|
+| Hill of Towie, Zenodo 22662930 (v2.1.0) | `2017.zip` … `2025.zip`, `Hill_of_Towie_turbine_metadata.csv`, `Hill_of_Towie_AeroUp_install_dates.csv` |
+| Kelmarsh, Zenodo 16807551 | `Kelmarsh_SCADA_<year>_*.zip` for 2017–2024, `Kelmarsh_WT_static.csv` |
+| Penmanshiel, Zenodo 16807304 | `…_WT01-10_…` and `…_WT11-15_…` for 2017–2022, `…_WT_11-15_…` for 2023 and 2024, `Penmanshiel_WT_static.csv` |
+
+- **Penmanshiel T01–T10 stop in 2022.** The record has no 2024 file for them
+  and splits their 2023 data into February, March, Q2 and Q3–Q4 files, with
+  no January. Those files could only add validation windows of turbines that
+  are never tested, so they are not downloaded: T01–T10 are training
+  turbines, and validation and test use T11–T15.
+- La Haute Borne (Mendeley) is not part of the study and is not downloaded by
+  the script.
+
+### Hourly tables
+
+`scripts/build_hourly_tables.py` writes one table per farm,
+`data/<farm>/processed/study_hourly.parquet`, with the columns, hour labels
+and cleaning of [the section above](#from-10-minute-records-to-hourly-tables)
+(`scada.hourly_means`), and these additions:
+
+- **Years are pooled before averaging**, so the hour labelled 00:00 on
+  1 January holds the last record of one year file and the first five of the
+  next. Each turbine's rows end with the last hour of its last year with a
+  file.
+- **Hill of Towie directions are averaged on the circle**, unlike in its
+  2019/2020 tables, and are the yaw position in every year (see
+  [below](#hill-of-towie-wind-direction)).
+- **Repeated records.** Hill of Towie's monthly files both hold the record
+  that ends at 00:00 on the first of the month: 2,150 exact repeats in
+  2017–2025, kept once. 108 records at three month starts repeat with a value
+  (such as the temperature) missing in one copy; both copies are dropped and
+  the hour keeps its other records. The empty repeats of the Kelmarsh and
+  Penmanshiel 2023 and 2024 files are dropped by the loader before anything is
+  counted ([above](#from-10-minute-records-to-hourly-tables)); no conflicting
+  repeat remains at either farm.
+- Hill of Towie turbines can briefly run above 2,300 kW (power boost); hourly
+  power is clipped to rated as before.
+
+Rows: 1,631,896 at Hill of Towie, 412,795 at Kelmarsh, 788,940 at
+Penmanshiel. Coverage is the share of turbine-hours of the year present in
+the table ([`hourly_tables.json`](../outputs/study/hourly_tables.json));
+"dropped" counts turbine-hours that had a valid record but missed a feature,
+which is nearly always the nacelle temperature.
+
+| Year | Hill of Towie (21 turbines) | Kelmarsh (6) | Penmanshiel (14; 5 from 2023) |
+|---|---|---|---|
+| 2017 | 98.7% | 99.0% | 99.8% |
+| 2018 | 99.3% | 96.5% | **82.3%** (21,155 dropped) |
+| 2019 | 99.8% | 99.2% (390 dropped) | 98.9% (253) |
+| 2020 | 99.6% | 98.8% (240) | 94.3% (303) |
+| 2021 | 98.9% | **94.4%** (2,295 dropped) | 99.3% (393) |
+| 2022 | 95.1% | 99.6% (42) | 97.6% (1,726) |
+| 2023 | 99.6% (2) | 99.1% | 99.6% |
+| 2024 | 99.7% | 98.3% (622) | 98.3% (345) |
+| 2025 | 96.1% | – | – |
+
+The two large temperature gaps fall in February–May 2018 at Penmanshiel and
+mostly in June 2021 at Kelmarsh (months from the raw files; not stored under
+`outputs/`). Hours with wind and power but no temperature are dropped like
+any incomplete hour, so these gaps cost training windows.
+
+### Hill of Towie: wind direction
+
+- **The direction input is the nacelle yaw position in every year**, as in
+  the evaluation. The turbines' own wind direction (`wtc_ActualWindDirection`,
+  the yaw position combined with the vane) is in the record only from
+  2022-04-04 08:00. In producing hours (mean power at least 5% of rated) the
+  two differ by 0.5° on average in 2022–2025 (over 30° in under 0.1% of
+  hours); in other hours, when the nacelle need not follow the wind, by
+  12–15° (over 30° in 11–15% of hours). Switching in 2022 would therefore add
+  little while the turbine produces and would change what the input means
+  between training and test.
+- **Both are in "turbine north"**, which the record's data dictionary warns
+  may be miscalibrated and may change after recalibration. Against the
+  analysed direction at hub height, in producing hours of 2017–2023
+  ([`data_checks.json`](../outputs/study/data_checks.json)), the offset of
+  most turbines stays within a few degrees from year to year but differs
+  between turbines (about −21° to +28°). It jumps at T19 in 2019 (−8° to
+  +14°), at T12 in 2020 (+162° to −8°) and at T16 in 2017 and again in 2023
+  (−83° to −3°, the validation year). Kelmarsh turbines sit at −1° to −11°,
+  within a few degrees from year to year except KWF6 in 2023 (−4° to +23°);
+  Penmanshiel turbines at −7° to −13°, steady.
+- The Dynamic Yaw (wake steering) campaign that the record documents ran in
+  2026, after the study years.
+
+### Hill of Towie: AeroUp retrofit and curtailment
+
+- The AeroUp blade works ran from 23 to 29 September 2021 at T13 and between
+  July 2022 and May 2023 at the other 20 turbines
+  (`Hill_of_Towie_AeroUp_install_dates.csv`).
+- `scripts/check_study_data.py` compares each turbine's power with its own
+  curve of power against the analysed hub-height wind, fitted on 2017–2021
+  before its works. The farm median ratio is 0.98–1.01 in 2017–2021 and 0.95
+  in 2022 and 2023. By quarter it stays within 0.94–1.05 up to Q3 2022, falls
+  to 0.81 in Q4 2022 and 0.89 in Q1 2023, and is back at 1.01 in Q4 2023.
+  Kelmarsh and Penmanshiel, without a retrofit, stay at 0.89–1.07 by quarter
+  (their lowest quarters are summers) and 0.99–1.03 by year.
+- The fall is farm-wide and does not follow each turbine's works dates: T13,
+  retrofitted in 2021, has one of its highest ratios in 2021 (1.03) and falls
+  with the others in 2022 (0.985) and 2023 (0.95). It matches the power
+  set-point, which was below rated in 13–35% of 10-minute records each month
+  from September 2022 to February 2023, against 2–11% in every month before.
+  That is curtailment or derating, which stays in the target like all
+  curtailment. A step from the retrofit itself is not visible at this
+  resolution.
+- The window index records for every Hill of Towie window whether its origin
+  falls before, during or after its turbine's works (`aeroup`).
+
+### Weather: sources and variables
+
+`scripts/fetch_weather.py` caches every Open-Meteo answer in
+`data/open_meteo/raw/` ([`weather.json`](../outputs/study/weather.json)). Both
+sources are ECMWF IFS HRES 9 km (`models=ecmwf_ifs`) at each farm's centroid,
+and both answer with the same grid cell per farm: 57.469 N 3.083 W (308 m) at
+Hill of Towie, 52.408 N 1.002 W (141 m) at Kelmarsh, 55.852 N 2.388 W (219 m)
+at Penmanshiel.
+
+What each source returns on a probe day (Kelmarsh, 2024-06-01):
+
+| Variable | Analysis (Historical Weather API) | Issued run (Single Runs API) |
+|---|---|---|
+| Wind speed and direction at 10, 80, 100 and 120 m | yes | yes |
+| Wind speed and direction at 180 m | no | yes |
+| 10 m gusts, 2 m temperature, surface and sea-level pressure, humidity, dew point | yes | yes (no gust at the run's first hour) |
+| Temperature at 80 and 120 m | no | no |
+| Boundary-layer height, CAPE | no | yes |
+
+The study asks both sources for the same ten variables: wind speed at 10, 80,
+100 and 120 m, direction at 10, 80 and 120 m, 10 m gusts, 2 m temperature and
+surface pressure (the 100 m direction is left out to keep each request at ten
+variables, which Open-Meteo counts as one call). Every feature can therefore
+be built the same way from either source; the app's hub-height wind
+(`weather._hourly_to_windfm`) uses the 10 and 80 m values.
+
+- **Analysis**: every hour of 2017–2025 at all three farms, with all ten
+  variables. A model reads it only before 2024 (`study.read_analysis`);
+  2024 and 2025 are fetched only for the comparison below.
+- **Issued runs**: for each test and confirmation origin, the newest run
+  initialised at least 7 h before it that covers all 168 forecast hours
+  (`evaluate_nwp.issued_forecast`). The 06 and 18 UTC runs reach only 144 h
+  ahead, so every run chosen is a 00 or 12 UTC run. No run before 14 March
+  2024 is held; after the first origin with a run, every origin has one.
+  Lead at the origin is the time from the run's initialisation to the origin.
+
+| Farm, year | Grid origins | With a run | First origin with a run | Lead at the origin | Complete windows with a run |
+|---|---|---|---|---|---|
+| Hill of Towie 2024 | 245 | 200 | 2024-03-15 07:00 | 7–17 h | 179 of 215 |
+| Hill of Towie 2025 | 244 | 244 | 2025-01-11 00:00 | 7–17 h | 194 of 194 |
+| Kelmarsh 2024 | 70 | 57 | 2024-03-16 00:00 | 12 h | 39 of 51 |
+| Penmanshiel 2024 | 59 | 48 | 2024-03-17 00:00 | 12 h | 35 of 45 |
+
+The Kelmarsh and Penmanshiel windows and runs are exactly those of the
+issued-forecast baseline in [evaluation.md](evaluation.md); `build_windows.py`
+checks this.
+
+Cached answers are the study's record. Open-Meteo stamps each answer with its
+generation time, so a re-fetch gives files with other MD5s even when the
+values are the same, and Open-Meteo may revise its archives.
+
+### Weather: issued forecast against the analysis
+
+On the 168 forecast hours of every origin with a run, the issued forecast
+minus the analysis of the same hour, for the app's hub-height wind (m/s). Bias
+is the mean difference, MAE the mean absolute difference, r the correlation.
+Lead day 1 is forecast hours 1–24.
+
+| Farm, year (origins) | Mean analysis | Day 1: bias, MAE, r | Day 3 | Day 7 | All 7 days |
+|---|---|---|---|---|---|
+| Hill of Towie 2024 (200) | 6.55 | +0.08, 0.65, 0.956 | +0.01, 1.24, 0.852 | +0.00, 2.43, 0.472 | −0.00, 1.56, 0.742 |
+| Hill of Towie 2025 (244) | 6.58 | −0.02, 0.63, 0.958 | −0.02, 1.29, 0.845 | −0.31, 2.50, 0.445 | −0.18, 1.61, 0.729 |
+| Kelmarsh 2024 (57) | 6.93 | −0.22, 0.69, 0.954 | −0.41, 1.28, 0.855 | −0.95, 2.37, 0.519 | −0.41, 1.60, 0.725 |
+| Penmanshiel 2024 (48) | 6.86 | +0.26, 0.79, 0.962 | +0.50, 1.39, 0.854 | −0.01, 3.03, 0.431 | +0.32, 1.74, 0.768 |
+
+- **No systematic level difference.** The bias of the hub-height wind over
+  all seven days is −0.41 to +0.32 m/s, with opposite signs at Kelmarsh and
+  Penmanshiel and none at Hill of Towie in 2024. With 48–244 origins whose
+  168 hours overlap in weather, these biases are as likely sampling as a
+  property of the two products. The 10, 100 and 120 m winds behave the same.
+  Over the seven days the forecast is 0.1–0.3 °C cooler and its surface
+  pressure 0.3–0.7 hPa higher.
+- **Random error grows with lead.** The hub-wind MAE is 0.6–0.8 m/s on day 1
+  and 2.4–3.0 m/s on day 7, where the correlation falls to 0.43–0.52. The
+  direction MAE grows from 9–10° to 47–58°. The 10 m gusts drift up with
+  lead (+0.1 to +1.2 m/s on day 7).
+- **What it implies.** A model trained on the analysis sees, at every lead,
+  weather as good as a perfect forecast, and the lead time tells it nothing.
+  On issued forecasts its day-ahead inputs are close to what it was trained
+  on, but from day 3 on it will trust the weather more than the forecast
+  deserves: its point forecasts will not move towards climatology as the
+  forecast degrades, and its bands will be too narrow. Validation on 2023,
+  where only the analysis exists, cannot show this. The protocol records it
+  as the first threat to the design.
+
+### Window index
+
+`scripts/build_windows.py` writes `data/study/processed/windows.parquet`, one
+row per example: farm, turbine, split, origin, the issued run (test and
+confirmation) and the AeroUp state (Hill of Towie). The rules are in
+[study_protocol.md](study_protocol.md#splits-and-windows); counts from
+[`windows.json`](../outputs/study/windows.json), complete windows with grid
+origins in brackets:
+
+| Farm | Train 2017–2022 | Validation 2023 | Test 2024 | Test with a run | Confirmation 2025 |
+|---|---|---|---|---|---|
+| Hill of Towie | 34,509 (45,655) | 6,554 (7,309) | 215 (245) | 179 | 194 (244), all with a run |
+| Kelmarsh | 9,590 (13,045) | 1,697 (2,089) | 51 (70) | 39 | – |
+| Penmanshiel | 20,937 (30,437) | 1,511 (1,741) | 45 (59) | 35 | – |
+| All | 65,036 | 9,762 | 311 | 253 | 194 |
+
+Training and validation windows start every 24 h and are 408 h long, so each
+hour sits in up to 17 windows of a turbine; their number overstates the
+independent information. A window is lost to any missing hour, so the
+Penmanshiel 2018 gap alone removes much of that year's training windows. Of
+the Hill of Towie training windows, 32,396 start before their turbine's
+AeroUp works, 848 during and 1,265 after; all its validation windows start
+during (863) or after (5,691), and all test and confirmation windows after.
 
 ## Reproduce
 
