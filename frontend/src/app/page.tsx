@@ -220,6 +220,12 @@ export default function Home() {
             </p>
           </div>
         )}
+
+        <p className="mt-8 text-xs text-zinc-400 text-center">
+          Weather and place-search data by{" "}
+          <a href="https://open-meteo.com/" className="underline">Open-Meteo.com</a> (
+          <a href="https://creativecommons.org/licenses/by/4.0/" className="underline">CC BY 4.0</a>)
+        </p>
       </main>
     </div>
   );
