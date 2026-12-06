@@ -1,0 +1,139 @@
+{
+ "design": "A",
+ "rule": "docs/study_protocol.md, Scoring once: from the commit of this file on, Design A does not change; 2024 and 2025 predictions of A are accepted only from these model files",
+ "chosen_configuration": "A2",
+ "hyperparameters": {
+  "max_iter": 600,
+  "learning_rate": 0.05,
+  "max_leaf_nodes": 63,
+  "min_samples_leaf": 500,
+  "l2_regularization": 1.0
+ },
+ "selection": {
+  "by": "farm-averaged MAE over hours 1-24 on the 2023 validation windows",
+  "mae_24h_farm_average_pct_rated": {
+   "A1": 8.958616491317507,
+   "A2": 8.750637632059831,
+   "A3": 9.267448806560331
+  },
+  "chosen": "A2"
+ },
+ "methods": {
+  "A": {
+   "variant": "full",
+   "inputs": [
+    "wind_speed",
+    "dir_sin",
+    "dir_cos",
+    "shear",
+    "density",
+    "curve_-3h",
+    "curve_-2h",
+    "curve_-1h",
+    "curve_+0h",
+    "curve_+1h",
+    "curve_+2h",
+    "curve_+3h",
+    "lead",
+    "hour",
+    "month",
+    "last_power",
+    "mean_power_24h",
+    "forecast_bias",
+    "turbine"
+   ],
+   "model_files": [
+    "models/study/A/A2.pkl"
+   ]
+  },
+  "A_no_history": {
+   "variant": "no_history",
+   "inputs": [
+    "wind_speed",
+    "dir_sin",
+    "dir_cos",
+    "shear",
+    "density",
+    "curve_-3h",
+    "curve_-2h",
+    "curve_-1h",
+    "curve_+0h",
+    "curve_+1h",
+    "curve_+2h",
+    "curve_+3h",
+    "lead",
+    "hour",
+    "month",
+    "turbine"
+   ],
+   "model_files": [
+    "models/study/A/A_no_history.pkl"
+   ]
+  },
+  "A_app": {
+   "variant": "app",
+   "inputs": [
+    "wind_speed",
+    "dir_sin",
+    "dir_cos",
+    "shear",
+    "density",
+    "curve_-3h",
+    "curve_-2h",
+    "curve_-1h",
+    "curve_+0h",
+    "curve_+1h",
+    "curve_+2h",
+    "curve_+3h",
+    "lead",
+    "hour",
+    "month"
+   ],
+   "model_files": [
+    "models/study/A/A_app_without_hill_of_towie.pkl",
+    "models/study/A/A_app_without_kelmarsh.pkl",
+    "models/study/A/A_app_without_penmanshiel.pkl"
+   ]
+  }
+ },
+ "train_rows": 4000000,
+ "seed": 0,
+ "sklearn": "1.9.1",
+ "training_command": "python scripts/study_design_a.py",
+ "trained_at_commit": "185f75a7caa677ca6ff157febdb0b7752f839c1c",
+ "predict_command": "python scripts/study_design_a.py --predict <split>",
+ "model_files_md5": {
+  "models/study/A/A2.pkl": "9d2bb917462916d60a49f5c30186440f",
+  "models/study/A/A_no_history.pkl": "fa12ee334155437436a9756517421b96",
+  "models/study/A/A_app_without_hill_of_towie.pkl": "5495072c2820974f21f22c45888d39f8",
+  "models/study/A/A_app_without_kelmarsh.pkl": "c320fdfa06e7e9bff565c4501ec4d5c8",
+  "models/study/A/A_app_without_penmanshiel.pkl": "c0cf592a5fad0b62e66b54fdbd6f9140"
+ },
+ "training_inputs_md5": {
+  "data/study/processed/windows.parquet": "a960f401e4db69661d7fa418cd9bb883",
+  "data/hill_of_towie/processed/study_hourly.parquet": "6e63748f84636dc8549877ac38a67cbd",
+  "data/kelmarsh/processed/study_hourly.parquet": "d86ad352f7ff32e160b5053a6ba3f720",
+  "data/penmanshiel/processed/study_hourly.parquet": "f791287a34454dcd640adc8ea8b464ec",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2017.json": "b602dfc98f0e26f0dfdfb0027da18b86",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2018.json": "502645c9317600ba9e28eb70e4196a42",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2019.json": "9132f188a574e4b369350b5c1d935911",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2020.json": "cbc1af64023c48cdba579d90ff94b5a1",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2021.json": "9c73660ee3259fa722405e3b2deede99",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2022.json": "17220d69a4f3ddb0cc894fc9ade423b9",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2023.json": "6502cb93ddbb77012b07778b6786e25a",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2017.json": "bf3e872a76b9db13cb3ee8922f330abf",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2018.json": "abd0d66566a8dd1102ba25f259e6f2f2",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2019.json": "d3bef202b5847ad9d5e4503e6638c461",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2020.json": "0378dbd5138020db52c4aa379f3a2b86",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2021.json": "6f0027028a5ed82c7806d09f92ededb5",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2022.json": "1fffaf091c41f963c84b373a68476d14",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2023.json": "4a88ad27a0ff93c2e634373bc9dfd947",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2017.json": "087d78093e2b6494d92b2a3f8da31171",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2018.json": "381c9e8dada048e8767357c24e21d7f8",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2019.json": "1069aa4e53194d4ccb0142a59cce75ea",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2020.json": "c4e4897d7a1666c3ae51355f3481decb",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2021.json": "1d628debae0e8799c3e207e6a1c89d53",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2022.json": "8fbc3291ca6a149d279ab0ac0918bc5d",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2023.json": "9e9c9638906ecdcdbc5b4fe1cb81795a"
+ }
+}
