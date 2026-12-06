@@ -137,7 +137,7 @@ def stamps(origins: pd.Series) -> np.ndarray:
     hours = features.hour_numbers(origins)[:, None] + np.arange(-C, H)[None, :]
     uniq, inverse = np.unique(hours, return_inverse=True)
     t = pd.DatetimeIndex(pd.to_datetime(uniq * 3600, unit="s"))
-    table = np.column_stack([t.minute, t.hour, t.weekday, t.day, t.month]).astype(np.float32)
+    table = np.column_stack([t.minute, t.hour, t.day_of_week, t.day, t.month]).astype(np.float32)
     return table[inverse.reshape(hours.shape)]
 
 
@@ -551,10 +551,12 @@ def freeze() -> None:
 
 def predict_split(split: str, device: str) -> None:
     """B on the scored windows of *split*; B_app, each farm by the model
-    trained without it, on those from APP_FIRST_ORIGIN on of APP_SPLITS."""
-    report = read_report()
+    trained without it, on those from APP_FIRST_ORIGIN on of APP_SPLITS.
+    Records the run (windows, seconds, checksums) in the report."""
+    report, started_all = read_report(), time.time()
     windows = predictions.scored_windows(split)
     tokenizer = load_tokenizer(device)
+    runs, inputs, outputs = {}, [study.WINDOWS_PATH], []
     for method, files in frozen_files(report).items():
         if method == "B_app" and split not in APP_SPLITS:
             continue
@@ -570,6 +572,10 @@ def predict_split(split: str, device: str) -> None:
                                          "variant": TEST_METHODS[method],
                                          "seconds": round(time.time() - started)}, split)
         print(f"{method}: {len(w)} {split} windows ({time.time() - started:.0f} s)", flush=True)
+        runs[method] = {"n_windows": len(w), "seconds": round(time.time() - started)}
+        inputs += files
+        outputs.append(predictions.path(method, split))
+    write_report(f"predict_{split}", {"runs": runs}, inputs, outputs, started_all)
 
 
 # ---------------------------------------------------------------------------
