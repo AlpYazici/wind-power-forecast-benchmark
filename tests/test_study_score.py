@@ -185,3 +185,21 @@ def test_recalibration_is_refused_on_validation_windows():
         with mock.patch.object(sc, "load", lambda *a: {}), mock.patch.object(predictions, "scored_windows",
                                                                             lambda s: index()):
             sc.score("validation", [], [], recalibrate=True)
+
+
+def test_a_method_stored_in_another_order_is_matched_by_window():
+    w = index()[predictions.KEYS]
+    values = np.arange(4.0)[:, None, None] * np.ones((4, 168, 19))
+    shuffled = [3, 0, 2, 1]
+    with mock.patch.object(predictions, "read", lambda m, split: (w.iloc[shuffled].reset_index(drop=True),
+                                                                   values[shuffled], {"design": None})):
+        out = sc.load(["persistence"], "test", w.iloc[1:].reset_index(drop=True))
+    assert out["persistence"][0][:, 0, 0].tolist() == [1.0, 2.0, 3.0]
+
+
+def test_a_method_with_a_window_twice_is_refused():
+    w = index()[predictions.KEYS]
+    twice = pd.concat([w, w.iloc[:1]], ignore_index=True)
+    with mock.patch.object(predictions, "read", lambda m, split: (twice, np.zeros((5, 168, 19)), {"design": None})):
+        with pytest.raises(ValueError, match="not the scored windows"):
+            sc.load(["persistence"], "test", w)

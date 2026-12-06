@@ -101,15 +101,16 @@ def read(method: str, split: str) -> tuple[pd.DataFrame, np.ndarray, dict]:
 
 
 def load(methods: list[str], split: str, windows: pd.DataFrame) -> dict[str, tuple[np.ndarray, dict]]:
-    """Each method's values on *windows*, refusing what the protocol does not allow."""
+    """Each method's values on *windows*, in their order (matched by farm,
+    turbine and origin), refusing what the protocol does not allow."""
     out = {}
     for m in methods:
         w, values, meta = read(m, split)
-        keep = pd.MultiIndex.from_frame(w[predictions.KEYS]).isin(pd.MultiIndex.from_frame(windows[predictions.KEYS]))
-        w = w[keep].reset_index(drop=True)
-        if not w.equals(windows[predictions.KEYS]):
+        stored = pd.MultiIndex.from_frame(w[predictions.KEYS])
+        pos = stored.get_indexer(pd.MultiIndex.from_frame(windows[predictions.KEYS])) if stored.is_unique else None
+        if pos is None or (pos < 0).any():
             raise ValueError(f"{m}: its {split} windows are not the scored windows")
-        out[m] = (values[keep], meta)
+        out[m] = (values[pos], meta)
     return out
 
 
