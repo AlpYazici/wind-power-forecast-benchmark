@@ -1,15 +1,90 @@
-# WindSight
+# WindSight: a wind turbine's hourly power from an issued weather forecast
 
-WindSight is a web app and API that charts a wind turbine's expected hourly
-power output for the next seven days at any location. You pick a point on a
-map and a turbine model; WindSight takes the last ten days of weather at that
-point from Open-Meteo, converts it into the power that turbine would have
-produced, and asks WindFM, a published pretrained model for wind power, to
-continue that series for 168 hours. It draws 30 possible futures and charts
-their median with 5th–95th and 25th–75th percentile bands.
+This repository holds a pre-registered forecasting study: its protocol, its
+code, its data pipeline, its stored results and the documents that report
+them. The study compares ways to forecast one wind turbine's hourly power for
+the next 168 hours from a weather forecast issued before the forecast starts,
+with and without the turbine's measured history, on open data from three wind
+farms. A paper will follow.
+
+The repository started as WindSight, a web app that charted a turbine's
+expected power at any location with WindFM, a published pretrained model for
+wind power. The app has been removed. Two things remain from it. Its forecast
+steps (`src/pipeline/predictor.py`) stay because the evaluation that led to
+the study scores them as "the app pipeline". And the protocol keeps the word
+"app" for models that could run at a site without measurements: an
+*app-eligible* variant reads no turbine identity and no measured power.
+
+## The question
+
+The earlier evaluation ([docs/evaluation.md](docs/evaluation.md), summarised
+[below](#what-was-measured-before-the-study)) gave WindFM a turbine's measured
+history and nothing else. WindFM did not beat a persistence-to-climatology
+blend, and at the two farms with an archived weather forecast, that forecast
+put through a power curve beat WindFM at every horizon. The study therefore
+gives its models the issued forecast. Its rules,
+[docs/study_protocol.md](docs/study_protocol.md), were committed before any
+of its models was trained and before anything was scored on 2024 or 2025.
+
+- **Primary question.** Does a transformer that reads the issued forecast and
+  the turbine's measured history (design B or C) have a lower day-ahead error
+  than gradient boosting given the same information (design A)?
+- **Secondary questions.** Do the designs beat the forecast through a power
+  curve and the naive baselines? How do they compare at 48, 72 and 168 h and
+  on a probabilistic score? Does the ranking hold at Hill of Towie in 2025?
+  Can a variant without the turbine's identity and measured history, trained
+  on two farms, beat the forecast through the turbine model's catalogue power
+  curve at the third?
+
+## Data, splits and methods
+
+**Data.** Hourly means of the 10-minute SCADA of Hill of Towie (21 Siemens
+SWT-2.3-VS-82, 2017–2025), Kelmarsh (6 Senvion MM92, 2017–2024) and
+Penmanshiel (Senvion MM82; 14 turbines to 2022, T11–T15 from 2023), all open
+Zenodo records. Weather is Open-Meteo's ECMWF IFS HRES 9 km at each farm's
+centroid: the analysis for training and validation, and for each test window
+the newest run issued at least 7 h before its origin that covers all 168
+forecast hours.
+
+**Windows and splits.** A window is one turbine and one forecast origin:
+240 h of history and 168 h of target. Training is 2017–2022 and validation
+2023, with an origin every 24 h. The primary test set is the 2024 windows of
+all three farms that have an issued run (253 windows); the confirmation set
+is Hill of Towie in 2025 (194 windows). Denser test grids, one origin a day,
+are secondary. The window counts and rules are in
+[docs/data.md](docs/data.md#window-index) and the protocol.
+
+**Methods compared.**
+
+| Method | Reads | Output |
+|---|---|---|
+| A: gradient boosting | the forecast's hub-height wind, direction, shear and density; the forecast through the fitted curve from 3 h before to 3 h after the hour; lead time, hour, month; recent power and recent forecast bias; the turbine | 19 quantiles |
+| B: WindFM with a forecast input | 240 h of SCADA; the forecast added at each of the 168 forecast positions through a zero-initialised linear layer | 50 samples |
+| C: transformer from scratch | an encoder of the 240 h of history and one query per forecast hour carrying that hour's forecast | 19 quantiles of the error left by the forecast through the fitted curve |
+| Baselines | persistence; the turbine's mean power over the year before (climatology) and its distribution; the persistence-to-climatology blend; the forecast's hub-height wind through the turbine model's catalogue ("library") curve and through a curve fitted per farm on 2017–2022; published WindFM on measured history | |
+
+Each design has at most three configurations, listed in its script before
+the first is validated and chosen on the 2023 validation windows. Each also
+has an app-eligible variant, trained on two farms and scored on the third.
+
+**Scoring.** Errors are in % of rated power, as MAE and RMSE over forecast
+hours 1 to h for h = 24, 48, 72 and 168, and as a probabilistic score (twice
+the mean pinball loss over the quantiles 5%, 10%, …, 95%). The primary metric
+is the MAE over hours 1–24 on the primary test set, the three farms weighted
+equally. Intervals come from a block bootstrap of 14-day blocks of origins.
+B or C *beats* A only if its day-ahead MAE skill against A has a 97.5%
+interval above 0 and it loses neither at longer horizons nor on the
+probabilistic score. Every result is reported raw, which decides, and after
+a rolling recalibration that uses only data from before each origin. The
+exact rules, the leakage guards and the dated amendments are in the
+protocol.
+
+## What was measured before the study
 
 <!-- check_doc_numbers: start -->
-It has been checked against measured output from three wind farms: Hill of
+WindFM was used zero-shot, with its published weights: it continues a
+turbine's recent hourly series for 168 hours and reads no weather forecast.
+It was scored against measured output from three wind farms: Hill of
 Towie (Scotland, 21 turbines, 2020), Kelmarsh (England, 6 turbines, 2024) and
 Penmanshiel (Scotland, 5 turbines, 2024). A fourth open dataset, La Haute Borne,
 could not be scored. In short: given each turbine's own measured
@@ -19,167 +94,18 @@ farm weighted equally, it was significantly lower than persistence's only 3
 and 7 days ahead; it beat climatology on MAE up to 3 days ahead but lost
 to it on RMSE 7 days ahead, tied a standard persistence-to-climatology
 reference on MAE and lost to that reference on RMSE at every horizon. At
-Kelmarsh and Penmanshiel a plain physical forecast, an ECMWF weather forecast issued before each window with its
-hub-height wind put through the power curve, beat WindFM on MAE and RMSE at
-every horizon up to 7 days. The app's own pipeline, which builds WindFM's
+Kelmarsh and Penmanshiel a plain physical forecast, an ECMWF weather
+forecast issued before each window with its hub-height wind put through the
+power curve, beat WindFM on MAE and RMSE at every horizon up to 7 days. The app's own pipeline, which builds WindFM's
 history from weather, had no significantly lower MAE than WindFM on
 measured history at any farm, a significantly higher one at Kelmarsh at
 every horizon and at Penmanshiel 3 days ahead, and its bands are too
-narrow. Details are in
-[How well it works](#how-well-it-works) and
-[docs/evaluation.md](docs/evaluation.md).
+narrow.
 
-<!-- check_doc_numbers: end -->
-
-## What comes from where
-
-| Part | Source |
-|---|---|
-| Forecasting model | [WindFM](https://github.com/shiyu-coder/WindFM) (Fan et al., 2025). The code is a git submodule (`WindFM/`); the weights are downloaded from Hugging Face (`NeoQuasar/WindFM`, `NeoQuasar/WindFM-Tokenizer`). The app and the evaluation use the published weights as they are. |
-| Weather and elevation | [Open-Meteo](https://open-meteo.com/) forecast API (past 10 days and the next 7), historical archive API and single-runs API (archived forecasts; both for the backtest) and elevation API. No API key. |
-| Power curves | 6 published curves from the Open Energy Database turbine library (ODbL-1.0), 1 curve fitted here to Hill of Towie SCADA, 6 generic placeholders. See [Available turbines](#available-turbines). |
-| Evaluation data | Hill of Towie, Kelmarsh and Penmanshiel wind farm open datasets (Zenodo records 22662930, 16807551 and 16807304, CC-BY-4.0). Not included in the repository. |
-| Written for this project | The forecast pipeline (`src/pipeline/predictor.py`), the Open-Meteo client with hub-height wind and air density (`src/api/weather.py`), turbine specs and power-curve handling (`src/data/turbine_db.py`), the FastAPI backend (`api.py`), the Next.js frontend (`frontend/`), the dataset loaders (`src/data/*_loader.py`), the evaluation code (`scripts/evaluate.py`, `scripts/evaluate_app.py`, `scripts/evaluate_nwp.py`, `scripts/pooled_evaluation.py`, `src/evaluation/`), the power-curve fit (`scripts/fit_power_curve.py`), the timing script and the tests. |
-
-## How a forecast is made
-
-```
-Location (lat/lon) + turbine
-  -> Open-Meteo: hourly weather for the past 10 days and the next 7
-  -> hub-height wind (power law from 10 m and 80 m wind), air density
-  -> history: past hub-height wind through the turbine's power curve = "power"
-  -> WindFM: 30 sampled continuations of that history, 168 hours each
-  -> each sample clipped to [0, rated power], set to 0 below cut-in / above cut-out
-  -> median and 5th/25th/75th/95th percentiles per hour
-```
-
-1. **Weather.** `src/api/weather.py` fetches hourly wind at 10 m and 80 m,
-   wind direction, 2 m temperature and surface pressure. It extrapolates wind
-   to the turbine's hub height with a power law whose exponent comes from the
-   10 m and 80 m wind, and computes air density from pressure and temperature.
-2. **History.** The app has no measured power for an arbitrary location, so it
-   builds one: the hub-height wind of the past hours (240 to 263 of them,
-   depending on the time of day) is run through the turbine's power curve.
-3. **WindFM.** The model receives six features per past hour (wind speed,
-   direction, this synthetic power, air density, temperature, pressure) and
-   the timestamps of the next 168 hours. It does **not** receive the weather
-   forecast for those hours. It samples 30 futures (temperature 1, top-p 1,
-   that is plain sampling without truncation).
-4. **Post-processing.** Each sample is clipped to [0, rated power] and set to
-   0 in hours where the forecast wind is below cut-in or above cut-out. This
-   is the only place where the 7-day weather forecast is used.
-5. **Output.** `p50` is the median of the samples in each hour and
-   `p5`/`p25`/`p75`/`p95` are the empirical percentiles. Daily energy and
-   capacity factor are computed from the hourly median.
-
-<!-- check_doc_numbers: start -->
-The band is the spread of 30 sampled futures, not a calibrated confidence
-interval. Even with perfectly calibrated samples, the 5th–95th percentile of
-30 samples would contain the outcome only about 84% of the time
-(0.9 × 29/31). In the backtests below it held 71–73% at Hill of Towie,
-77–79% at Kelmarsh and 54–56% at Penmanshiel.
-
-<!-- check_doc_numbers: end -->
-
-If the model cannot run (missing weights, import error, weather or inference
-failure), `POST /forecast` returns HTTP 503 with the reason and no numbers.
-There is no silent fallback. For frontend work without the model, start the
-API with `WINDSIGHT_DEMO_MODE=1`: it then returns the Open-Meteo wind forecast
-through the power curve with hand-set bands, marked `"source": "demo"`.
-
-## How well it works
-
-All numbers come from files in [`outputs/evaluation/`](outputs/evaluation/);
-the method, every table and the caveats are in
-[docs/evaluation.md](docs/evaluation.md).
-
-**Data and windows.** Hill of Towie wind farm, Scotland: all 21 Siemens
-SWT-2.3-VS-82 turbines (2.3 MW), hourly means of the 2020 SCADA. Each turbine
-gets a forecast origin every 30 days, staggered across turbines, giving 216
-seven-day windows that start at 216 different times. A window is used only if
-all 240 hours of history and 168 hours of target are present. The
-climatology and blend baselines are fitted on 2019 only. WindFM draws 50
-samples per window (seed 0, Apple MPS); the app's default of 30 is scored from
-the first 30 of them.
-
-**Two ways of feeding WindFM.**
-- *Measured history*: the turbine's own SCADA (wind, yaw as direction, power,
-  density, temperature) for the 240 hours before the origin. This tests the
-  model, not the app.
-- *App pipeline*: the app's own code path (`scripts/evaluate_app.py`), with
-  history built from Open-Meteo archive weather through the power curve, as
-  the app does. Open-Meteo has no archived hub-height forecasts for this site
-  in 2020 (only JMA GSM's coarse 10 m wind, see
-  [docs/data.md](docs/data.md)), so the forecast-hour wind that the app uses
-  to zero calm hours could only be the archive (analysed) wind, which the
-  live app does not have. The app row below therefore uses clipping only and
-  no weather of the forecast hours.
-
-**Mean absolute error, MW (share of the 2.3 MW rating), 216 windows:**
-
-| Method | 24 h | 48 h | 72 h | 168 h |
-|---|---|---|---|---|
-| WindFM on measured turbine history | 0.445 (19.3%) | 0.485 (21.1%) | 0.503 (21.9%) | 0.534 (23.2%) |
-| **App pipeline: WindFM on weather-derived history** | **0.436 (18.9%)** | **0.482 (20.9%)** | **0.503 (21.9%)** | **0.522 (22.7%)** |
-| Persistence (last measured hour, repeated) | 0.479 (20.8%) | 0.557 (24.2%) | 0.600 (26.1%) | 0.646 (28.1%) |
-| Climatology (turbine's 2019 mean) | 0.576 (25.0%) | 0.573 (24.9%) | 0.575 (25.0%) | 0.572 (24.9%) |
-| Persistence-to-climatology blend | 0.459 (20.0%) | 0.504 (21.9%) | 0.527 (22.9%) | 0.549 (23.9%) |
-| Weather only: archive wind of the forecast hours through the power curve (approximate upper bound, not a forecast) | 0.251 (10.9%) | 0.250 (10.9%) | 0.251 (10.9%) | 0.250 (10.9%) |
-
-**Root mean squared error, MW:**
-
-| Method | 24 h | 48 h | 72 h | 168 h |
-|---|---|---|---|---|
-| WindFM on measured turbine history | 0.636 | 0.683 | 0.703 | 0.738 |
-| **App pipeline: WindFM on weather-derived history** | **0.622** | **0.677** | **0.698** | **0.714** |
-| Persistence | 0.710 | 0.792 | 0.840 | 0.884 |
-| Climatology (2019 mean) | 0.698 | 0.698 | 0.702 | 0.697 |
-| Persistence-to-climatology blend | 0.589 | 0.634 | 0.658 | 0.675 |
-| Weather only (approximate upper bound, not a forecast) | 0.392 | 0.386 | 0.387 | 0.389 |
-
-The blend is a standard reference for wind power forecasts
-(climatology + ρ(k) × (last value − climatology), with ρ(k) the lag-k
-autocorrelation of the turbine's 2019 power). The weather-only row uses
-analysed wind of the forecast hours, which no forecast has. It is only an
-approximate upper bound: at Kelmarsh and Penmanshiel an issued forecast
-through the library curve did better than the analysed wind from 24 to
-72 h ([docs/evaluation.md](docs/evaluation.md#an-issued-weather-forecast-and-the-app-pipeline-at-kelmarsh-and-penmanshiel)).
-
-**What this shows at Hill of Towie** (skill = 1 − error of WindFM / error
-of the reference; 95% block-bootstrap intervals over forecast windows):
-
-- **Against persistence:** WindFM on measured history had a 7.2% lower MAE at
-  24 h (95% CI 0.2% to 13.5%) and 17.4% lower at 168 h. A second sampling
-  seed gave 7.4% at 24 h; pooled over both seeds the 24 h result is 7.3%
-  (0.7% to 13.3%). The app pipeline was 19.2% lower at 168 h. At 24 h it was
-  9.1% lower (0.2% to 16.4%), but that is not robust: the second seed gave
-  8.1% with an interval including 0, and both seeds pooled give 8.6%
-  (−0.2% to 15.7%).
-- **Against climatology:** 22.7% lower MAE at 24 h for WindFM on measured
-  history; at 168 h the MAE difference is a tie and its RMSE is 5.9% higher.
-- **Against the blend:** no significant MAE difference at any horizon for
-  WindFM on measured history, and an RMSE 7% to 9% *higher* at every horizon.
-  The app pipeline's 24 h MAE was 5.1% lower than the blend's, with an
-  interval that touches 0 (0.0% to 10.6%) and a tie with the second seed;
-  its RMSE was 6% to 7% higher at every horizon.
-- **Weather-derived vs measured history:** no significant MAE difference
-  (skill +0.019, 95% CI −0.037 to +0.068 at 24 h). Conditions favoured the
-  weather history: the power curve was fitted to this farm's 2019 SCADA and
-  the history is archive weather, not the live forecast API.
-- **Bands:** WindFM's 5th–95th percentile band on measured history held
-  82.7% (24 h) to 86.0% (168 h) of measured hours, against 86.5% expected for
-  a calibrated 50-sample band. The app's band at its default 30 samples held
-  70.6% to 72.8%, against about 84% expected: too narrow.
-- **Where the information is:** putting the analysed wind of the forecast
-  hours through the power curve halves the error. WindFM, as the app uses it,
-  only continues the recent past; the obvious next step is to give it the
-  weather forecast.
-
-<!-- check_doc_numbers: start -->
-**Two more farms.** The measured-history run was repeated, with the same
-script and protocol, on Kelmarsh (6 Senvion MM92, 2.05 MW) and Penmanshiel
-(Senvion MM82, turbines T11–T15) in 2024, with 2023 as the reference year.
-WindFM on measured history: MAE in MW
+**Three farms.** The measured-history run of Hill of Towie 2020 was repeated,
+with the same script and protocol, on Kelmarsh (6 Senvion MM92, 2.05 MW) and
+Penmanshiel (Senvion MM82, turbines T11–T15) in 2024, with 2023 as the
+reference year. WindFM on measured history: MAE in MW
 (share of the rating), MAE skill against each baseline (seed 0; the 95%
 block-bootstrap interval decides the verdict) and 5–95% band coverage:
 
@@ -192,19 +118,10 @@ block-bootstrap interval decides the verdict) and 5–95% band coverage:
 - **Persistence:** the Hill of Towie advantage did not carry over. WindFM
   ties persistence at every horizon at Kelmarsh; at Penmanshiel it beats
   persistence only at 72 h with seed 0, a tie with a second seed.
-- **Climatology:** at Penmanshiel WindFM never beat the climatological mean
-  on MAE; it lost to it on RMSE at 72 and 168 h and, as a probabilistic
-  forecast, on CRPS against the climatological distribution at 168 h.
-- **Blend:** Kelmarsh's day-ahead MAE win (+0.084, 95% CI +0.007 to +0.159
-  over two seeds) is the only MAE win over the blend on the three farms. On
-  RMSE WindFM loses to the blend at every horizon at Hill of Towie and
-  Penmanshiel, and at 168 h at Kelmarsh.
-- **Bands:** too narrow on both farms at every horizon, against about 86.5%
-  for a calibrated 50-sample band.
 - With 51 and 45 windows the intervals are wider than at Hill of Towie, so
-  many of these ties mean the data cannot tell. A third new dataset, La Haute
-  Borne, could not be scored: its published files have calm hours removed
-  and no wind direction or temperature.
+  many of these ties mean the data cannot tell. La Haute Borne could not be
+  scored: its published files have calm hours removed and no wind direction
+  or temperature.
 
 **Against an issued weather forecast.** For 2024 Open-Meteo keeps whole
 ECMWF IFS HRES runs from 14 March on, so Kelmarsh (39 windows) and
@@ -225,13 +142,6 @@ those windows:
 - The forecast beats persistence and the blend on MAE at every horizon. For
   the MM82 the library has only a generic curve; a curve fitted on
   Penmanshiel's 2023 SCADA lowered the forecast's day-ahead MAE by 23%.
-- The app's own pipeline, run on all windows of both farms, had a higher
-  MAE than WindFM on measured history at Kelmarsh (by 16% to 24%) and tied
-  it at Penmanshiel except at 72 h; its bands held 79–81% of measured hours
-  at Kelmarsh and 64–68% at Penmanshiel.
-- Hill of Towie 2020 has no such forecast on Open-Meteo, so its
-  weather-driven reference stays the archive (analysed) wind, an
-  approximate upper bound.
 
 **All three farms pooled.** `scripts/pooled_evaluation.py` pools the stored
 per-window errors of the three farms (312 windows), each as a share of its
@@ -258,80 +168,72 @@ the per-farm verdicts, out of the farms with a result):
   that is mostly Hill of Towie. With the farms weighted equally the
   day-ahead and 48 h differences are not significant (24 h: +0.029, 95% CI
   −0.024 to +0.076); WindFM is ahead from 72 h on.
-- **Climatology:** in both weightings WindFM beats it on MAE up to 72 h but
-  loses to it on RMSE at 168 h, as it does at Hill of Towie and Penmanshiel
-  on their own.
-- **Blend:** in both weightings WindFM ties it on MAE and loses to it on
-  RMSE at every horizon.
 - **Error level:** WindFM's pooled day-ahead MAE is 19.4% of the rating by
   window and 19.6% as a farm average, against 20.5% and 20.1% for
   persistence and 20.1% and 20.2% for the blend.
-- **Checks:** with a second sampling seed three wins in the farm average
-  (none of them in this table) become ties. Resampling Kelmarsh and
-  Penmanshiel by the same 14-day blocks of 2024, since they share its
-  weather, turns the day-ahead win over persistence pooled by window into a
-  tie. All pooled tables are in
-  [docs/evaluation.md](docs/evaluation.md#all-farms-pooled).
-
-## Limitations
-
-- **Three farms, one year each.** WindFM and the app's own pipeline have
-  been checked at Hill of Towie in 2020 and at Kelmarsh and Penmanshiel in
-  2024 (51 and 45 windows), with one turbine model and one weather grid cell
-  per farm; La Haute Borne could not be scored. The pooled figures describe
-  these three farms, and pooled by window they are mostly Hill of Towie's.
-  The app runs for any location Open-Meteo covers, but its accuracy
-  elsewhere is unknown.
-- **A plain weather forecast does better.** At Kelmarsh and Penmanshiel an
-  issued ECMWF forecast through the power curve beat WindFM on MAE and
-  RMSE at every horizon, so the app's current use of WindFM, which ignores
-  the forecast weather apart from calm and storm hours, is not the better
-  forecast there.
-- **Conditions favour the app in the Hill of Towie backtest.** The
-  SWT-2.3-VS-82 power curve was fitted on 2019 SCADA from the same turbines
-  (out-of-sample only in time). The history is archive (analysis) weather,
-  which can include observations made shortly after each hour; the live app
-  uses the forecast API's past days. At other sites the app uses a published
-  or generic curve.
-- **At Hill of Towie the comparison of the two histories is tilted towards
-  the weather history**: the measured-history input averages the yaw
-  position into hours as plain numbers, so hours that straddle north get a
-  wrong direction. The Kelmarsh and Penmanshiel loaders average the wind
-  direction on the circle.
-- **Sampling noise is not in the intervals.** The 95% intervals cover the
-  choice of windows only. A second sampling seed changed WindFM's MAE skills
-  on measured history by at most 0.002 and the app pipeline's by up to
-  0.011, enough to turn the app's marginal 24 h wins into ties
-  ([docs/evaluation.md](docs/evaluation.md#sampling-noise-and-bootstrap-block-length)).
-  At Kelmarsh and Penmanshiel, with about a quarter of the windows, it moved
-  WindFM's MAE skills by up to 0.012 and 0.020 and changed six verdicts
-  whose bounds lay near 0. Only two seeds were run.
-- **The 7-day weather forecast is not a model input.** It is used only to set
-  power to 0 at calm or storm hours. In the Hill of Towie backtest this step
-  lowered MAE by 5–6%, but only because it used analysed wind, so that gain
-  is optimistic.
-- **Bands are too narrow.** The app's 5–95% band at its default 30 samples
-  held 54% to 79% of the measured hours on the three farms, where about 84%
-  is expected, and
-  WindFM's own band on measured history held 78–81% at Kelmarsh and
-  Penmanshiel, where about 86.5% is expected.
-- **WindFM loses to the persistence-to-climatology blend on RMSE** at every
-  horizon, pooled over the three farms and at all three farms at 168 h.
-- **Six of the 13 power curves are generic placeholders**, not manufacturer
-  curves, and the rotor diameters, hub heights and cut-out speeds in
-  `data/turbine_specs.json` have no cited source.
-- **Frontend.** The charts do not yet show the number of samples or the demo
-  label; the API response carries both.
 
 <!-- check_doc_numbers: end -->
+
+The method, every table, the second sampling seed, the app pipeline and the
+caveats are in [docs/evaluation.md](docs/evaluation.md); the data, their
+coverage and the archived forecasts in [docs/data.md](docs/data.md).
+
+## Results
+
+- **The earlier evaluation** is complete and reported in
+  [docs/evaluation.md](docs/evaluation.md), from the result files under
+  [`outputs/evaluation/`](outputs/evaluation/).
+- **The study** is reported as it goes in [docs/study.md](docs/study.md),
+  from the files under [`outputs/study/`](outputs/study/). Its model scores
+  so far are on the 2023 validation windows, where the models get the
+  analysed weather rather than an issued forecast; they are optimistic and
+  serve only to choose among a design's configurations. No trained model has
+  been scored on 2024 or 2025.
+- **The final test** is scored once. The 2024 test and 2025 confirmation
+  windows are scored by one script run after every design and configuration
+  is frozen in a commit, and its output is committed unchanged with the
+  commit it ran on. If a bug is found afterwards, it is fixed, the run is
+  repeated, and both results are reported
+  ([protocol, Scoring once](docs/study_protocol.md#scoring-once)).
+
+## How to check this work
+
+- **The protocol came first.** `git log --follow docs/study_protocol.md`
+  shows the commit that added it; design A's frozen configuration records the
+  commit its models were trained at (`trained_at_commit`), a descendant of
+  that one. Every later change to the protocol is listed under its
+  [Changes](docs/study_protocol.md#changes), with its date and reason.
+- **Frozen configurations.** A design is frozen by committing
+  `outputs/study/frozen/<design>.json`: the chosen configuration, its
+  hyperparameters, the MD5 of every model file and every training input, and
+  the training command and commit. `git log` on that file shows when the
+  freeze happened.
+- **The score-once guard.** The prediction store
+  (`src/study/predictions.py`, `require_frozen`) refuses 2024 and 2025
+  predictions of a trained design unless its frozen file is committed,
+  unchanged since that commit, and lists exactly the model files used;
+  `tests/test_study_predictions.py` checks the refusals.
+- **Provenance.** Every report under `outputs/study/` records the command,
+  the git commit and the MD5 of every input and output of its step, so a
+  rebuilt file can be compared with the one the study used. Each result file
+  of the earlier evaluation records the command that produced it.
+- **Numbers traced.** `python scripts/check_doc_numbers.py` rebuilds the
+  numbers in the checked parts of this README, docs/evaluation.md and
+  docs/study.md from the stored result files, or matches them to a setting
+  of the protocol, and exits with status 1 if one cannot be traced.
+- **Tests.** `python -m pytest` runs the test suite on synthetic data and
+  fakes: no network, no model weights and no downloaded data are needed. It
+  covers the loaders, the window rules and leakage guards, the baselines, the
+  scorer, the prediction store and its guard, and the document checks above.
 
 ## Quick start
 
 ### Prerequisites
 
 - Python 3.11+
-- Node.js 18+
-- About 2 GB of disk space (model weights and dependencies)
+- About 2 GB of disk space for the Python packages and the WindFM weights.
+  The study's raw data alone are 23.1 GB
+  ([Reproduce the study](#reproduce-the-study)).
 
 ### 1. Clone
 
@@ -361,69 +263,8 @@ pip install -r requirements.txt
 pip install -r requirements-dev.txt   # only for running the tests
 ```
 
-### 4. Start the API
-
-```bash
-uvicorn api:app --port 8000
-```
-
-### 5. Start the frontend
-
-```bash
-cd frontend
-npm install
-npm run dev -- -p 3001
-```
-
-Open http://localhost:3001 in your browser.
-
-## Usage
-
-### Web interface
-
-1. Search for a city or click on the map to select a location
-2. Choose a turbine model from the dropdown (13 models)
-3. Click **Generate Forecast**
-4. The chart shows the median of the sampled WindFM forecasts (30 by default)
-   with their 5th–95th and 25th–75th percentile bands
-
-### API
-
-```bash
-# Health check
-curl http://localhost:8000/health
-
-# List available turbines
-curl http://localhost:8000/turbines
-
-# Generate forecast
-curl -X POST http://localhost:8000/forecast \
-  -H "Content-Type: application/json" \
-  -d '{"lat": 55.95, "lon": -3.19, "turbine_model": "Vestas V90"}'
-```
-
-`/health` reports `pipeline_available` and `pipeline_error`. The forecast
-response includes:
-- 168 hourly values in kW: `p50` (repeated as `power_kw`) and
-  `p5`/`p25`/`p75`/`p95`, computed as described in
-  [How a forecast is made](#how-a-forecast-is-made)
-- daily energy (MWh) and capacity factor, both from the hourly median
-- location metadata (elevation)
-- `n_samples` and `band_method`, a sentence stating how the numbers were
-  obtained
-- `source` (`"windfm"`, or `"demo"` in demo mode) and `notice` (demo mode
-  only). In demo mode `n_samples` is null and `band_method` says the bands
-  are hand-set.
-
-### Python
-
-```python
-from src.pipeline.predictor import predict
-
-result = predict(lat=55.95, lon=-3.19, turbine_model="Vestas V90")
-print(f"Capacity factor: {result.capacity_factor:.1%}")
-print(f"7-day energy: {sum(result.daily_energy_mwh):.1f} MWh")
-```
+`requirements-lock.txt` pins the exact versions the study data were built
+with.
 
 ## WindFM
 
@@ -433,7 +274,11 @@ an autoregressive transformer (4.1M parameters). It takes six features per
 hour (wind speed in m/s, wind direction in degrees, power in MW, air density
 in kg/m³, temperature in K, pressure in Pa), normalises each input window by
 its own mean and spread, accepts up to 512 hours of context and generates the
-future token by token. WindSight uses it with temperature 1 and top-p 1.
+future token by token. The evaluation and the study sample it with
+temperature 1 and top-p 1. Its code is the `WindFM/` git submodule; the
+weights are downloaded from Hugging Face (`NeoQuasar/WindFM`,
+`NeoQuasar/WindFM-Tokenizer`) and used as published, except where design B
+fine-tunes them.
 
 Hang Fan, Yu Shi, Zongliang Fu, Shuo Chen, Wei Wei, Wei Xu and Jian Li
 (2025). WindFM: An Open-Source Foundation Model for Zero-Shot Wind Power
@@ -441,8 +286,11 @@ Forecasting. arXiv:2509.06311.
 
 ## Available turbines
 
-13 turbine models. Each power curve is labelled with where it comes from
-(`power_curve_type` in `data/turbine_specs.json` and in `GET /turbines`):
+13 turbine models, of which the study's three farms use the Siemens SWT-2.3-VS-82
+(Hill of Towie), the Senvion MM92 (Kelmarsh) and the Senvion MM82
+(Penmanshiel). Their curves are the "library curve" of the forecast-driven
+baseline and of the app-eligible variants. Each power curve is labelled with
+where it comes from (`power_curve_type` in `data/turbine_specs.json`):
 
 | Manufacturer | Model | Rated Power | Rotor | Hub Height | Power curve |
 |-------------|-------|-------------|-------|------------|-------------|
@@ -564,57 +412,86 @@ Predictions are stored per method and split under
 models under `models/study/`, both git-ignored; their MD5s are in the JSON
 files under `outputs/study/`. Every script uses seed 0.
 
-## Project structure
+## Repository map
 
 ```
 windsight/
-├── api.py                    # FastAPI backend
-├── frontend/                 # Next.js + React frontend
-│   └── src/
-│       ├── app/page.tsx      # Main dashboard
-│       ├── components/       # Map, charts, selectors
-│       └── lib/              # API client, types
+├── docs/
+│   ├── study_protocol.md         # Pre-registered protocol of the study, with its dated amendments
+│   ├── study.md                  # Where the study stands: validation results, what is frozen
+│   ├── evaluation.md             # The earlier evaluation: method, every result table, caveats
+│   └── data.md                   # Wind-farm data, weather, hourly tables, window index, storage layout
 ├── src/
-│   ├── api/weather.py        # Open-Meteo client, hub-height wind, air density
-│   ├── data/turbine_db.py    # Turbine specs and power-curve lookup
-│   ├── data/*_loader.py      # SCADA loaders (Hill of Towie, Kelmarsh and Penmanshiel, La Haute Borne)
-│   ├── models/windfm_wrapper.py  # WindFM inference wrapper, device choice
-│   ├── pipeline/predictor.py # End-to-end forecast pipeline
-│   ├── evaluation/           # Metrics, block bootstrap, naive baselines
-│   └── study/                # Study inputs with leakage guards, baselines, prediction store, recalibration
-├── scripts/evaluate.py       # WindFM on measured history vs naive baselines
-├── scripts/evaluate_app.py   # Backtest of the app's weather-driven pipeline
-├── scripts/evaluate_nwp.py   # Issued weather forecast through the power curve, on the same windows
-├── scripts/skill_robustness.py  # Skill across sampling seeds and bootstrap block lengths
-├── scripts/pooled_evaluation.py # All scored farms pooled: errors, skill, farm counts
-├── scripts/evaluation_tables.py # Result tables of docs/evaluation.md from an evaluate.py file
-├── scripts/check_doc_numbers.py # Numbers quoted for the new farms and the study traced to the result files
-├── scripts/fit_power_curve.py   # Method-of-bins curve fit (Hill of Towie; new farms via evaluate_nwp.py)
-├── scripts/time_app_forecast.py # Forecast time and band repeatability vs sample count
-├── scripts/farm_data_coverage.py   # Hours present and evaluation windows per farm
-├── scripts/probe_forecast_archive.py # Archived weather forecasts on Open-Meteo per farm
-├── scripts/check_la_haute_borne.py # Timestamp and gap checks of the La Haute Borne files
-├── scripts/download_data.py  # The study's wind-farm files from Zenodo, MD5-checked
-├── scripts/fetch_weather.py  # Open-Meteo ECMWF IFS analysis and issued runs for the study
-├── scripts/build_hourly_tables.py # Multi-year hourly SCADA tables per farm
-├── scripts/build_windows.py  # Window index of the study (farm, turbine, origin, split)
-├── scripts/check_study_data.py # Power and direction against the analysed weather
-├── scripts/study_baselines.py  # The study's baselines into the prediction store
-├── scripts/study_design_a.py   # Design A: training, choice, freeze, predictions
-├── scripts/study_published_windfm.py # Published WindFM on the study's test and confirmation windows
-├── scripts/study_score.py      # The study's scorer: errors, skill, block bootstrap, calibration
-├── scripts/study_tables.py     # Tables of docs/study.md from outputs/study/
-├── data/turbine_specs.json   # 13 turbine specs, curve type and source per turbine
-├── data/power_curves/        # Vendored oedb curves (ODbL-1.0) and source notes
-├── docs/evaluation.md        # Evaluation method, all result tables, caveats
-├── docs/data.md              # Wind-farm data: sources, years, coverage, archived forecasts
-├── docs/study_protocol.md    # Pre-registered protocol of the forecasting study
-├── docs/study.md             # The study's results so far
-├── outputs/evaluation/       # Saved results, each with the command that made it
-├── outputs/study/            # Reports and provenance of the study's data, scores and frozen designs
-├── WindFM/                   # WindFM model code (git submodule)
-└── models/                   # Model weights (not in the repository)
+│   ├── study/                    # Study inputs with leakage guards, baselines, prediction store and score-once guard, recalibration, design B's model
+│   ├── data/study.py             # The study's files, farms, splits, origin rule, data paths and provenance records
+│   ├── data/*_loader.py, scada.py  # SCADA loaders (Hill of Towie, Kelmarsh and Penmanshiel, La Haute Borne), 10-minute records to hours
+│   ├── data/turbine_db.py        # Turbine specs and power-curve lookup
+│   ├── api/weather.py            # Open-Meteo answers to hub-height wind, direction, air density (the package name dates from the app)
+│   ├── evaluation/               # Metrics, block bootstrap, naive baselines
+│   ├── models/windfm_wrapper.py  # Loading and sampling the published WindFM, device choice
+│   └── pipeline/                 # The former app's forecast steps (scored by evaluate_app.py), wind through a power curve
+├── scripts/
+│   ├── download_data.py          # The study's wind-farm files from Zenodo, MD5-checked
+│   ├── fetch_weather.py          # Open-Meteo ECMWF IFS analysis and issued runs for the study, cached
+│   ├── build_hourly_tables.py    # Multi-year hourly SCADA tables per farm
+│   ├── build_windows.py          # Window index of the study (farm, turbine, origin, split, issued run)
+│   ├── check_study_data.py       # Power and direction against the analysed weather
+│   ├── study_baselines.py        # The study's baselines into the prediction store
+│   ├── study_design_a.py         # Design A: training, choice, freeze, predictions
+│   ├── study_design_b.py         # Design B: WindFM with a forecast input, fine-tuned
+│   ├── study_published_windfm.py # Published WindFM on the study's test and confirmation windows
+│   ├── study_score.py            # The study's scorer: errors, skill, block bootstrap, calibration
+│   ├── study_tables.py           # Tables of docs/study.md from outputs/study/
+│   ├── evaluate.py               # Earlier evaluation: WindFM on measured history vs naive baselines
+│   ├── evaluate_app.py           # Earlier evaluation: the app pipeline, history built from weather
+│   ├── evaluate_nwp.py           # Earlier evaluation: issued weather forecast through the power curve
+│   ├── skill_robustness.py       # Skill across sampling seeds and bootstrap block lengths
+│   ├── pooled_evaluation.py      # All scored farms pooled: errors, skill, farm counts
+│   ├── evaluation_tables.py      # Result tables of docs/evaluation.md from an evaluate.py file
+│   ├── fit_power_curve.py        # Method-of-bins curve fit (Hill of Towie; the new farms via evaluate_nwp.py)
+│   ├── farm_data_coverage.py     # Hours present and evaluation windows per farm
+│   ├── probe_forecast_archive.py # Archived weather forecasts on Open-Meteo per farm
+│   ├── check_la_haute_borne.py   # Timestamp and gap checks of the La Haute Borne files
+│   └── check_doc_numbers.py      # Numbers of the checked doc passages traced to the stored results
+├── outputs/
+│   ├── study/                    # Reports and provenance of the study's steps; frozen/<design>.json
+│   └── evaluation/               # Result files of the earlier evaluation, each with its command
+├── tests/                        # Test suite on synthetic data and fakes
+├── data/turbine_specs.json       # 13 turbine specs, curve type and source per turbine
+├── data/power_curves/            # Vendored oedb curves (ODbL-1.0) and source notes
+├── WindFM/                       # WindFM model code (git submodule)
+├── requirements.txt              # Python dependencies; requirements-lock.txt pins the study's versions
+└── requirements-dev.txt          # Test dependency (pytest)
 ```
+
+The git-ignored directories under `data/` and `models/` are described next.
+
+## Data and storage layout
+
+Only code, documents, small reference tables and result files are in git.
+Everything downloaded or generated from the downloads stays in git-ignored
+directories:
+
+| What | Where | In git | Made by |
+|---|---|---|---|
+| Wind-farm SCADA files, as published | `data/<farm>/raw/` | no | `scripts/download_data.py` (Zenodo, MD5-checked); La Haute Borne by hand ([docs/data.md](docs/data.md#sources-versions-licences-and-checksums)) |
+| Hourly tables of the earlier evaluation | `data/<farm>/processed/eval.parquet`, `reference.parquet` | no | the loaders in `src/data/` |
+| Hourly tables of the study | `data/<farm>/processed/study_hourly.parquet` | no | `scripts/build_hourly_tables.py` |
+| Weather cache: every Open-Meteo answer | `data/open_meteo/raw/` | no | `scripts/fetch_weather.py`, `evaluate_app.py`, `evaluate_nwp.py` |
+| Window index | `data/study/processed/windows.parquet` | no | `scripts/build_windows.py` |
+| Stored predictions, 19 quantiles per window and hour | `data/study/processed/predictions/<method>/<split>.parquet` and `.json` | no | the study's baseline and design scripts |
+| Published WindFM weights | `models/windfm/`, `models/windfm-tokenizer/` | no | Hugging Face ([Quick start](#2-download-the-model-weights)) |
+| Trained models of the study | `models/study/<design>/` | no | `scripts/study_design_a.py`, `scripts/study_design_b.py` |
+| Turbine specs and power curves | `data/turbine_specs.json`, `data/power_curves/` | yes | written here; oedb curves vendored |
+| Reports, scores and frozen configurations of the study | `outputs/study/` | yes | the study's scripts |
+| Results of the earlier evaluation | `outputs/evaluation/` | yes | the evaluation scripts |
+
+The files in git under `outputs/` record the MD5 of the git-ignored files
+they were made from or describe, so a rebuilt file can be checked against
+the one used. The cached weather answers are the study's record of the
+weather: Open-Meteo may revise its archives, and a re-fetch can differ. The
+full layout, with what each file holds, is in
+[docs/data.md](docs/data.md#storage-layout).
 
 ## Data sources
 
@@ -627,6 +504,16 @@ windsight/
 
 None of these datasets is included in the repository. Versions, checksums,
 years and coverage are in [docs/data.md](docs/data.md).
+
+- **Weather**: [Open-Meteo](https://open-meteo.com/), no API key. The
+  Historical Weather API (archive and ECMWF IFS analysis) and the Single Runs
+  API (issued ECMWF IFS HRES runs); the probes of docs/data.md also query its
+  Historical Forecast and Previous Runs APIs.
+- **Power curves**: 6 published curves from the Open Energy Database turbine
+  library (ODbL-1.0), 1 curve fitted here to Hill of Towie SCADA, 6 generic
+  placeholders ([Available turbines](#available-turbines)).
+- **Forecasting model**: [WindFM](#windfm), code as a git submodule, weights
+  from Hugging Face.
 
 ## Licence
 
@@ -641,5 +528,5 @@ years and coverage are in [docs/data.md](docs/data.md).
 - **Wind-farm datasets** (Hill of Towie, Kelmarsh, Penmanshiel, La Haute
   Borne) are CC BY 4.0 and are not redistributed in this repository; their
   sources are under [Data sources](#data-sources).
-- **Open-Meteo** weather, elevation and geocoding data are CC BY 4.0; the
-  dashboard credits Open-Meteo.
+- **Open-Meteo** weather data are CC BY 4.0. The cached answers are not
+  redistributed in this repository.
