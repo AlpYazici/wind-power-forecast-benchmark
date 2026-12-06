@@ -5,19 +5,23 @@ code, its data pipeline, its stored results and the documents that report
 them. The study compares ways to forecast one wind turbine's hourly power for
 the next 168 hours from a weather forecast issued before the forecast starts,
 with and without the turbine's measured history, on open data from three wind
-farms. A paper will follow.
+farms. A paper will follow. It also holds the benchmark of published WindFM
+that led to the study.
 
 The repository started as WindSight, a web app that charted a turbine's
 expected power at any location with WindFM, a published pretrained model for
 wind power. The app has been removed. Two things remain from it. Its forecast
-steps (`src/benchmark/weather_history.py`) stay because the evaluation that led to
-the study scores them as "the app pipeline". And the protocol keeps the word
-"app" for models that could run at a site without measurements: an
-*app-eligible* variant reads no turbine identity and no measured power.
+steps (`src/benchmark/weather_history.py`) stay because the benchmark scores
+them as "WindFM on a history built from weather". And the protocol calls the
+study's variants for a farm the model has not seen, without site
+measurements, *app-eligible*: they read no turbine identity and no measured
+power. Their identifiers (`A_app`, `B_app`, `C_app`) take the suffix `_app`
+from that word, and the benchmark's result files name the weather-history
+forecast `windfm_app` after the app.
 
 ## The question
 
-The earlier evaluation ([docs/benchmark.md](docs/benchmark.md), summarised
+The benchmark of published WindFM ([docs/benchmark.md](docs/benchmark.md), summarised
 [below](#what-was-measured-before-the-study)) gave WindFM a turbine's measured
 history and nothing else. WindFM did not beat a persistence-to-climatology
 blend, and at the two farms with an archived weather forecast, that forecast
@@ -65,7 +69,8 @@ are secondary. The window counts and rules are in
 
 Each design has at most three configurations, listed in its script before
 the first is validated and chosen on the 2023 validation windows. Each also
-has an app-eligible variant, trained on two farms and scored on the third.
+has a variant for a farm the model has not seen, without site
+measurements, trained on two farms and scored on the third.
 
 **Scoring.** Errors are in % of rated power, as MAE and RMSE over forecast
 hours 1 to h for h = 24, 48, 72 and 168, and as a probabilistic score (twice
@@ -96,9 +101,9 @@ to it on RMSE 7 days ahead, tied a standard persistence-to-climatology
 reference on MAE and lost to that reference on RMSE at every horizon. At
 Kelmarsh and Penmanshiel a plain physical forecast, an ECMWF weather
 forecast issued before each window with its hub-height wind put through the
-power curve, beat WindFM on MAE and RMSE at every horizon up to 7 days. The app's own pipeline, which builds WindFM's
-history from weather, had no significantly lower MAE than WindFM on
-measured history at any farm, a significantly higher one at Kelmarsh at
+power curve, beat WindFM on MAE and RMSE at every horizon up to 7 days.
+WindFM given a history built from weather instead of the measured one had
+no significantly lower MAE than WindFM on measured history at any farm, a significantly higher one at Kelmarsh at
 every horizon and at Penmanshiel 3 days ahead, and its bands are too
 narrow.
 
@@ -174,8 +179,8 @@ the per-farm verdicts, out of the farms with a result):
 
 <!-- check_doc_numbers: end -->
 
-The method, every table, the second sampling seed, the app pipeline and the
-caveats are in [docs/benchmark.md](docs/benchmark.md); the data, their
+The method, every table, the second sampling seed, WindFM on a history
+built from weather and the caveats are in [docs/benchmark.md](docs/benchmark.md); the data, their
 coverage and the archived forecasts in [docs/data.md](docs/data.md).
 
 ## Results
@@ -214,7 +219,7 @@ forecasts worse. Every table, the verdicts with their intervals, and what the
 results do and do not show are in [docs/study.md](docs/study.md).
 <!-- check_doc_numbers: end -->
 
-The earlier evaluation is complete and reported in
+The benchmark is complete and reported in
 [docs/benchmark.md](docs/benchmark.md), from the result files under
 [`outputs/benchmark/`](outputs/benchmark/).
 
@@ -238,7 +243,13 @@ The earlier evaluation is complete and reported in
 - **Provenance.** Every report under `outputs/study/` records the command,
   the git commit and the MD5 of every input and output of its step, so a
   rebuilt file can be compared with the one the study used. Each result file
-  of the earlier evaluation records the command that produced it.
+  of the benchmark records the command that produced it.
+- **Names in the result files are those of when they were written.** A
+  result file records its command and, for the study, its commit, with the
+  script, module and folder names of that time. Several were renamed in
+  later commits (`outputs/evaluation/` became `outputs/benchmark/`, for
+  example); no result file's content changed. The old → new map is the last
+  entry of the protocol's [Changes](docs/study_protocol.md#changes).
 - **Numbers traced.** `python scripts/check_doc_numbers.py` rebuilds the
   numbers in the checked parts of this README, docs/benchmark.md and
   docs/study.md from the stored result files, or matches them to a setting
@@ -298,7 +309,7 @@ an autoregressive transformer (4.1M parameters). It takes six features per
 hour (wind speed in m/s, wind direction in degrees, power in MW, air density
 in kg/m³, temperature in K, pressure in Pa), normalises each input window by
 its own mean and spread, accepts up to 512 hours of context and generates the
-future token by token. The evaluation and the study sample it with
+future token by token. The benchmark and the study sample it with
 temperature 1 and top-p 1. Its code is the `WindFM/` git submodule; the
 weights are downloaded from Hugging Face (`NeoQuasar/WindFM`,
 `NeoQuasar/WindFM-Tokenizer`) and used as published, except where design B
@@ -313,7 +324,7 @@ Forecasting. arXiv:2509.06311.
 13 turbine models, of which the study's three farms use the Siemens SWT-2.3-VS-82
 (Hill of Towie), the Senvion MM92 (Kelmarsh) and the Senvion MM82
 (Penmanshiel). Their curves are the "library curve" of the forecast-driven
-baseline and of the app-eligible variants. Each power curve is labelled with
+baseline and of the variants for an unseen farm. Each power curve is labelled with
 where it comes from (`power_curve_type` in `data/turbine_specs.json`):
 
 | Manufacturer | Model | Rated Power | Rotor | Hub Height | Power curve |
@@ -355,7 +366,7 @@ Power is zero below cut-in and above cut-out. Sources, licences, retrieval
 dates and the rules used to set cut-in and rated speeds are in
 `data/power_curves/README.md`.
 
-## Reproducing the evaluation
+## Reproduce the benchmark
 
 `python scripts/download_data.py` puts the wind-farm files from Zenodo in
 `data/<farm>/raw/` under their published names (git-ignored).
@@ -369,7 +380,7 @@ python scripts/benchmark_measured_history.py --datasets hill_of_towie --n_sample
     --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device mps \
     --output_dir outputs/benchmark/baselines_hot2020
 
-# The app's pipeline on the same windows (one Open-Meteo archive request, cached)
+# WindFM on a history built from weather, same windows (one Open-Meteo archive request, cached)
 python scripts/benchmark_weather_history.py --output_dir outputs/benchmark/weather_history_hot2020
 ```
 
@@ -378,10 +389,11 @@ WindFM run in `outputs/benchmark/baselines_hot2020/` was started through a
 helper that fed `benchmark_measured_history.py` the same hourly tables from pickles; its
 `provenance.json` records how. The full list,
 including the seed re-runs, the Kelmarsh and Penmanshiel runs (about
-10 min each), the issued-forecast baseline and the pooled evaluation, is in
-[docs/benchmark.md](docs/benchmark.md#reproduce).
+10 min each), the issued-forecast baseline and the pooled results, is in
+[docs/benchmark.md](docs/benchmark.md#reproduce); `make benchmark` runs it
+(`make -n benchmark` prints it).
 `python scripts/check_doc_numbers.py` checks that every number this README
-and docs/benchmark.md quote for the new farms and the pooled evaluation
+and docs/benchmark.md quote for the new farms and the pooled results
 comes from a stored result file or is a setting of the protocol.
 
 ## Reproduce the study
@@ -416,7 +428,7 @@ them). Validation scores use the analysed weather and are optimistic; the
 for s in validation test test_dense confirmation confirmation_dense; do
     python scripts/study_baselines.py --split $s          # the six baselines, into the prediction store
 done
-python scripts/study_design_a.py                         # design A: 3 configurations, the no-history and app variants (1-2 h on 18 CPU cores)
+python scripts/study_design_a.py                         # design A: 3 configurations, the no-history and unseen-farm variants (1-2 h on 18 CPU cores)
 python scripts/study_design_a.py --freeze                # outputs/study/frozen/A.json; committing it freezes A
 for s in test confirmation test_dense confirmation_dense; do
     python scripts/study_design_a.py --predict $s         # the frozen models' predictions (not scored)
@@ -425,14 +437,14 @@ python scripts/study_published_windfm.py --device mps    # published WindFM on t
 python scripts/study_design_b.py --check_sampler         # design B's cached sampler against the published one (about 6 min on MPS)
 python scripts/study_design_b.py --train                 # design B: B1-B3 fine-tuned from the published weights (about 1 h on MPS)
 python scripts/study_design_b.py --validate              # 2023 validation, choice, untouched and shuffled-forecast runs (about 3 h)
-python scripts/study_design_b.py --app                   # the app-eligible variant, leave one farm out (about 1.5 h)
+python scripts/study_design_b.py --app                   # the variant for an unseen farm, leave one farm out (about 1.5 h)
 python scripts/study_design_b.py --freeze                # outputs/study/frozen/B.json; committing it freezes B
 for s in test confirmation test_dense confirmation_dense; do
     python scripts/study_design_b.py --predict $s         # the frozen models' predictions (not scored; about 1.3 h in all)
 done
 python scripts/study_design_c.py --train                 # design C: C1-C3 trained from scratch (about 1.5 h on 8 CPU threads)
 python scripts/study_design_c.py --validate              # 2023 validation, choice, shuffled-history and shuffled-forecast runs, loss by epoch
-python scripts/study_design_c.py --app                   # the app-eligible variant, leave one farm out (about 30 min)
+python scripts/study_design_c.py --app                   # the variant for an unseen farm, leave one farm out (about 30 min)
 python scripts/study_design_c.py --freeze                # outputs/study/frozen/C.json; committing it freezes C
 for s in test confirmation test_dense confirmation_dense; do
     python scripts/study_design_c.py --predict $s         # the frozen models' predictions (not scored)
@@ -453,32 +465,44 @@ Predictions are stored per method and split under
 models under `models/study/`, both git-ignored; their MD5s are in the JSON
 files under `outputs/study/`. Every script uses seed 0. The design B steps
 use MPS (`--device`; one MPS process at a time); design C runs on the CPU.
+The [`Makefile`](Makefile) has these steps as targets, from `download` to
+`tables`; `make score` refuses to start unless `outputs/study/frozen/A.json`,
+`B.json` and `C.json` exist.
 
-## Project structure
+## Repository map
+
+Two pieces of work share one data pipeline: the benchmark of published WindFM
+([docs/benchmark.md](docs/benchmark.md)) and the pre-registered study of
+designs A, B and C ([docs/study_protocol.md](docs/study_protocol.md),
+[docs/study.md](docs/study.md)). The [`Makefile`](Makefile) has the commands
+of [Reproduce the benchmark](#reproduce-the-benchmark) and
+[Reproduce the study](#reproduce-the-study) as targets; `make -n <target>`
+prints a target's commands without running them.
+
+### Benchmark of published WindFM
+
+```
+windsight/
+├── docs/benchmark.md                   # Method, every result table, caveats
+├── scripts/
+│   ├── benchmark_measured_history.py   # WindFM on measured history against naive baselines
+│   ├── benchmark_weather_history.py    # WindFM on a history built from weather
+│   ├── benchmark_issued_forecast.py    # Issued weather forecast through the power curve
+│   ├── benchmark_robustness.py         # Skill across sampling seeds and bootstrap block lengths
+│   ├── benchmark_pooled.py             # All scored farms pooled: errors, skill, farm counts
+│   └── benchmark_tables.py             # Result tables of docs/benchmark.md from a measured-history file
+├── src/benchmark/weather_history.py    # The removed web app's forecast steps, run by benchmark_weather_history.py
+└── outputs/benchmark/                  # Result files, each with the command that made it
+```
+
+### The study
 
 ```
 windsight/
 ├── docs/
-│   ├── study_protocol.md         # Pre-registered protocol of the study, with its dated amendments
-│   ├── study.md                  # The study's results: test, breakdowns, what they show, validation
-│   ├── benchmark.md             # The earlier evaluation: method, every result table, caveats
-│   └── data.md                   # Wind-farm data, weather, hourly tables, window index, storage layout
-├── src/
-│   ├── study/                    # Study inputs with leakage guards, baselines, prediction store and score-once guard, recalibration, design B's model and cached sampler (windfm_b.py), design C's transformer (transformer_c.py)
-│   ├── data/study.py             # The study's files, farms, splits, origin rule, data paths and provenance records
-│   ├── data/*_loader.py, scada.py  # SCADA loaders (Hill of Towie, Kelmarsh and Penmanshiel, La Haute Borne), 10-minute records to hours
-│   ├── data/turbine_db.py        # Turbine specs and power-curve lookup
-│   ├── weather/open_meteo.py     # Open-Meteo answers to hub-height wind, direction, air density
-│   ├── evaluation/               # Metrics, block bootstrap, naive baselines
-│   ├── models/windfm_wrapper.py  # Loading and sampling the published WindFM, device choice
-│   ├── data/power_curve.py       # Wind through a turbine's power curve, physical limits
-│   └── benchmark/weather_history.py  # WindFM on a history built from weather (benchmark_weather_history.py)
+│   ├── study_protocol.md         # Pre-registered protocol, with its dated amendments and changes
+│   └── study.md                  # The study's results: test, breakdowns, what they show, validation
 ├── scripts/
-│   ├── download_data.py          # The study's wind-farm files from Zenodo, MD5-checked
-│   ├── fetch_weather.py          # Open-Meteo ECMWF IFS analysis and issued runs for the study, cached
-│   ├── build_hourly_tables.py    # Multi-year hourly SCADA tables per farm
-│   ├── build_windows.py          # Window index of the study (farm, turbine, origin, split, issued run)
-│   ├── check_study_data.py       # Power and direction against the analysed weather
 │   ├── study_baselines.py        # The study's baselines into the prediction store
 │   ├── study_design_a.py         # Design A: training, choice, freeze, predictions
 │   ├── study_design_b.py         # Design B: sampler check, fine-tuning, choice, freeze, predictions
@@ -486,25 +510,40 @@ windsight/
 │   ├── study_published_windfm.py # Published WindFM on the study's test and confirmation windows
 │   ├── study_score.py            # The study's scorer: errors, skill, block bootstrap, calibration, recalibration
 │   ├── study_score_once.py       # The one scoring of the 2024 and 2025 windows, its plan and the protocol's rules
-│   ├── study_tables.py           # Tables of docs/study.md from outputs/study/
-│   ├── benchmark_measured_history.py               # Earlier evaluation: WindFM on measured history vs naive baselines
-│   ├── benchmark_weather_history.py           # Earlier evaluation: the app pipeline, history built from weather
-│   ├── benchmark_issued_forecast.py           # Earlier evaluation: issued weather forecast through the power curve
-│   ├── benchmark_robustness.py       # Skill across sampling seeds and bootstrap block lengths
-│   ├── benchmark_pooled.py      # All scored farms pooled: errors, skill, farm counts
-│   ├── benchmark_tables.py      # Result tables of docs/benchmark.md from a benchmark_measured_history.py file
+│   └── study_tables.py           # Tables of docs/study.md from outputs/study/
+├── src/study/                    # Study inputs with leakage guards, baselines, prediction store and score-once guard, recalibration, design B's model and cached sampler (windfm_b.py), design C's transformer (transformer_c.py)
+└── outputs/study/                # Reports and provenance of the study's steps; frozen/<design>.json; scores_<run>.json
+```
+
+### Data pipeline and shared code
+
+```
+windsight/
+├── docs/data.md                  # Wind-farm data, weather, hourly tables, window index, storage layout
+├── scripts/
+│   ├── download_data.py          # The wind-farm files from Zenodo, MD5-checked
+│   ├── fetch_weather.py          # Open-Meteo ECMWF IFS analysis and issued runs for the study, cached
+│   ├── build_hourly_tables.py    # Multi-year hourly SCADA tables per farm
+│   ├── build_windows.py          # Window index of the study (farm, turbine, origin, split, issued run)
+│   ├── check_study_data.py       # Power and direction against the analysed weather
 │   ├── fit_power_curve.py        # Method-of-bins curve fit (Hill of Towie; the new farms via benchmark_issued_forecast.py)
-│   ├── farm_data_coverage.py     # Hours present and evaluation windows per farm
+│   ├── farm_data_coverage.py     # Hours present and benchmark windows per farm
 │   ├── probe_forecast_archive.py # Archived weather forecasts on Open-Meteo per farm
 │   ├── check_la_haute_borne.py   # Timestamp and gap checks of the La Haute Borne files
 │   └── check_doc_numbers.py      # Numbers of the checked doc passages traced to the stored results
-├── outputs/
-│   ├── study/                    # Reports and provenance of the study's steps; frozen/<design>.json
-│   └── benchmark/                # Result files of the earlier evaluation, each with its command
-├── tests/                        # Test suite on synthetic data and fakes
+├── src/
+│   ├── data/study.py             # The study's files, farms, splits, origin rule, data paths and provenance records
+│   ├── data/*_loader.py, scada.py  # SCADA loaders (Hill of Towie, Kelmarsh and Penmanshiel, La Haute Borne), 10-minute records to hours
+│   ├── data/turbine_db.py        # Turbine specs and power-curve lookup
+│   ├── data/power_curve.py       # Wind through a turbine's power curve, physical limits
+│   ├── weather/open_meteo.py     # Open-Meteo answers to hub-height wind, direction, air density
+│   ├── evaluation/               # Metrics, block bootstrap, naive baselines (benchmark and study)
+│   └── models/windfm_wrapper.py  # Loading and sampling the published WindFM, device choice
 ├── data/turbine_specs.json       # 13 turbine specs, curve type and source per turbine
 ├── data/power_curves/            # Vendored oedb curves (ODbL-1.0) and source notes
+├── tests/                        # Test suite on synthetic data and fakes
 ├── WindFM/                       # WindFM model code (git submodule)
+├── Makefile                      # The reproduce commands as make targets; make test, make check
 ├── requirements.txt              # Python dependencies; requirements-lock.txt pins the study's versions
 └── requirements-dev.txt          # Test dependency (pytest)
 ```
@@ -520,7 +559,7 @@ directories:
 | What | Where | In git | Made by |
 |---|---|---|---|
 | Wind-farm SCADA files, as published | `data/<farm>/raw/` | no | `scripts/download_data.py` (Zenodo, MD5-checked); La Haute Borne by hand ([docs/data.md](docs/data.md#sources-versions-licences-and-checksums)) |
-| Hourly tables of the earlier evaluation | `data/<farm>/processed/eval.parquet`, `reference.parquet` | no | the loaders in `src/data/` |
+| Hourly tables of the benchmark | `data/<farm>/processed/eval.parquet`, `reference.parquet` | no | the loaders in `src/data/` |
 | Hourly tables of the study | `data/<farm>/processed/study_hourly.parquet` | no | `scripts/build_hourly_tables.py` |
 | Weather cache: every Open-Meteo answer | `data/open_meteo/raw/` | no | `scripts/fetch_weather.py`, `benchmark_weather_history.py`, `benchmark_issued_forecast.py` |
 | Window index | `data/study/processed/windows.parquet` | no | `scripts/build_windows.py` |
@@ -529,7 +568,7 @@ directories:
 | Trained models of the study | `models/study/<design>/` | no | `scripts/study_design_a.py`, `scripts/study_design_b.py`, `scripts/study_design_c.py` |
 | Turbine specs and power curves | `data/turbine_specs.json`, `data/power_curves/` | yes | written here; oedb curves vendored |
 | Reports, scores and frozen configurations of the study | `outputs/study/` | yes | the study's scripts |
-| Results of the earlier evaluation | `outputs/benchmark/` | yes | the evaluation scripts |
+| Results of the benchmark | `outputs/benchmark/` | yes | `scripts/benchmark_*.py`, `fit_power_curve.py` and the farm-data checks |
 
 The files in git under `outputs/` record the MD5 of the git-ignored files
 they were made from or describe, so a rebuilt file can be checked against
@@ -542,10 +581,10 @@ full layout, with what each file holds, is in
 
 | Dataset | Turbines | Location | Source | Used here |
 |---------|----------|----------|--------|-----------|
-| Hill of Towie | 21 × Siemens SWT-2.3-VS-82 | Scotland | Zenodo record 22662930 (CC-BY-4.0) | Evaluation (2020), baselines and power-curve fit (2019); study 2017–2025 |
-| Kelmarsh | 6 × Senvion MM92 | England | Zenodo record 16807551 (CC-BY-4.0) | Evaluation of WindFM on measured history (2024), baselines (2023); study 2017–2024 |
+| Hill of Towie | 21 × Siemens SWT-2.3-VS-82 | Scotland | Zenodo record 22662930 (CC-BY-4.0) | Benchmark (2020), baselines and power-curve fit (2019); study 2017–2025 |
+| Kelmarsh | 6 × Senvion MM92 | England | Zenodo record 16807551 (CC-BY-4.0) | Benchmark of WindFM on measured history (2024), baselines (2023); study 2017–2024 |
 | Penmanshiel | 14 × Senvion MM82 | Scotland | Zenodo record 16807304 (CC-BY-4.0) | As Kelmarsh, turbines T11–T15 only (the only ones with 2024 data); study 2017–2024, T01–T10 in training only |
-| La Haute Borne | 4 × Senvion MM82 | France | Mendeley Data vmyg4yp3s8 v2 (CC-BY-4.0) | Loader only: the published files are filtered and lack direction and temperature, so no evaluation window qualifies |
+| La Haute Borne | 4 × Senvion MM82 | France | Mendeley Data vmyg4yp3s8 v2 (CC-BY-4.0) | Loader only: the published files are filtered and lack direction and temperature, so no benchmark window qualifies |
 
 None of these datasets is included in the repository. Versions, checksums,
 years and coverage are in [docs/data.md](docs/data.md).
