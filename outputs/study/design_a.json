@@ -1,0 +1,391 @@
+{
+ "command": "python scripts/study_design_a.py",
+ "git_commit": "185f75a7caa677ca6ff157febdb0b7752f839c1c",
+ "git_dirty": false,
+ "inputs_md5": {
+  "data/study/processed/windows.parquet": "a960f401e4db69661d7fa418cd9bb883",
+  "data/hill_of_towie/processed/study_hourly.parquet": "6e63748f84636dc8549877ac38a67cbd",
+  "data/kelmarsh/processed/study_hourly.parquet": "d86ad352f7ff32e160b5053a6ba3f720",
+  "data/penmanshiel/processed/study_hourly.parquet": "f791287a34454dcd640adc8ea8b464ec",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2017.json": "b602dfc98f0e26f0dfdfb0027da18b86",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2018.json": "502645c9317600ba9e28eb70e4196a42",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2019.json": "9132f188a574e4b369350b5c1d935911",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2020.json": "cbc1af64023c48cdba579d90ff94b5a1",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2021.json": "9c73660ee3259fa722405e3b2deede99",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2022.json": "17220d69a4f3ddb0cc894fc9ade423b9",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2023.json": "6502cb93ddbb77012b07778b6786e25a",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2017.json": "bf3e872a76b9db13cb3ee8922f330abf",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2018.json": "abd0d66566a8dd1102ba25f259e6f2f2",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2019.json": "d3bef202b5847ad9d5e4503e6638c461",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2020.json": "0378dbd5138020db52c4aa379f3a2b86",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2021.json": "6f0027028a5ed82c7806d09f92ededb5",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2022.json": "1fffaf091c41f963c84b373a68476d14",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2023.json": "4a88ad27a0ff93c2e634373bc9dfd947",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2017.json": "087d78093e2b6494d92b2a3f8da31171",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2018.json": "381c9e8dada048e8767357c24e21d7f8",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2019.json": "1069aa4e53194d4ccb0142a59cce75ea",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2020.json": "c4e4897d7a1666c3ae51355f3481decb",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2021.json": "1d628debae0e8799c3e207e6a1c89d53",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2022.json": "8fbc3291ca6a149d279ab0ac0918bc5d",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2023.json": "9e9c9638906ecdcdbc5b4fe1cb81795a"
+ },
+ "outputs_md5": {
+  "models/study/A/A1.pkl": "da7e0ca33f426584c800fee099803cee",
+  "models/study/A/A2.pkl": "9d2bb917462916d60a49f5c30186440f",
+  "models/study/A/A3.pkl": "73e42387e14ef8b865db12101775b988",
+  "models/study/A/A_no_history.pkl": "fa12ee334155437436a9756517421b96",
+  "models/study/A/A_app_without_hill_of_towie.pkl": "5495072c2820974f21f22c45888d39f8",
+  "models/study/A/A_app_without_kelmarsh.pkl": "c320fdfa06e7e9bff565c4501ec4d5c8",
+  "models/study/A/A_app_without_penmanshiel.pkl": "c0cf592a5fad0b62e66b54fdbd6f9140"
+ },
+ "sklearn": "1.9.1",
+ "seed": 0,
+ "wall_time_seconds": 7657,
+ "configs": {
+  "A1": {
+   "max_iter": 300,
+   "learning_rate": 0.1,
+   "max_leaf_nodes": 31,
+   "min_samples_leaf": 200,
+   "l2_regularization": 0.0
+  },
+  "A2": {
+   "max_iter": 600,
+   "learning_rate": 0.05,
+   "max_leaf_nodes": 63,
+   "min_samples_leaf": 500,
+   "l2_regularization": 1.0
+  },
+  "A3": {
+   "max_iter": 300,
+   "learning_rate": 0.1,
+   "max_leaf_nodes": 15,
+   "min_samples_leaf": 2000,
+   "l2_regularization": 1.0
+  }
+ },
+ "train_rows": 4000000,
+ "variants": {
+  "full": [
+   "wind_speed",
+   "dir_sin",
+   "dir_cos",
+   "shear",
+   "density",
+   "curve_-3h",
+   "curve_-2h",
+   "curve_-1h",
+   "curve_+0h",
+   "curve_+1h",
+   "curve_+2h",
+   "curve_+3h",
+   "lead",
+   "hour",
+   "month",
+   "last_power",
+   "mean_power_24h",
+   "forecast_bias",
+   "turbine"
+  ],
+  "no_history": [
+   "wind_speed",
+   "dir_sin",
+   "dir_cos",
+   "shear",
+   "density",
+   "curve_-3h",
+   "curve_-2h",
+   "curve_-1h",
+   "curve_+0h",
+   "curve_+1h",
+   "curve_+2h",
+   "curve_+3h",
+   "lead",
+   "hour",
+   "month",
+   "turbine"
+  ],
+  "app": [
+   "wind_speed",
+   "dir_sin",
+   "dir_cos",
+   "shear",
+   "density",
+   "curve_-3h",
+   "curve_-2h",
+   "curve_-1h",
+   "curve_+0h",
+   "curve_+1h",
+   "curve_+2h",
+   "curve_+3h",
+   "lead",
+   "hour",
+   "month"
+  ]
+ },
+ "turbines": [
+  "hill_of_towie/T01",
+  "hill_of_towie/T02",
+  "hill_of_towie/T03",
+  "hill_of_towie/T04",
+  "hill_of_towie/T05",
+  "hill_of_towie/T06",
+  "hill_of_towie/T07",
+  "hill_of_towie/T08",
+  "hill_of_towie/T09",
+  "hill_of_towie/T10",
+  "hill_of_towie/T11",
+  "hill_of_towie/T12",
+  "hill_of_towie/T13",
+  "hill_of_towie/T14",
+  "hill_of_towie/T15",
+  "hill_of_towie/T16",
+  "hill_of_towie/T17",
+  "hill_of_towie/T18",
+  "hill_of_towie/T19",
+  "hill_of_towie/T20",
+  "hill_of_towie/T21",
+  "kelmarsh/KWF1",
+  "kelmarsh/KWF2",
+  "kelmarsh/KWF3",
+  "kelmarsh/KWF4",
+  "kelmarsh/KWF5",
+  "kelmarsh/KWF6",
+  "penmanshiel/T01",
+  "penmanshiel/T02",
+  "penmanshiel/T04",
+  "penmanshiel/T05",
+  "penmanshiel/T06",
+  "penmanshiel/T07",
+  "penmanshiel/T08",
+  "penmanshiel/T09",
+  "penmanshiel/T10",
+  "penmanshiel/T11",
+  "penmanshiel/T12",
+  "penmanshiel/T13",
+  "penmanshiel/T14",
+  "penmanshiel/T15"
+ ],
+ "fits": {
+  "A1": {
+   "train_windows": 65036,
+   "train_rows": 4000000,
+   "seconds": 628
+  },
+  "A2": {
+   "train_windows": 65036,
+   "train_rows": 4000000,
+   "seconds": 1458
+  },
+  "A3": {
+   "train_windows": 65036,
+   "train_rows": 4000000,
+   "seconds": 580
+  },
+  "A_no_history": {
+   "train_windows": 65036,
+   "train_rows": 4000000,
+   "seconds": 1391
+  },
+  "A_app_without_hill_of_towie": {
+   "train_windows": 30527,
+   "train_rows": 4000000,
+   "seconds": 1337
+  },
+  "A_app_without_kelmarsh": {
+   "train_windows": 55446,
+   "train_rows": 4000000,
+   "seconds": 1213
+  },
+  "A_app_without_penmanshiel": {
+   "train_windows": 44099,
+   "train_rows": 4000000,
+   "seconds": 872
+  }
+ },
+ "validation": {
+  "A1": {
+   "hours_with_crossing_quantiles": 0.9310110389166935,
+   "quantiles_below_0": 0.016237550185646456,
+   "quantiles_above_rated": 0.006341337363075791
+  },
+  "A2": {
+   "hours_with_crossing_quantiles": 0.8527733875767066,
+   "quantiles_below_0": 0.017133305246315955,
+   "quantiles_above_rated": 0.004939746415824441
+  },
+  "A3": {
+   "hours_with_crossing_quantiles": 0.9044862976946566,
+   "quantiles_below_0": 0.016544479155273968,
+   "quantiles_above_rated": 0.007222939801870996
+  },
+  "A_no_history": {
+   "hours_with_crossing_quantiles": 0.8448417576413889,
+   "quantiles_below_0": 0.016709432616575242,
+   "quantiles_above_rated": 0.0048312429814548665
+  },
+  "A_app": {
+   "hill_of_towie": {
+    "hours_with_crossing_quantiles": 0.9604957713936964,
+    "quantiles_below_0": 0.019029779973277716,
+    "quantiles_above_rated": 0.0003923927150803466
+   },
+   "kelmarsh": {
+    "hours_with_crossing_quantiles": 0.7453419199146954,
+    "quantiles_below_0": 0.0057904779627324056,
+    "quantiles_above_rated": 0.0019908344816076725
+   },
+   "penmanshiel": {
+    "hours_with_crossing_quantiles": 0.7925963568749803,
+    "quantiles_below_0": 0.028319267725899794,
+    "quantiles_above_rated": 0.0024131722423198962
+   }
+  }
+ },
+ "choice": {
+  "by": "farm-averaged MAE over hours 1-24 on the 2023 validation windows",
+  "mae_24h_farm_average_pct_rated": {
+   "A1": 8.958616491317507,
+   "A2": 8.750637632059831,
+   "A3": 9.267448806560331
+  },
+  "chosen": "A2"
+ },
+ "band_width_5_95_pct_rated_by_lead_day": {
+  "A1": {
+   "1": 44.37598413716059,
+   "2": 44.17358886341492,
+   "3": 44.028116929299195,
+   "4": 44.14647727349503,
+   "5": 44.21152493968142,
+   "6": 44.301416141928854,
+   "7": 44.47546972102456
+  },
+  "A2": {
+   "1": 43.156527947949606,
+   "2": 43.0188236014503,
+   "3": 42.92172472127697,
+   "4": 43.03158065800926,
+   "5": 43.08166493410439,
+   "6": 43.16861071111952,
+   "7": 43.438773402943184
+  },
+  "A3": {
+   "1": 44.601214852135534,
+   "2": 44.45009634645242,
+   "3": 44.34661052029437,
+   "4": 44.45993865070119,
+   "5": 44.513510782789716,
+   "6": 44.59538121233561,
+   "7": 44.84892068484417
+  },
+  "A_no_history": {
+   "1": 43.2830231693053,
+   "2": 43.12377730984222,
+   "3": 43.00597020341564,
+   "4": 43.109055243805265,
+   "5": 43.16400275641854,
+   "6": 43.24725508437401,
+   "7": 43.524184557457694
+  },
+  "A_app": {
+   "1": 43.065030871044605,
+   "2": 42.81581694716979,
+   "3": 42.69126219117447,
+   "4": 42.8565985084411,
+   "5": 42.895791612006235,
+   "6": 42.95957302454824,
+   "7": 43.04052508574265
+  }
+ },
+ "curtailment_hill_of_towie_2023": {
+  "A2": {
+   "Q1": {
+    "n_windows": 1582,
+    "mae": 14.54831046585889,
+    "mean_error": -5.908415648070462
+   },
+   "Q2": {
+    "n_windows": 1785,
+    "mae": 6.995577789799427,
+    "mean_error": -0.480496236963603
+   },
+   "Q3": {
+    "n_windows": 1526,
+    "mae": 8.37594943193983,
+    "mean_error": -0.4617020931392261
+   },
+   "Q4": {
+    "n_windows": 1661,
+    "mae": 8.801900076093418,
+    "mean_error": 0.18879164654687883
+   }
+  },
+  "A_no_history": {
+   "Q1": {
+    "n_windows": 1582,
+    "mae": 15.154489308953911,
+    "mean_error": -6.81426812253373
+   },
+   "Q2": {
+    "n_windows": 1785,
+    "mae": 7.0551916925431915,
+    "mean_error": -0.6017090528528456
+   },
+   "Q3": {
+    "n_windows": 1526,
+    "mae": 8.458518239665468,
+    "mean_error": -0.6129084464768355
+   },
+   "Q4": {
+    "n_windows": 1661,
+    "mae": 8.886795564058922,
+    "mean_error": 0.27906246017731196
+   }
+  },
+  "persistence": {
+   "Q1": {
+    "n_windows": 1582,
+    "mae": 20.901532782512948,
+    "mean_error": 0.6034820496683868
+   },
+   "Q2": {
+    "n_windows": 1785,
+    "mae": 12.446249697726143,
+    "mean_error": 0.4131741093585566
+   },
+   "Q3": {
+    "n_windows": 1526,
+    "mae": 17.284440040121396,
+    "mean_error": 0.9147088604107839
+   },
+   "Q4": {
+    "n_windows": 1661,
+    "mae": 21.849458334695168,
+    "mean_error": 0.28842266099875175
+   }
+  },
+  "nwp_fitted": {
+   "Q1": {
+    "n_windows": 1582,
+    "mae": 16.514099006491488,
+    "mean_error": -6.444547605171767
+   },
+   "Q2": {
+    "n_windows": 1785,
+    "mae": 8.769607549167338,
+    "mean_error": -1.9849218395404635
+   },
+   "Q3": {
+    "n_windows": 1526,
+    "mae": 10.213037199713066,
+    "mean_error": -1.3350998154589564
+   },
+   "Q4": {
+    "n_windows": 1661,
+    "mae": 11.697202227531246,
+    "mean_error": 1.3859629710727206
+   }
+  }
+ }
+}
