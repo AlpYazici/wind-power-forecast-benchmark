@@ -169,7 +169,7 @@ def check_stored(farms: dict, seed: int) -> None:
         hot = farms["hill_of_towie"]
         app = [hot["app_results"][h]["methods"]["windfm_app_clip"] for h in hot["app_results"]]
         published = [*et.tables(hot["results"], hot["rated_mw"]),
-                     "| **App, no forecast-hour weather** | "
+                     "| **WindFM, weather history (clipped)** | "
                      + " | ".join(f"**{a['mae']:.3f} ({a['mae_pct_rated']:.1f}%)**" for a in app) + " |"]
         doc = (PROJECT_ROOT / "docs" / "benchmark.md").read_text()
         for text in published:

@@ -17,7 +17,7 @@ from pathlib import Path
 
 METHOD_NAMES = {  # result key -> row name in the tables of docs/benchmark.md
     "windfm": "WindFM, measured history",
-    "windfm_app_clip": "App, no forecast-hour weather",
+    "windfm_app_clip": "WindFM, weather history (clipped)",
     "persistence": "persistence",
     "climatology": "climatology",
     "climatology_median": "climatology (median)",

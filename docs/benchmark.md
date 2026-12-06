@@ -1,4 +1,4 @@
-# Evaluation: WindFM against naive baselines
+# Benchmark: published WindFM against naive baselines and an issued forecast
 
 This page scores WindFM's zero-shot forecasts and four naive forecasts on the
 same forecast windows. The first and largest dataset is the Hill of Towie
@@ -9,16 +9,18 @@ in [Two more farms](#two-more-farms-kelmarsh-and-penmanshiel-2024); it does
 not confirm WindFM's advantage over persistence. On those two farms an
 issued weather forecast put through the power curve beats WindFM on MAE
 and RMSE at every horizon
-([below](#an-issued-weather-forecast-and-the-app-pipeline-at-kelmarsh-and-penmanshiel)).
+([below](#an-issued-weather-forecast-and-windfm-on-weather-history-at-kelmarsh-and-penmanshiel)).
 [All farms pooled](#all-farms-pooled) combines the three farms; a fourth,
 La Haute Borne, could not be scored.
 
-*The app* on this page is WindSight's former web app, which forecast a
-turbine's power at any location from Open-Meteo weather. It has since been
-removed from the repository; its forecast steps stay in
-`src/benchmark/weather_history.py`, so the backtest of
-[The app's own pipeline](#the-apps-own-pipeline-against-measured-output) can
-be rerun.
+*WindFM on a history built from weather* is the forecast of WindSight's
+former web app, which charted a turbine's power at any location from
+Open-Meteo weather. The app has been removed from the repository; the
+forecast's steps stay in `src/benchmark/weather_history.py`, so
+[its benchmark](#windfm-on-a-history-built-from-weather) can be rerun. The
+result files keep the app's name in their method keys (`windfm_app`,
+`windfm_app_clip`, `windfm_app_n30`), and the scripts keep it in three
+options (`--app`, `--app_results`, `--app_samples`).
 
 ## Result
 
@@ -38,13 +40,13 @@ be rerun.
   (168 h) of the measured hours. With 50 samples, a perfectly calibrated band
   would cover about 86.5% (see Caveats).
 
-- **The app's own pipeline** (history built from weather, not measured): no
+- **WindFM on a history built from weather** (not measured): no
   significant MAE difference from WindFM on measured history (skill +0.02,
   95% CI −0.04 to +0.07 at 24 h), with a power curve fitted to this farm's
   2019 SCADA and archive weather as history. Its 24 h advantage over
   persistence is not robust: pooled over two sampling seeds it is a tie.
   Its bands hold only 71–73% of the measured hours. See
-  [The app's own pipeline](#the-apps-own-pipeline-against-measured-output).
+  [WindFM on a history built from weather](#windfm-on-a-history-built-from-weather).
 
 <!-- check_doc_numbers: start -->
 - **Two more farms** (Kelmarsh 51 windows, Penmanshiel 45 windows, 2024):
@@ -62,10 +64,10 @@ be rerun.
   rating, against 15.9% and 20.7% for WindFM on the same windows. WindFM
   **loses to it on MAE and RMSE at every horizon** up to 168 h (24 h MAE
   skill −0.50 and −0.47). On CRPS it ties in 12 of the 16 comparisons
-  (two farms, two curves, four horizons) and loses in 4. The app's own
-  pipeline had a higher MAE than WindFM on measured history at Kelmarsh at
-  every horizon and at Penmanshiel at 72 h. See
-  [An issued weather forecast](#an-issued-weather-forecast-and-the-app-pipeline-at-kelmarsh-and-penmanshiel).
+  (two farms, two curves, four horizons) and loses in 4. WindFM on a
+  history built from weather had a higher MAE than WindFM on measured
+  history at Kelmarsh at every horizon and at Penmanshiel at 72 h. See
+  [An issued weather forecast](#an-issued-weather-forecast-and-windfm-on-weather-history-at-kelmarsh-and-penmanshiel).
 
 - **All farms pooled** (312 windows, 69% of them Hill of Towie's): pooled
   by window, WindFM beats persistence on MAE at every horizon. With each
@@ -95,9 +97,9 @@ last hour (2020-01-01 00:00) comes before the first forecast origin
 
 **What WindFM sees.** WindFM gets the turbine's own measured history: 240 h of
 wind speed, yaw position (used as a wind-direction proxy), power, air density,
-temperature and a constant pressure. The app instead gives WindFM power
-derived from weather data. These numbers therefore describe WindFM continuing
-measured SCADA, not the accuracy of the app's chart.
+temperature and a constant pressure. These numbers describe WindFM
+continuing measured SCADA; a history derived from weather is scored in
+[WindFM on a history built from weather](#windfm-on-a-history-built-from-weather).
 
 **Windows.** Each turbine *k* (0 to 20) gets forecast origins at
 2020-01-01 00:00 UTC + 240 h + round(*k* × 720 / 21) h + *j* × 720 h.
@@ -116,7 +118,7 @@ hours have the same distribution as a shorter run.
 
 | Method | Forecast for hours 1..h after the origin |
 |---|---|
-| WindFM | Median of the 50 samples (the statistic the app plots as P50, from its own 30 samples by default). |
+| WindFM | Median of the 50 samples. |
 | persistence | Last measured hourly power before the origin, repeated. |
 | climatology | The turbine's mean hourly power over all of 2019 (0.47 to 0.82 MW across turbines). |
 | climatology (median) | The median of the same 2019 hours. A constant forecast has its lowest MAE at the median. |
@@ -203,9 +205,9 @@ percentile of the turbine's 2019 hours.
 
 ## Caveats
 
-- **Measured history, not the app.** WindFM's input here is measured SCADA.
-  The app's weather-derived input is tested in
-  [The app's own pipeline](#the-apps-own-pipeline-against-measured-output).
+- **Measured history.** WindFM's input here is measured SCADA. A history
+  built from weather is tested in
+  [WindFM on a history built from weather](#windfm-on-a-history-built-from-weather).
 - **Band coverage with 50 samples.** The bands are `np.percentile` of 50
   samples. Even a perfectly calibrated forecast would show 86.5% coverage
   for the 5–95% band and 48.0% for the 25–75% band: 0.9 × 49/51 and
@@ -236,13 +238,14 @@ percentile of the turbine's 2019 hours.
   3.12, torch 2.13, pandas 3.0.5), not from a fresh install of
   `requirements.txt`. See `provenance.json`.
 
-## The app's own pipeline against measured output
+## WindFM on a history built from weather
 
-Everything above gives WindFM the turbine's measured history. The app never
-has measured power. It takes 10 days of Open-Meteo weather, turns hub-height
-wind into power with the turbine's power curve and lets WindFM continue that
-synthetic series. [`scripts/benchmark_weather_history.py`](../scripts/benchmark_weather_history.py) runs
-that pipeline for past forecast origins on the same 216 windows and scores it
+Everything above gives WindFM the turbine's measured history. This forecast
+uses no measured power: it takes 10 days of Open-Meteo weather, turns
+hub-height wind into power with the turbine's power curve and lets WindFM
+continue that synthetic series, as the former web app did.
+[`scripts/benchmark_weather_history.py`](../scripts/benchmark_weather_history.py)
+runs it for past forecast origins on the same 216 windows and scores it
 against the measured output.
 Raw numbers: [`outputs/benchmark/weather_history_hot2020/`](../outputs/benchmark/weather_history_hot2020/).
 
@@ -264,11 +267,11 @@ Raw numbers: [`outputs/benchmark/weather_history_hot2020/`](../outputs/benchmark
   and a calibrated 50-sample band would hold about 86.5%. The band is 0.2 to
   0.3 MW narrower. The 25–75% band holds 39–41%, against about 48% if
   calibrated.
-- **The band the app shows is too narrow.** With its default 30 samples and
-  its post-processing, the app's 5–95% band held 71–73% of measured hours. A
-  calibrated 30-sample band would hold about 84%.
-- **Against the naive baselines.** This is the app without weather of the
-  forecast hours (clipping only, see Methods):
+- **The band of the web app's settings is too narrow.** With 30 samples
+  and the cut-in/cut-out step, the 5–95% band held 71–73% of measured
+  hours. A calibrated 30-sample band would hold about 84%.
+- **Against the naive baselines.** This is the clipped forecast, which
+  uses no weather of the forecast hours (see Methods):
   - It beats persistence from 48 h on (19% lower MAE at 168 h). At 24 h its
     MAE is 9% lower (95% CI 0% to 16%), but this does not survive a second
     sampling seed: seed 1 gives 8.1%, a tie, and the two seeds pooled give
@@ -281,23 +284,25 @@ Raw numbers: [`outputs/benchmark/weather_history_hot2020/`](../outputs/benchmark
     higher.
 - **Weather alone does far better.** Put the archive wind of the forecast
   hours through the same power curve, with no neural network, and MAE is
-  0.25 MW at every horizon. That is about half the app's error. This number
+  0.25 MW at every horizon. That is about half the error of WindFM on
+  weather history. This number
   uses analysed weather of the forecast hours, so it is a ceiling, not a
   forecast. It does show where the information is. Apart from zeroing calm
-  hours, the app does not use the forecast weather at all. (At Kelmarsh and
+  hours, WindFM on weather history does not use the forecast weather at all. (At Kelmarsh and
   Penmanshiel an issued forecast through the library curve did better than
   the archive wind from 24 to 72 h, so this ceiling is approximate; see
-  [below](#an-issued-weather-forecast-and-the-app-pipeline-at-kelmarsh-and-penmanshiel).)
-- **The cut-in/cut-out step helps, but only with perfect weather.** The app
-  as coded sets a sample to 0 where the forecast-hour wind is below cut-in.
+  [below](#an-issued-weather-forecast-and-windfm-on-weather-history-at-kelmarsh-and-penmanshiel).)
+- **The cut-in/cut-out step helps, but only with perfect weather.** The web
+  app set a sample to 0 where the forecast-hour wind is below cut-in.
   With the archive wind, that lowers MAE by 5–6% (0.436 to 0.414 MW at 24 h,
   0.522 to 0.491 MW at 168 h). That is enough to beat measured-history WindFM
   by 5–8%. The gain comes from knowing the calm hours in advance, so it is
-  optimistic: the live app only has a forecast of the wind.
+  optimistic: a real forecast only has a forecast of the wind.
 
-So the defensible sentence about the app is: *on Hill of Towie 2020, with a
-power curve fitted to the farm's 2019 SCADA, archive weather as history and
-no weather of the forecast hours, the app's weather-driven pipeline showed no
+So the defensible sentence about this forecast is: *on Hill of Towie 2020,
+with a power curve fitted to the farm's 2019 SCADA, archive weather as
+history and no weather of the forecast hours, WindFM on a history built from
+weather showed no
 significant MAE difference from WindFM on measured history (MAE 0.44 MW at
 24 h, 19% of rating; skill +0.02, 95% CI −0.04 to +0.07). Its MAE was 19%
 lower than persistence at 168 h; at 24 h it was about 9% lower, but the 95%
@@ -309,26 +314,26 @@ reference on RMSE.*
 
 **Code path.** For each window the script takes the Open-Meteo weather of the
 240 hours before the origin and the 168 hours from it. It then calls the
-app's own functions, the same ones the app called for a live forecast:
+functions of `src/benchmark/weather_history.py`:
 - `weather._hourly_to_windfm`: hub-height wind at 59 m from the 10 m and 80 m
   wind, air density and units;
-- `predictor.prepare_model_inputs`: splits the weather one hour before the
+- `weather_history.prepare_model_inputs`: splits the weather one hour before the
   origin and sets the history's power to the power curve of its wind;
-- `predictor.sample_power`: WindFM, temperature 1, top-p 1;
-- `predictor.constrain_samples`.
+- `weather_history.sample_power`: WindFM, temperature 1, top-p 1;
+- `weather_history.constrain_samples`.
 
-Only the weather request and the split time differ from the live app.
+Only the weather request and the split time differ from the web app.
 
 **Weather.** The script makes one request to the Open-Meteo Historical
-Weather API (archive). It asks for the app's variables, for 2020-01-01 to
+Weather API (archive). It asks for the weather client's variables, for 2020-01-01 to
 2021-01-01, at the farm centroid (57.5058 N, 3.0684 W). The response is cached
 in `data/open_meteo/raw/`, which is git-ignored.
 
 For this site and year the archive's default model is ECMWF IFS at 9 km
 (grid cell 57.469 N, 3.083 W, 308 m). It returned the same values as
 `models=ecmwf_ifs`. That archive is assembled from the first hours of
-operational runs, so it is close to an analysis. The live app instead takes
-the past 10 days from the forecast API (`past_days`): similar data, but not
+operational runs, so it is close to an analysis. The web app took the past
+10 days from the forecast API (`past_days`) instead: similar data, but not
 the same.
 
 **No archived forecasts for 2020.** Open-Meteo appears to have none for
@@ -349,7 +354,7 @@ The requests and answers are in
 [`open_meteo_coverage.json`](../outputs/benchmark/weather_history_hot2020/open_meteo_coverage.json).
 This is why the weather-driven baseline below uses archive wind. It was
 meant as an upper bound, but that bound is only approximate
-([below](#an-issued-weather-forecast-and-the-app-pipeline-at-kelmarsh-and-penmanshiel)).
+([below](#an-issued-weather-forecast-and-windfm-on-weather-history-at-kelmarsh-and-penmanshiel)).
 
 **Turbine and windows.** All 21 turbines are modelled as SWT-2.3-VS-82 at one
 grid cell, so they all get the same weather. The windows, origins, reference
@@ -358,19 +363,19 @@ checks that the 216 windows match the measured-history run and that the
 baselines' per-window errors agree (largest difference 3 × 10⁻¹³ MW).
 
 **Samples.** WindFM draws 50 samples per window (seed 0, Apple MPS), as in the
-measured-history run. The app's default of 30 is scored from the first 30 of
-the same samples.
+measured-history run. The web app's 30 samples are scored from the first
+30 of the same samples.
 
 **Methods.**
 
 | Method | Forecast for hours 1..h after the origin |
 |---|---|
 | WindFM, measured history | Read from `baselines_hot2020/results_windfm.json`, not re-run. Raw samples. |
-| WindFM, weather history (raw) | The app's samples before post-processing, scored exactly like the measured-history run. Comparing these two rows isolates the effect of the history. |
-| App, no forecast-hour weather | The same samples clipped to [0, 2.3 MW]. It uses no weather of the forecast hours, so it is the fair estimate of the app. |
-| App as coded | Clipped, and set to 0 where the forecast-hour wind is below cut-in (3 m/s) or above cut-out (25 m/s), as the app did. Here that wind is the archive wind; in the live app it is a forecast. So this row is optimistic. The archive wind was below cut-in in 10.8% of the 2020 hours, and in those hours the farm's measured power averaged 0.017 MW. |
+| WindFM, weather history (raw) | The samples before clipping, scored exactly like the measured-history run. Comparing these two rows isolates the effect of the history. Key `windfm_weather`. |
+| WindFM, weather history (clipped) | The same samples clipped to [0, 2.3 MW]. It uses no weather of the forecast hours, so it is the fair estimate of this forecast. Key `windfm_app_clip`. |
+| WindFM, weather history (cut-in/cut-out) | Clipped, and set to 0 where the forecast-hour wind is below cut-in (3 m/s) or above cut-out (25 m/s), as the web app did. Here that wind is the archive wind; a real forecast has only a forecast of it. So this row is optimistic. Key `windfm_app`, and `windfm_app_n30` for its first 30 samples. The archive wind was below cut-in in 10.8% of the 2020 hours, and in those hours the farm's measured power averaged 0.017 MW. |
 | persistence, climatology, blend | As above, from measured power. |
-| archive wind → power curve | The power curve applied to the archive wind of the forecast hours. This is the calculation the app does for its history. **Not a forecast:** it uses analysed weather of the forecast hours, which no forecast has, so it was meant as an upper bound for a forecast driven by weather. At Kelmarsh and Penmanshiel an issued forecast through the library curve did better from 24 to 72 h, so the bound is only approximate ([below](#an-issued-weather-forecast-and-the-app-pipeline-at-kelmarsh-and-penmanshiel)). |
+| archive wind → power curve | The power curve applied to the archive wind of the forecast hours. This is the calculation that builds the weather history. **Not a forecast:** it uses analysed weather of the forecast hours, which no forecast has, so it was meant as an upper bound for a forecast driven by weather. At Kelmarsh and Penmanshiel an issued forecast through the library curve did better from 24 to 72 h, so the bound is only approximate ([below](#an-issued-weather-forecast-and-windfm-on-weather-history-at-kelmarsh-and-penmanshiel)). |
 
 ### Results
 
@@ -380,9 +385,9 @@ MAE in MW (and as a share of the 2.3 MW rating), 216 windows, 21 turbines.
 |---|---|---|---|---|
 | WindFM, measured history | 0.445 (19.3%) | 0.485 (21.1%) | 0.503 (21.9%) | 0.534 (23.2%) |
 | WindFM, weather history (raw) | 0.436 (19.0%) | 0.482 (21.0%) | 0.503 (21.9%) | 0.522 (22.7%) |
-| **App, no forecast-hour weather** | **0.436 (18.9%)** | **0.482 (20.9%)** | **0.503 (21.9%)** | **0.522 (22.7%)** |
-| App as coded (optimistic) | 0.414 (18.0%) | 0.457 (19.9%) | 0.476 (20.7%) | 0.491 (21.4%) |
-| App as coded, first 30 samples (app default) | 0.412 (17.9%) | 0.458 (19.9%) | 0.478 (20.8%) | 0.495 (21.5%) |
+| **WindFM, weather history (clipped)** | **0.436 (18.9%)** | **0.482 (20.9%)** | **0.503 (21.9%)** | **0.522 (22.7%)** |
+| WindFM, weather history (cut-in/cut-out), optimistic | 0.414 (18.0%) | 0.457 (19.9%) | 0.476 (20.7%) | 0.491 (21.4%) |
+| WindFM, weather history (cut-in/cut-out), first 30 samples | 0.412 (17.9%) | 0.458 (19.9%) | 0.478 (20.8%) | 0.495 (21.5%) |
 | persistence | 0.479 (20.8%) | 0.557 (24.2%) | 0.600 (26.1%) | 0.646 (28.1%) |
 | climatology (2019 mean) | 0.576 (25.0%) | 0.573 (24.9%) | 0.575 (25.0%) | 0.572 (24.9%) |
 | climatology (2019 median) | 0.546 (23.7%) | 0.546 (23.7%) | 0.551 (23.9%) | 0.542 (23.6%) |
@@ -395,9 +400,9 @@ RMSE in MW.
 |---|---|---|---|---|
 | WindFM, measured history | 0.636 | 0.683 | 0.703 | 0.738 |
 | WindFM, weather history (raw) | 0.622 | 0.677 | 0.698 | 0.714 |
-| **App, no forecast-hour weather** | **0.622** | **0.677** | **0.698** | **0.714** |
-| App as coded (optimistic) | 0.610 | 0.665 | 0.686 | 0.701 |
-| App as coded, first 30 samples (app default) | 0.609 | 0.666 | 0.688 | 0.705 |
+| **WindFM, weather history (clipped)** | **0.622** | **0.677** | **0.698** | **0.714** |
+| WindFM, weather history (cut-in/cut-out), optimistic | 0.610 | 0.665 | 0.686 | 0.701 |
+| WindFM, weather history (cut-in/cut-out), first 30 samples | 0.609 | 0.666 | 0.688 | 0.705 |
 | persistence | 0.710 | 0.792 | 0.840 | 0.884 |
 | climatology (2019 mean) | 0.698 | 0.698 | 0.702 | 0.697 |
 | climatology (2019 median) | 0.758 | 0.760 | 0.766 | 0.755 |
@@ -412,37 +417,37 @@ band would cover about 86.5% / 48% with 50 samples and about 84% / 47% with
 |---|---|---|---|---|
 | WindFM, measured history | 82.7% / 46.2% (1.55 MW) | 85.0% / 47.2% (1.64 MW) | 85.7% / 47.0% (1.66 MW) | 86.0% / 47.1% (1.72 MW) |
 | WindFM, weather history (raw) | 74.3% / 39.5% (1.26 MW) | 76.1% / 40.5% (1.39 MW) | 75.9% / 39.7% (1.44 MW) | 75.6% / 38.7% (1.52 MW) |
-| App, no forecast-hour weather | 73.9% / 40.0% (1.24 MW) | 75.5% / 40.7% (1.37 MW) | 75.3% / 39.7% (1.42 MW) | 75.0% / 38.6% (1.49 MW) |
-| App as coded (optimistic) | 72.8% / 43.0% (1.14 MW) | 74.6% / 44.2% (1.26 MW) | 74.4% / 43.6% (1.29 MW) | 74.5% / 43.0% (1.35 MW) |
-| **App as coded, first 30 samples (app default)** | **70.6% / 42.9% (1.10 MW)** | **72.8% / 43.3% (1.22 MW)** | **72.5% / 42.6% (1.25 MW)** | **72.4% / 42.1% (1.31 MW)** |
+| WindFM, weather history (clipped) | 73.9% / 40.0% (1.24 MW) | 75.5% / 40.7% (1.37 MW) | 75.3% / 39.7% (1.42 MW) | 75.0% / 38.6% (1.49 MW) |
+| WindFM, weather history (cut-in/cut-out), optimistic | 72.8% / 43.0% (1.14 MW) | 74.6% / 44.2% (1.26 MW) | 74.4% / 43.6% (1.29 MW) | 74.5% / 43.0% (1.35 MW) |
+| **WindFM, weather history (cut-in/cut-out), first 30 samples** | **70.6% / 42.9% (1.10 MW)** | **72.8% / 43.3% (1.22 MW)** | **72.5% / 42.6% (1.25 MW)** | **72.4% / 42.1% (1.31 MW)** |
 
 CRPS in MW: measured history 0.314 / 0.337 / 0.348 / 0.368; weather history
-(raw) 0.315 / 0.343 / 0.356 / 0.369; app as coded 0.298 / 0.325 / 0.336 /
+(raw) 0.315 / 0.343 / 0.356 / 0.369; cut-in/cut-out 0.298 / 0.325 / 0.336 /
 0.346; climatological distribution 0.373 / 0.373 / 0.376 / 0.372.
 
 Skill = 1 − error(model) / error(reference), with the 95% block-bootstrap
 interval and the verdict. All comparisons are paired on the same 216 windows.
-The JSON has more pairs. Skill of the clip-only app against measured-history
-WindFM is within 0.002 of the raw-sample row.
+The JSON has more pairs. Skill of the clipped forecast against
+measured-history WindFM is within 0.002 of the raw-sample row.
 
 | Model vs reference | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
 | Weather history (raw) vs measured history | MAE | +0.019 [−0.037, +0.068] tie | +0.006 [−0.029, +0.039] tie | +0.000 [−0.032, +0.030] tie | +0.022 [−0.003, +0.046] tie |
 | Weather history (raw) vs measured history | RMSE | +0.021 [−0.019, +0.061] tie | +0.009 [−0.018, +0.034] tie | +0.007 [−0.016, +0.031] tie | +0.032 [+0.015, +0.052] beats |
 | Weather history (raw) vs measured history | CRPS | −0.004 [−0.054, +0.041] tie | −0.017 [−0.052, +0.016] tie | −0.023 [−0.056, +0.007] tie | −0.002 [−0.029, +0.023] tie |
-| App, no forecast-hour weather vs persistence | MAE | +0.091 [+0.002, +0.164] beats | +0.135 [+0.058, +0.203] beats | +0.162 [+0.091, +0.225] beats | +0.192 [+0.124, +0.263] beats |
-| App, no forecast-hour weather vs persistence | RMSE | +0.123 [+0.046, +0.196] beats | +0.146 [+0.084, +0.205] beats | +0.168 [+0.114, +0.223] beats | +0.192 [+0.134, +0.258] beats |
-| App, no forecast-hour weather vs climatology | MAE | +0.243 [+0.189, +0.307] beats | +0.159 [+0.094, +0.237] beats | +0.126 [+0.055, +0.206] beats | +0.087 [+0.014, +0.169] beats |
-| App, no forecast-hour weather vs climatology | RMSE | +0.109 [+0.059, +0.158] beats | +0.030 [−0.014, +0.080] tie | +0.005 [−0.042, +0.054] tie | −0.024 [−0.071, +0.027] tie |
-| App, no forecast-hour weather vs climatological distribution | CRPS | +0.158 [+0.108, +0.206] beats | +0.083 [+0.031, +0.137] beats | +0.054 [−0.003, +0.113] tie | +0.010 [−0.044, +0.068] tie |
-| App, no forecast-hour weather vs climatology (median) | MAE | +0.201 [+0.147, +0.254] beats | +0.118 [+0.065, +0.172] beats | +0.087 [+0.034, +0.145] beats | +0.038 [−0.010, +0.092] tie |
-| App, no forecast-hour weather vs blend | MAE | +0.051 [+0.000, +0.106] beats | +0.044 [−0.016, +0.114] tie | +0.046 [−0.019, +0.119] tie | +0.050 [−0.022, +0.130] tie |
-| App, no forecast-hour weather vs blend | RMSE | −0.056 [−0.100, −0.012] loses | −0.067 [−0.102, −0.029] loses | −0.062 [−0.099, −0.026] loses | −0.057 [−0.101, −0.011] loses |
-| App as coded vs measured history | MAE | +0.070 [+0.007, +0.127] beats | +0.057 [+0.018, +0.095] beats | +0.054 [+0.019, +0.088] beats | +0.079 [+0.049, +0.110] beats |
-| App as coded vs measured history | RMSE | +0.041 [−0.009, +0.086] tie | +0.026 [−0.004, +0.056] tie | +0.024 [−0.001, +0.050] tie | +0.050 [+0.030, +0.074] beats |
-| App as coded vs blend | MAE | +0.099 [+0.043, +0.156] beats | +0.092 [+0.030, +0.168] beats | +0.097 [+0.028, +0.175] beats | +0.106 [+0.027, +0.191] beats |
-| App as coded vs blend | RMSE | −0.035 [−0.077, +0.008] tie | −0.047 [−0.085, −0.009] loses | −0.043 [−0.084, −0.005] loses | −0.038 [−0.085, +0.011] tie |
-| App as coded vs archive wind → power curve | MAE | −0.650 [−0.762, −0.551] loses | −0.827 [−0.944, −0.713] loses | −0.896 [−1.021, −0.773] loses | −0.964 [−1.095, −0.841] loses |
+| Weather history (clipped) vs persistence | MAE | +0.091 [+0.002, +0.164] beats | +0.135 [+0.058, +0.203] beats | +0.162 [+0.091, +0.225] beats | +0.192 [+0.124, +0.263] beats |
+| Weather history (clipped) vs persistence | RMSE | +0.123 [+0.046, +0.196] beats | +0.146 [+0.084, +0.205] beats | +0.168 [+0.114, +0.223] beats | +0.192 [+0.134, +0.258] beats |
+| Weather history (clipped) vs climatology | MAE | +0.243 [+0.189, +0.307] beats | +0.159 [+0.094, +0.237] beats | +0.126 [+0.055, +0.206] beats | +0.087 [+0.014, +0.169] beats |
+| Weather history (clipped) vs climatology | RMSE | +0.109 [+0.059, +0.158] beats | +0.030 [−0.014, +0.080] tie | +0.005 [−0.042, +0.054] tie | −0.024 [−0.071, +0.027] tie |
+| Weather history (clipped) vs climatological distribution | CRPS | +0.158 [+0.108, +0.206] beats | +0.083 [+0.031, +0.137] beats | +0.054 [−0.003, +0.113] tie | +0.010 [−0.044, +0.068] tie |
+| Weather history (clipped) vs climatology (median) | MAE | +0.201 [+0.147, +0.254] beats | +0.118 [+0.065, +0.172] beats | +0.087 [+0.034, +0.145] beats | +0.038 [−0.010, +0.092] tie |
+| Weather history (clipped) vs blend | MAE | +0.051 [+0.000, +0.106] beats | +0.044 [−0.016, +0.114] tie | +0.046 [−0.019, +0.119] tie | +0.050 [−0.022, +0.130] tie |
+| Weather history (clipped) vs blend | RMSE | −0.056 [−0.100, −0.012] loses | −0.067 [−0.102, −0.029] loses | −0.062 [−0.099, −0.026] loses | −0.057 [−0.101, −0.011] loses |
+| Weather history (cut-in/cut-out) vs measured history | MAE | +0.070 [+0.007, +0.127] beats | +0.057 [+0.018, +0.095] beats | +0.054 [+0.019, +0.088] beats | +0.079 [+0.049, +0.110] beats |
+| Weather history (cut-in/cut-out) vs measured history | RMSE | +0.041 [−0.009, +0.086] tie | +0.026 [−0.004, +0.056] tie | +0.024 [−0.001, +0.050] tie | +0.050 [+0.030, +0.074] beats |
+| Weather history (cut-in/cut-out) vs blend | MAE | +0.099 [+0.043, +0.156] beats | +0.092 [+0.030, +0.168] beats | +0.097 [+0.028, +0.175] beats | +0.106 [+0.027, +0.191] beats |
+| Weather history (cut-in/cut-out) vs blend | RMSE | −0.035 [−0.077, +0.008] tie | −0.047 [−0.085, −0.009] loses | −0.043 [−0.084, −0.005] loses | −0.038 [−0.085, +0.011] tie |
+| Weather history (cut-in/cut-out) vs archive wind → power curve | MAE | −0.650 [−0.762, −0.551] loses | −0.827 [−0.944, −0.713] loses | −0.896 [−1.021, −0.773] loses | −0.964 [−1.095, −0.841] loses |
 
 Per turbine, weather history beat measured history on MAE for 11 to 16 of the
 21 turbines, depending on the horizon. The range was −0.83 to +0.24 at 24 h,
@@ -461,7 +466,7 @@ so single turbines can do much worse.
   measured power, because it is model wind through a fixed curve, without
   turbine noise, stops or curtailment. WindFM scales each window by its own
   spread, so it samples narrower futures. CRPS still ties.
-- **What WindFM adds.** Without weather of the forecast hours, the app only
+- **What WindFM adds.** Without weather of the forecast hours, WindFM only
   continues the recent past. Like WindFM on measured history, it beats
   persistence and climatology, but it does not beat the blend on RMSE. The
   power curve applied to the forecast hours' wind halves the error. The
@@ -470,14 +475,14 @@ so single turbines can do much worse.
   - test that on a period for which Open-Meteo has archived forecasts, since
     for this site in 2020 it has only JMA GSM's coarse 10 m forecasts
     (done for the issued forecast alone at Kelmarsh and Penmanshiel 2024,
-    [below](#an-issued-weather-forecast-and-the-app-pipeline-at-kelmarsh-and-penmanshiel)).
+    [below](#an-issued-weather-forecast-and-windfm-on-weather-history-at-kelmarsh-and-penmanshiel)).
 
 ### Caveats for this backtest
 
-- **Favourable to the app.** The SWT-2.3-VS-82 curve was fitted on 2019 SCADA
-  from these turbines. It is therefore in-sample for the site and
-  out-of-sample only in time. At other sites the app uses a published or
-  generic curve. Applied to the nacelle wind of the 2020 normal-operation
+- **Favourable to the weather history.** The SWT-2.3-VS-82 curve was fitted
+  on 2019 SCADA from these turbines. It is therefore in-sample for the site
+  and out-of-sample only in time. At other farms the library has a published
+  or a generic curve. Applied to the nacelle wind of the 2020 normal-operation
   10-minute records, the generic cubic curve this repository used before
   gave a mean power 28% below the measured mean
   ([`power_curve_hot/`](../outputs/benchmark/power_curve_hot/)).
@@ -490,8 +495,9 @@ so single turbines can do much worse.
 - **The archive history is slightly better than what was known in real
   time.** The last hours before each origin come from an analysis, which can
   include observations made shortly after those hours.
-- **History length.** The backtest uses 240 h, as `benchmark_measured_history.py` does. The live
-  app uses 240 to 263 h, depending on the time of day.
+- **History length.** The backtest uses 240 h, as
+  `benchmark_measured_history.py` does. The web app used 240 to 263 h,
+  depending on the time of day.
 - **The measured-history numbers come from a different environment**:
   torch 2.13 and pandas 3.0.5 there, torch 2.15 and pandas 3.1.2 here. Their
   samples are therefore a different random draw. The comparison is paired by
@@ -508,7 +514,7 @@ so single turbines can do much worse.
 
 The 95% intervals above resample forecast windows only. They leave out the
 Monte-Carlo noise of WindFM's own sampling, because each run used one seed.
-Both evaluations were therefore re-run with sampling seed 1 on the same 216
+Both runs were therefore repeated with sampling seed 1 on the same 216
 windows ([`seed_check/`](../outputs/benchmark/seed_check/)).
 [`scripts/benchmark_robustness.py`](../scripts/benchmark_robustness.py) recomputes
 every skill for each seed from the stored per-window error sums, then pools
@@ -521,11 +527,11 @@ difference 0).
 - **WindFM on measured history barely moves between seeds:** its MAE skills
   change by at most 0.002 (MAE 0.445 and 0.444 MW at 24 h). Its 7% advantage
   over persistence at 24 h holds with both seeds and with every block length.
-- **The app pipeline moves more:** its MAE skills change by up to 0.011
+- **WindFM on weather history moves more:** its MAE skills change by up to 0.011
   (MAE 0.436 and 0.441 MW at 24 h). That is enough to turn its marginal 24 h
   wins over persistence and over the blend into ties.
-- **Block length** changes few verdicts. Longer blocks make the app's 24 h
-  result against persistence a win again ([+0.022, +0.145] with 28-day
+- **Block length** changes few verdicts. Longer blocks make the 24 h
+  result of WindFM on weather history against persistence a win again ([+0.022, +0.145] with 28-day
   blocks), and make WindFM's 24 h MAE against the blend a borderline win with
   42-day blocks (lower bound +0.000). Neighbouring blocks share weather,
   which none of these intervals models, so verdicts whose bounds sit near 0
@@ -546,14 +552,14 @@ verdict of each run. Pooled: both seeds; intervals for three block lengths.
 | WindFM (measured history) vs blend | RMSE | 168 h | −0.093 loses | −0.094 loses | −0.093 | [−0.138, −0.047] loses | [−0.137, −0.052] loses | [−0.143, −0.053] loses |
 | WindFM (measured history) vs climatological distribution | CRPS | 24 h | +0.159 beats | +0.161 beats | +0.160 | [+0.095, +0.220] beats | [+0.090, +0.230] beats | [+0.082, +0.231] beats |
 | WindFM (measured history) vs climatological distribution | CRPS | 168 h | +0.011 tie | +0.010 tie | +0.011 | [−0.042, +0.067] tie | [−0.051, +0.078] tie | [−0.056, +0.077] tie |
-| App, no forecast-hour weather vs persistence | MAE | 24 h | +0.091 beats | +0.081 tie | +0.086 | [−0.002, +0.157] tie | [+0.022, +0.145] beats | [+0.007, +0.148] beats |
-| App, no forecast-hour weather vs persistence | MAE | 168 h | +0.192 beats | +0.188 beats | +0.190 | [+0.119, +0.261] beats | [+0.120, +0.258] beats | [+0.113, +0.258] beats |
-| App, no forecast-hour weather vs climatology | MAE | 24 h | +0.243 beats | +0.234 beats | +0.239 | [+0.186, +0.305] beats | [+0.184, +0.312] beats | [+0.188, +0.285] beats |
-| App, no forecast-hour weather vs climatology | MAE | 168 h | +0.087 beats | +0.082 beats | +0.085 | [+0.009, +0.167] beats | [+0.023, +0.150] beats | [+0.012, +0.158] beats |
-| App, no forecast-hour weather vs blend | MAE | 24 h | +0.051 beats | +0.040 tie | +0.045 | [−0.003, +0.100] tie | [−0.001, +0.104] tie | [−0.015, +0.100] tie |
-| App, no forecast-hour weather vs blend | MAE | 168 h | +0.050 tie | +0.044 tie | +0.047 | [−0.028, +0.127] tie | [−0.017, +0.114] tie | [−0.029, +0.124] tie |
-| App, no forecast-hour weather vs blend | RMSE | 24 h | −0.056 loses | −0.068 loses | −0.062 | [−0.101, −0.023] loses | [−0.091, −0.028] loses | [−0.098, −0.030] loses |
-| App, no forecast-hour weather vs blend | RMSE | 168 h | −0.057 loses | −0.064 loses | −0.061 | [−0.104, −0.014] loses | [−0.091, −0.030] loses | [−0.090, −0.035] loses |
+| Weather history (clipped) vs persistence | MAE | 24 h | +0.091 beats | +0.081 tie | +0.086 | [−0.002, +0.157] tie | [+0.022, +0.145] beats | [+0.007, +0.148] beats |
+| Weather history (clipped) vs persistence | MAE | 168 h | +0.192 beats | +0.188 beats | +0.190 | [+0.119, +0.261] beats | [+0.120, +0.258] beats | [+0.113, +0.258] beats |
+| Weather history (clipped) vs climatology | MAE | 24 h | +0.243 beats | +0.234 beats | +0.239 | [+0.186, +0.305] beats | [+0.184, +0.312] beats | [+0.188, +0.285] beats |
+| Weather history (clipped) vs climatology | MAE | 168 h | +0.087 beats | +0.082 beats | +0.085 | [+0.009, +0.167] beats | [+0.023, +0.150] beats | [+0.012, +0.158] beats |
+| Weather history (clipped) vs blend | MAE | 24 h | +0.051 beats | +0.040 tie | +0.045 | [−0.003, +0.100] tie | [−0.001, +0.104] tie | [−0.015, +0.100] tie |
+| Weather history (clipped) vs blend | MAE | 168 h | +0.050 tie | +0.044 tie | +0.047 | [−0.028, +0.127] tie | [−0.017, +0.114] tie | [−0.029, +0.124] tie |
+| Weather history (clipped) vs blend | RMSE | 24 h | −0.056 loses | −0.068 loses | −0.062 | [−0.101, −0.023] loses | [−0.091, −0.028] loses | [−0.098, −0.030] loses |
+| Weather history (clipped) vs blend | RMSE | 168 h | −0.057 loses | −0.064 loses | −0.061 | [−0.104, −0.014] loses | [−0.091, −0.030] loses | [−0.090, −0.035] loses |
 | Weather history (raw) vs measured history | MAE | 24 h | +0.019 tie | +0.006 tie | +0.013 | [−0.039, +0.058] tie | [−0.038, +0.053] tie | [−0.032, +0.052] tie |
 | Weather history (raw) vs measured history | MAE | 168 h | +0.022 tie | +0.018 tie | +0.020 | [−0.006, +0.044] tie | [−0.004, +0.040] tie | [−0.006, +0.044] tie |
 
@@ -561,7 +567,7 @@ The full set of comparisons and horizons is in
 [`skill_robustness.json`](../outputs/benchmark/seed_check/skill_robustness.json).
 The seed-1 runs used torch 2.15 and pandas 3.1.2 (seed 0 of the
 measured-history run used torch 2.13 and pandas 3.0.5) and took 93 and
-94 min, run in parallel. The seed-1 app file's own `windfm_measured` rows
+94 min, run in parallel. The seed-1 weather-history file's own `windfm_measured` rows
 use the seed-0 measured run; the table above pairs seed 1 with seed 1. A
 seed-2 run was started as well and stopped after a few
 turbines to keep the wall time down; nothing from it is used.
@@ -891,16 +897,16 @@ The details are in [data.md](data.md#la-haute-borne).
   estimator slightly overstates WindFM's CRPS, and a calibrated 50-sample
   band would cover about 86.5% (5–95%) and 48.0% (25–75%).
 
-## An issued weather forecast, and the app pipeline, at Kelmarsh and Penmanshiel
+## An issued weather forecast, and WindFM on weather history, at Kelmarsh and Penmanshiel
 
 The usual reference for wind power one to seven days ahead is physical: a
 numerical weather prediction (NWP) of hub-height wind put through the
 turbine's power curve. [`scripts/benchmark_issued_forecast.py`](../scripts/benchmark_issued_forecast.py)
 builds that forecast from ECMWF runs issued before each window's origin and
-scores it on the windows of the measured-history runs above. The app's own
-weather-driven pipeline was also run on both farms
+scores it on the windows of the measured-history runs above. WindFM on a
+history built from weather was also run on both farms
 (`scripts/benchmark_weather_history.py --dataset kelmarsh` or `penmanshiel`).
-Raw numbers: `nwp_baseline/` and `app_pipeline/` in
+Raw numbers: `nwp_baseline/` and `weather_history/` in
 [`kelmarsh_2024/`](../outputs/benchmark/kelmarsh_2024/) and
 [`penmanshiel_2024/`](../outputs/benchmark/penmanshiel_2024/).
 The run selection rule, the curves and the windows were fixed before the
@@ -912,7 +918,7 @@ label (both explained below).
 
 - **The issued forecast beats WindFM on MAE and RMSE at every horizon on
   both farms.** On the windows that have one (39 of 51 at Kelmarsh, 35 of 45 at
-  Penmanshiel), ECMWF IFS HRES wind through the app's library power curve
+  Penmanshiel), ECMWF IFS HRES wind through the library power curve
   had a day-ahead MAE of 0.217 MW (10.6% of the rating) at Kelmarsh and
   0.288 MW (14.0%) at Penmanshiel. On the same windows WindFM on measured
   history had 0.325 MW (15.9%) and 0.424 MW (20.7%). WindFM's MAE skill
@@ -937,7 +943,7 @@ label (both explained below).
   only a generic curve: 0.22 MW at 8 m/s, where Penmanshiel's 2023 SCADA
   gives 0.79 MW. The fitted curve lowers the forecast's MAE by 23% at 24 h
   (0.288 to 0.222 MW) and by 11% at 168 h.
-- **The app pipeline is worse than WindFM on measured history here**,
+- **WindFM on weather history is worse than on measured history here**,
   unlike at Hill of Towie. At Kelmarsh its MAE is 16% to 24% higher and it
   loses on MAE, RMSE and CRPS at every horizon (24 h MAE skill −0.239
   [−0.443, −0.078]). At Penmanshiel the MAE ties except at 72 h, and RMSE
@@ -945,10 +951,11 @@ label (both explained below).
   persistence on MAE from 24 to 72 h at Kelmarsh and ties it at
   Penmanshiel, and it loses to the blend on RMSE at every horizon on both
   farms. Seed 1 agrees.
-- **The app's bands.** At Kelmarsh its 5–95% band holds 79–81% of the
+- **Its bands.** At Kelmarsh the clipped forecast's 5–95% band holds 79–81% of the
   measured hours, like WindFM on measured history (80–81%). At Penmanshiel
-  it holds 64–68% (measured history: 78–79%), and 54–56% with the app's 30
-  samples and post-processing; it is 0.5 to 0.6 MW narrower. A likely
+  it holds 64–68% (measured history: 78–79%), and 54–56% with the
+  cut-in/cut-out step and its first 30 samples; it is 0.5 to 0.6 MW
+  narrower. A likely
   reason, not tested: the generic MM82 curve turns the weather history into
   a low, flat power series.
 - **The archive rows are not an upper bound here.** With the library curve,
@@ -968,8 +975,8 @@ ECMWF IFS HRES wind forecast initialised 12 h before each window, put through
 the turbine's power curve, had a day-ahead MAE of 10.6% to 14.0% of the
 rating, against 15.9% and 20.7% for WindFM on measured history on the same
 39 and 35 windows. WindFM lost to it on MAE and RMSE at every horizon up to
-7 days, with both curves and both sampling seeds. The app's weather-driven
-pipeline did no better than WindFM on measured history at Penmanshiel
+7 days, with both curves and both sampling seeds. WindFM on a history built
+from weather did no better than WindFM on measured history at Penmanshiel
 (its MAE was higher at 72 h) and worse at Kelmarsh.*
 
 ### Setup
@@ -977,10 +984,10 @@ pipeline did no better than WindFM on measured history at Penmanshiel
 **Forecast.** Open-Meteo's Single Runs API with `models=ecmwf_ifs`: ECMWF
 IFS HRES at 9 km, the only model with whole archived runs in 2024
 ([data.md](data.md#archived-weather-forecasts-on-open-meteo)). Each run is
-requested once at the farm centroid with the app's weather variables and
+requested once at the farm centroid with the weather client's variables and
 cached in `data/open_meteo/raw/` (git-ignored), with a pause of 1 s before
 each request; an HTTP 429 would stop the script (none came). The grid cell
-is the one the app pipeline's archive weather uses: 52.408 N, 1.002 W,
+is the one of the archive weather the weather history is built from: 52.408 N, 1.002 W,
 141 m at Kelmarsh; 55.852 N, 2.388 W, 219 m at Penmanshiel.
 
 **Information set.** A window's origin is its first forecast hour. The
@@ -999,14 +1006,14 @@ every run back to 72 h before the origin and stored the "not available"
 answers. All other methods are scored on the same remaining windows, so
 their numbers here differ from the all-window tables above.
 
-**Hub height.** As in the app (`weather._hourly_to_windfm`):
+**Hub height.** As for the weather history (`weather._hourly_to_windfm`):
 v_hub = v_80 · (h / 80)^α with α = ln(v_80 / v_10) / ln 8 for each hour
 (1/7 where that is undefined). h is each turbine's hub height from the
 dataset's static file: 78.5 m for KWF1, 2, 4 and 5, 68.5 m for KWF3 and 6,
 and 59 m at Penmanshiel (`hub_heights_m` in `benchmark_measured_history.py`'s registry).
 
 **Power curves.** Both are reported.
-- *Library*: the curve the app uses for the model. For the MM92 it is the
+- *Library*: the turbine model's curve in `data/turbine_specs.json`. For the MM92 it is the
   published curve (Open Energy Database, via windpowerlib). For the MM82
   the library has only a generic cubic curve (cut-in 3.5 m/s, rated at
   13 m/s, cut-out 25 m/s; unverified).
@@ -1033,18 +1040,18 @@ of the forecast hours, from the request `benchmark_weather_history.py` makes, at
 turbine's hub height. They use weather of the forecast hours, so they are
 not forecasts.
 
-**Other rows.** WindFM on measured history and the app without
-forecast-hour weather (clip only) are read from their result files, not
+**Other rows.** WindFM on measured history and on weather history
+(clipped) are read from their result files, not
 re-run. The script recomputes the naive baselines from the hourly tables
 and stops if their per-window errors differ from the stored ones by more
 than 10⁻⁹ MW. The CRPS of the forecast and archive rows is their absolute
 error. Skills and intervals are `benchmark_measured_history.py`'s (14-day blocks, 2,000
 resamples, bootstrap seed = the run's sampling seed).
 
-**App pipeline.** As at Hill of Towie (240 h of archive-weather history,
+**Weather history.** As at Hill of Towie (240 h of archive-weather history,
 50 samples, temperature 1, top-p 1, seeds 0 and 1, Apple MPS), on all
-windows of the measured-history runs, with the app's library curve and its
-single hub height per model: 78.5 m for all six Kelmarsh turbines, 59 m at
+windows of the measured-history runs, with the library curve and a single
+hub height per model: 78.5 m for all six Kelmarsh turbines, 59 m at
 Penmanshiel. The windows matched the measured-history runs and the
 baselines' per-window errors agreed exactly. The four runs took 10.0 to
 11.3 min, one after another.
@@ -1058,7 +1065,7 @@ and the verdict. Seed 0. The forecast rows are in bold.
 | Method | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|
 | WindFM, measured history | 0.325 (15.9%) | 0.376 (18.3%) | 0.407 (19.9%) | 0.420 (20.5%) |
-| App, no forecast-hour weather | 0.435 (21.2%) | 0.477 (23.3%) | 0.503 (24.5%) | 0.504 (24.6%) |
+| WindFM, weather history (clipped) | 0.435 (21.2%) | 0.477 (23.3%) | 0.503 (24.5%) | 0.504 (24.6%) |
 | persistence | 0.345 (16.8%) | 0.371 (18.1%) | 0.394 (19.2%) | 0.443 (21.6%) |
 | climatology | 0.475 (23.2%) | 0.485 (23.6%) | 0.487 (23.8%) | 0.478 (23.3%) |
 | climatology (median) | 0.420 (20.5%) | 0.433 (21.1%) | 0.434 (21.2%) | 0.424 (20.7%) |
@@ -1071,7 +1078,7 @@ and the verdict. Seed 0. The forecast rows are in bold.
 | Method | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|
 | WindFM, measured history | 0.457 (22.3%) | 0.542 (26.4%) | 0.589 (28.7%) | 0.591 (28.8%) |
-| App, no forecast-hour weather | 0.584 (28.5%) | 0.645 (31.5%) | 0.672 (32.8%) | 0.660 (32.2%) |
+| WindFM, weather history (clipped) | 0.584 (28.5%) | 0.645 (31.5%) | 0.672 (32.8%) | 0.660 (32.2%) |
 | persistence | 0.479 (23.4%) | 0.505 (24.6%) | 0.538 (26.2%) | 0.596 (29.1%) |
 | climatology | 0.569 (27.8%) | 0.582 (28.4%) | 0.584 (28.5%) | 0.570 (27.8%) |
 | climatology (median) | 0.571 (27.9%) | 0.586 (28.6%) | 0.587 (28.6%) | 0.570 (27.8%) |
@@ -1089,12 +1096,12 @@ and the verdict. Seed 0. The forecast rows are in bold.
 | WindFM, measured history vs NWP forecast → empirical curve | MAE | −0.454 [−0.850, −0.162] loses | −0.627 [−1.178, −0.275] loses | −0.657 [−1.318, −0.277] loses | −0.325 [−0.596, −0.100] loses |
 | WindFM, measured history vs NWP forecast → empirical curve | RMSE | −0.364 [−0.672, −0.114] loses | −0.616 [−1.141, −0.236] loses | −0.626 [−1.229, −0.237] loses | −0.272 [−0.527, −0.048] loses |
 | WindFM, measured history vs NWP forecast → empirical curve | CRPS | −0.041 [−0.290, +0.149] tie | −0.168 [−0.514, +0.064] tie | −0.195 [−0.635, +0.065] tie | +0.055 [−0.120, +0.207] tie |
-| App, no forecast-hour weather vs NWP forecast → library curve | MAE | −1.006 [−1.470, −0.681] loses | −1.160 [−1.787, −0.722] loses | −1.126 [−1.791, −0.711] loses | −0.618 [−0.882, −0.370] loses |
-| App, no forecast-hour weather vs NWP forecast → library curve | RMSE | −0.771 [−1.114, −0.529] loses | −0.978 [−1.494, −0.570] loses | −0.888 [−1.368, −0.553] loses | −0.419 [−0.647, −0.191] loses |
-| App, no forecast-hour weather vs NWP forecast → library curve | CRPS | −0.355 [−0.632, −0.172] loses | −0.446 [−0.791, −0.192] loses | −0.426 [−0.807, −0.179] loses | −0.100 [−0.258, +0.042] tie |
-| App, no forecast-hour weather vs NWP forecast → empirical curve | MAE | −0.944 [−1.424, −0.611] loses | −1.065 [−1.669, −0.634] loses | −1.045 [−1.673, −0.638] loses | −0.589 [−0.860, −0.338] loses |
-| App, no forecast-hour weather vs NWP forecast → empirical curve | RMSE | −0.745 [−1.108, −0.482] loses | −0.925 [−1.441, −0.517] loses | −0.856 [−1.328, −0.516] loses | −0.421 [−0.656, −0.190] loses |
-| App, no forecast-hour weather vs NWP forecast → empirical curve | CRPS | −0.313 [−0.596, −0.120] loses | −0.383 [−0.721, −0.135] loses | −0.371 [−0.729, −0.133] loses | −0.079 [−0.239, +0.067] tie |
+| WindFM, weather history (clipped) vs NWP forecast → library curve | MAE | −1.006 [−1.470, −0.681] loses | −1.160 [−1.787, −0.722] loses | −1.126 [−1.791, −0.711] loses | −0.618 [−0.882, −0.370] loses |
+| WindFM, weather history (clipped) vs NWP forecast → library curve | RMSE | −0.771 [−1.114, −0.529] loses | −0.978 [−1.494, −0.570] loses | −0.888 [−1.368, −0.553] loses | −0.419 [−0.647, −0.191] loses |
+| WindFM, weather history (clipped) vs NWP forecast → library curve | CRPS | −0.355 [−0.632, −0.172] loses | −0.446 [−0.791, −0.192] loses | −0.426 [−0.807, −0.179] loses | −0.100 [−0.258, +0.042] tie |
+| WindFM, weather history (clipped) vs NWP forecast → empirical curve | MAE | −0.944 [−1.424, −0.611] loses | −1.065 [−1.669, −0.634] loses | −1.045 [−1.673, −0.638] loses | −0.589 [−0.860, −0.338] loses |
+| WindFM, weather history (clipped) vs NWP forecast → empirical curve | RMSE | −0.745 [−1.108, −0.482] loses | −0.925 [−1.441, −0.517] loses | −0.856 [−1.328, −0.516] loses | −0.421 [−0.656, −0.190] loses |
+| WindFM, weather history (clipped) vs NWP forecast → empirical curve | CRPS | −0.313 [−0.596, −0.120] loses | −0.383 [−0.721, −0.135] loses | −0.371 [−0.729, −0.133] loses | −0.079 [−0.239, +0.067] tie |
 | NWP forecast → library curve vs persistence | MAE | +0.371 [+0.169, +0.529] beats | +0.404 [+0.257, +0.529] beats | +0.400 [+0.249, +0.536] beats | +0.298 [+0.173, +0.410] beats |
 | NWP forecast → library curve vs persistence | RMSE | +0.311 [+0.121, +0.458] beats | +0.354 [+0.216, +0.472] beats | +0.338 [+0.197, +0.464] beats | +0.219 [+0.082, +0.337] beats |
 | NWP forecast → library curve vs blend | MAE | +0.404 [+0.277, +0.525] beats | +0.449 [+0.318, +0.565] beats | +0.438 [+0.330, +0.554] beats | +0.294 [+0.208, +0.385] beats |
@@ -1111,7 +1118,7 @@ As for Kelmarsh.
 | Method | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|
 | WindFM, measured history | 0.424 (20.7%) | 0.528 (25.7%) | 0.537 (26.2%) | 0.525 (25.6%) |
-| App, no forecast-hour weather | 0.434 (21.1%) | 0.560 (27.3%) | 0.583 (28.5%) | 0.542 (26.4%) |
+| WindFM, weather history (clipped) | 0.434 (21.1%) | 0.560 (27.3%) | 0.583 (28.5%) | 0.542 (26.4%) |
 | persistence | 0.412 (20.1%) | 0.534 (26.0%) | 0.574 (28.0%) | 0.573 (27.9%) |
 | climatology | 0.562 (27.4%) | 0.594 (29.0%) | 0.585 (28.5%) | 0.551 (26.9%) |
 | climatology (median) | 0.497 (24.2%) | 0.558 (27.2%) | 0.553 (27.0%) | 0.500 (24.4%) |
@@ -1124,7 +1131,7 @@ As for Kelmarsh.
 | Method | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|
 | WindFM, measured history | 0.624 (30.5%) | 0.741 (36.2%) | 0.752 (36.7%) | 0.727 (35.5%) |
-| App, no forecast-hour weather | 0.673 (32.8%) | 0.830 (40.5%) | 0.853 (41.6%) | 0.797 (38.9%) |
+| WindFM, weather history (clipped) | 0.673 (32.8%) | 0.830 (40.5%) | 0.853 (41.6%) | 0.797 (38.9%) |
 | persistence | 0.636 (31.0%) | 0.774 (37.7%) | 0.807 (39.4%) | 0.797 (38.9%) |
 | climatology | 0.657 (32.0%) | 0.699 (34.1%) | 0.690 (33.7%) | 0.645 (31.5%) |
 | climatology (median) | 0.674 (32.9%) | 0.748 (36.5%) | 0.742 (36.2%) | 0.673 (32.8%) |
@@ -1142,12 +1149,12 @@ As for Kelmarsh.
 | WindFM, measured history vs NWP forecast → empirical curve | MAE | −0.912 [−1.510, −0.463] loses | −1.185 [−1.599, −0.827] loses | −1.063 [−1.367, −0.777] loses | −0.529 [−0.698, −0.386] loses |
 | WindFM, measured history vs NWP forecast → empirical curve | RMSE | −0.853 [−1.409, −0.381] loses | −1.031 [−1.384, −0.737] loses | −0.911 [−1.165, −0.670] loses | −0.408 [−0.548, −0.285] loses |
 | WindFM, measured history vs NWP forecast → empirical curve | CRPS | −0.412 [−0.838, −0.065] loses | −0.574 [−0.882, −0.306] loses | −0.495 [−0.720, −0.281] loses | −0.096 [−0.213, +0.000] tie |
-| App, no forecast-hour weather vs NWP forecast → library curve | MAE | −0.508 [−0.950, −0.213] loses | −0.751 [−1.176, −0.454] loses | −0.659 [−0.923, −0.439] loses | −0.408 [−0.523, −0.303] loses |
-| App, no forecast-hour weather vs NWP forecast → library curve | RMSE | −0.447 [−0.818, −0.182] loses | −0.649 [−0.975, −0.408] loses | −0.582 [−0.802, −0.402] loses | −0.342 [−0.425, −0.263] loses |
-| App, no forecast-hour weather vs NWP forecast → library curve | CRPS | −0.213 [−0.606, +0.054] tie | −0.419 [−0.779, −0.157] loses | −0.349 [−0.583, −0.159] loses | −0.123 [−0.229, −0.017] loses |
-| App, no forecast-hour weather vs NWP forecast → empirical curve | MAE | −0.956 [−1.617, −0.438] loses | −1.320 [−1.936, −0.838] loses | −1.241 [−1.630, −0.885] loses | −0.577 [−0.771, −0.407] loses |
-| App, no forecast-hour weather vs NWP forecast → empirical curve | RMSE | −0.996 [−1.596, −0.491] loses | −1.274 [−1.773, −0.853] loses | −1.169 [−1.484, −0.885] loses | −0.543 [−0.690, −0.410] loses |
-| App, no forecast-hour weather vs NWP forecast → empirical curve | CRPS | −0.573 [−1.158, −0.119] loses | −0.880 [−1.435, −0.454] loses | −0.822 [−1.175, −0.526] loses | −0.258 [−0.423, −0.105] loses |
+| WindFM, weather history (clipped) vs NWP forecast → library curve | MAE | −0.508 [−0.950, −0.213] loses | −0.751 [−1.176, −0.454] loses | −0.659 [−0.923, −0.439] loses | −0.408 [−0.523, −0.303] loses |
+| WindFM, weather history (clipped) vs NWP forecast → library curve | RMSE | −0.447 [−0.818, −0.182] loses | −0.649 [−0.975, −0.408] loses | −0.582 [−0.802, −0.402] loses | −0.342 [−0.425, −0.263] loses |
+| WindFM, weather history (clipped) vs NWP forecast → library curve | CRPS | −0.213 [−0.606, +0.054] tie | −0.419 [−0.779, −0.157] loses | −0.349 [−0.583, −0.159] loses | −0.123 [−0.229, −0.017] loses |
+| WindFM, weather history (clipped) vs NWP forecast → empirical curve | MAE | −0.956 [−1.617, −0.438] loses | −1.320 [−1.936, −0.838] loses | −1.241 [−1.630, −0.885] loses | −0.577 [−0.771, −0.407] loses |
+| WindFM, weather history (clipped) vs NWP forecast → empirical curve | RMSE | −0.996 [−1.596, −0.491] loses | −1.274 [−1.773, −0.853] loses | −1.169 [−1.484, −0.885] loses | −0.543 [−0.690, −0.410] loses |
+| WindFM, weather history (clipped) vs NWP forecast → empirical curve | CRPS | −0.573 [−1.158, −0.119] loses | −0.880 [−1.435, −0.454] loses | −0.822 [−1.175, −0.526] loses | −0.258 [−0.423, −0.105] loses |
 | NWP forecast → library curve vs persistence | MAE | +0.301 [+0.105, +0.463] beats | +0.401 [+0.274, +0.510] beats | +0.388 [+0.293, +0.474] beats | +0.328 [+0.262, +0.397] beats |
 | NWP forecast → library curve vs persistence | RMSE | +0.269 [+0.061, +0.418] beats | +0.349 [+0.234, +0.451] beats | +0.331 [+0.235, +0.419] beats | +0.255 [+0.183, +0.326] beats |
 | NWP forecast → library curve vs blend | MAE | +0.325 [+0.161, +0.475] beats | +0.382 [+0.269, +0.505] beats | +0.337 [+0.259, +0.423] beats | +0.260 [+0.192, +0.341] beats |
@@ -1179,7 +1186,7 @@ wind on every day shown and the forecast on day 1 and day 3, the archive by
 more. Nacelle anemometers sit behind the rotor and
 usually read lower than the free wind, so part of that offset is expected.
 
-### The app pipeline on all windows
+### Weather history on all windows
 
 Seed 0, 51 windows at Kelmarsh and 45 at Penmanshiel. MAE in MW (and as a
 share of the 2.05 MW rating):
@@ -1187,16 +1194,16 @@ share of the 2.05 MW rating):
 | Farm | Method | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
 | Kelmarsh | WindFM, measured history | 0.355 (17.3%) | 0.413 (20.1%) | 0.442 (21.6%) | 0.463 (22.6%) |
-| Kelmarsh | **App, no forecast-hour weather** | **0.439 (21.4%)** | **0.495 (24.1%)** | **0.526 (25.7%)** | **0.539 (26.3%)** |
-| Kelmarsh | App as coded, first 30 samples (optimistic) | 0.416 (20.3%) | 0.472 (23.0%) | 0.492 (24.0%) | 0.497 (24.3%) |
+| Kelmarsh | **WindFM, weather history (clipped)** | **0.439 (21.4%)** | **0.495 (24.1%)** | **0.526 (25.7%)** | **0.539 (26.3%)** |
+| Kelmarsh | WindFM, weather history (cut-in/cut-out), first 30 samples (optimistic) | 0.416 (20.3%) | 0.472 (23.0%) | 0.492 (24.0%) | 0.497 (24.3%) |
 | Kelmarsh | persistence | 0.367 (17.9%) | 0.390 (19.0%) | 0.432 (21.1%) | 0.508 (24.8%) |
 | Kelmarsh | climatology (2023 mean) | 0.516 (25.2%) | 0.509 (24.8%) | 0.510 (24.9%) | 0.496 (24.2%) |
 | Kelmarsh | climatology (2023 median) | 0.485 (23.7%) | 0.478 (23.3%) | 0.479 (23.4%) | 0.464 (22.6%) |
 | Kelmarsh | blend | 0.389 (19.0%) | 0.415 (20.2%) | 0.441 (21.5%) | 0.465 (22.7%) |
 | Kelmarsh | archive wind → library curve (analysed weather, not a forecast) | 0.255 (12.4%) | 0.259 (12.7%) | 0.269 (13.1%) | 0.292 (14.2%) |
 | Penmanshiel | WindFM, measured history | 0.451 (22.0%) | 0.537 (26.2%) | 0.552 (26.9%) | 0.551 (26.9%) |
-| Penmanshiel | **App, no forecast-hour weather** | **0.457 (22.3%)** | **0.577 (28.1%)** | **0.597 (29.1%)** | **0.571 (27.8%)** |
-| Penmanshiel | App as coded, first 30 samples (optimistic) | 0.437 (21.3%) | 0.553 (27.0%) | 0.577 (28.1%) | 0.539 (26.3%) |
+| Penmanshiel | **WindFM, weather history (clipped)** | **0.457 (22.3%)** | **0.577 (28.1%)** | **0.597 (29.1%)** | **0.571 (27.8%)** |
+| Penmanshiel | WindFM, weather history (cut-in/cut-out), first 30 samples (optimistic) | 0.437 (21.3%) | 0.553 (27.0%) | 0.577 (28.1%) | 0.539 (26.3%) |
 | Penmanshiel | persistence | 0.445 (21.7%) | 0.566 (27.6%) | 0.607 (29.6%) | 0.603 (29.4%) |
 | Penmanshiel | climatology (2023 mean) | 0.561 (27.4%) | 0.587 (28.6%) | 0.582 (28.4%) | 0.556 (27.1%) |
 | Penmanshiel | climatology (2023 median) | 0.511 (24.9%) | 0.560 (27.3%) | 0.563 (27.5%) | 0.522 (25.5%) |
@@ -1208,16 +1215,16 @@ RMSE in MW (and as a share of the rating):
 | Farm | Method | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
 | Kelmarsh | WindFM, measured history | 0.497 (24.3%) | 0.580 (28.3%) | 0.617 (30.1%) | 0.633 (30.9%) |
-| Kelmarsh | **App, no forecast-hour weather** | **0.585 (28.5%)** | **0.656 (32.0%)** | **0.687 (33.5%)** | **0.694 (33.9%)** |
-| Kelmarsh | App as coded, first 30 samples (optimistic) | 0.568 (27.7%) | 0.648 (31.6%) | 0.667 (32.6%) | 0.671 (32.7%) |
+| Kelmarsh | **WindFM, weather history (clipped)** | **0.585 (28.5%)** | **0.656 (32.0%)** | **0.687 (33.5%)** | **0.694 (33.9%)** |
+| Kelmarsh | WindFM, weather history (cut-in/cut-out), first 30 samples (optimistic) | 0.568 (27.7%) | 0.648 (31.6%) | 0.667 (32.6%) | 0.671 (32.7%) |
 | Kelmarsh | persistence | 0.529 (25.8%) | 0.544 (26.5%) | 0.599 (29.2%) | 0.692 (33.8%) |
 | Kelmarsh | climatology (2023 mean) | 0.630 (30.7%) | 0.624 (30.4%) | 0.622 (30.3%) | 0.603 (29.4%) |
 | Kelmarsh | climatology (2023 median) | 0.661 (32.2%) | 0.652 (31.8%) | 0.649 (31.6%) | 0.627 (30.6%) |
 | Kelmarsh | blend | 0.504 (24.6%) | 0.521 (25.4%) | 0.545 (26.6%) | 0.569 (27.8%) |
 | Kelmarsh | archive wind → library curve (analysed weather, not a forecast) | 0.386 (18.8%) | 0.383 (18.7%) | 0.403 (19.7%) | 0.437 (21.3%) |
 | Penmanshiel | WindFM, measured history | 0.643 (31.3%) | 0.739 (36.1%) | 0.755 (36.8%) | 0.745 (36.3%) |
-| Penmanshiel | **App, no forecast-hour weather** | **0.697 (34.0%)** | **0.836 (40.8%)** | **0.853 (41.6%)** | **0.812 (39.6%)** |
-| Penmanshiel | App as coded, first 30 samples (optimistic) | 0.686 (33.5%) | 0.822 (40.1%) | 0.842 (41.1%) | 0.794 (38.7%) |
+| Penmanshiel | **WindFM, weather history (clipped)** | **0.697 (34.0%)** | **0.836 (40.8%)** | **0.853 (41.6%)** | **0.812 (39.6%)** |
+| Penmanshiel | WindFM, weather history (cut-in/cut-out), first 30 samples (optimistic) | 0.686 (33.5%) | 0.822 (40.1%) | 0.842 (41.1%) | 0.794 (38.7%) |
 | Penmanshiel | persistence | 0.656 (32.0%) | 0.789 (38.5%) | 0.824 (40.2%) | 0.814 (39.7%) |
 | Penmanshiel | climatology (2023 mean) | 0.659 (32.1%) | 0.693 (33.8%) | 0.689 (33.6%) | 0.654 (31.9%) |
 | Penmanshiel | climatology (2023 median) | 0.689 (33.6%) | 0.749 (36.6%) | 0.751 (36.7%) | 0.699 (34.1%) |
@@ -1231,47 +1238,47 @@ band would cover about 86.5% / 48% with 50 samples and about 84% / 47% with
 | Farm | Method | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
 | Kelmarsh | WindFM, measured history | 80.6% / 46.0% (1.28 MW) | 80.3% / 46.6% (1.37 MW) | 79.7% / 46.4% (1.40 MW) | 80.7% / 46.2% (1.46 MW) |
-| Kelmarsh | App, no forecast-hour weather | 79.0% / 45.7% (1.37 MW) | 81.1% / 46.2% (1.53 MW) | 80.1% / 46.1% (1.58 MW) | 80.5% / 46.2% (1.67 MW) |
-| Kelmarsh | App as coded, first 30 samples (optimistic) | 76.9% / 46.4% (1.25 MW) | 77.7% / 47.0% (1.37 MW) | 78.0% / 47.8% (1.41 MW) | 79.0% / 49.3% (1.49 MW) |
+| Kelmarsh | WindFM, weather history (clipped) | 79.0% / 45.7% (1.37 MW) | 81.1% / 46.2% (1.53 MW) | 80.1% / 46.1% (1.58 MW) | 80.5% / 46.2% (1.67 MW) |
+| Kelmarsh | WindFM, weather history (cut-in/cut-out), first 30 samples (optimistic) | 76.9% / 46.4% (1.25 MW) | 77.7% / 47.0% (1.37 MW) | 78.0% / 47.8% (1.41 MW) | 79.0% / 49.3% (1.49 MW) |
 | Penmanshiel | WindFM, measured history | 78.9% / 36.0% (1.31 MW) | 77.6% / 37.5% (1.42 MW) | 77.7% / 39.7% (1.45 MW) | 78.7% / 39.7% (1.51 MW) |
-| Penmanshiel | App, no forecast-hour weather | 66.5% / 36.1% (0.77 MW) | 63.6% / 35.4% (0.85 MW) | 63.8% / 34.8% (0.88 MW) | 67.6% / 35.9% (0.95 MW) |
-| Penmanshiel | App as coded, first 30 samples (optimistic) | 56.2% / 31.8% (0.62 MW) | 54.4% / 31.0% (0.70 MW) | 54.3% / 30.6% (0.73 MW) | 56.5% / 32.3% (0.75 MW) |
+| Penmanshiel | WindFM, weather history (clipped) | 66.5% / 36.1% (0.77 MW) | 63.6% / 35.4% (0.85 MW) | 63.8% / 34.8% (0.88 MW) | 67.6% / 35.9% (0.95 MW) |
+| Penmanshiel | WindFM, weather history (cut-in/cut-out), first 30 samples (optimistic) | 56.2% / 31.8% (0.62 MW) | 54.4% / 31.0% (0.70 MW) | 54.3% / 30.6% (0.73 MW) | 56.5% / 32.3% (0.75 MW) |
 
 CRPS in MW at 24 / 48 / 72 / 168 h: Kelmarsh, measured history 0.254 /
-0.292 / 0.314 / 0.324, app 0.300 / 0.334 / 0.354 / 0.365, climatological
+0.292 / 0.314 / 0.324, weather history 0.300 / 0.334 / 0.354 / 0.365, climatological
 distribution 0.340 / 0.335 / 0.335 / 0.324; Penmanshiel, measured history
-0.326 / 0.378 / 0.392 / 0.388, app 0.364 / 0.453 / 0.471 / 0.440,
+0.326 / 0.378 / 0.392 / 0.388, weather history 0.364 / 0.453 / 0.471 / 0.440,
 climatological distribution 0.350 / 0.377 / 0.378 / 0.355.
 
-Skill of the app without forecast-hour weather. The JSON has more pairs.
+Skill of WindFM on weather history (clipped). The JSON has more pairs.
 
 | Farm | Model vs reference | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|---|
-| Kelmarsh | App vs WindFM, measured history | MAE | −0.239 [−0.443, −0.078] loses | −0.198 [−0.336, −0.089] loses | −0.189 [−0.319, −0.083] loses | −0.164 [−0.279, −0.070] loses |
-| Kelmarsh | App vs WindFM, measured history | RMSE | −0.177 [−0.328, −0.058] loses | −0.131 [−0.271, −0.039] loses | −0.113 [−0.255, −0.020] loses | −0.096 [−0.212, −0.013] loses |
-| Kelmarsh | App vs WindFM, measured history | CRPS | −0.178 [−0.345, −0.051] loses | −0.145 [−0.271, −0.051] loses | −0.129 [−0.250, −0.031] loses | −0.124 [−0.232, −0.033] loses |
-| Kelmarsh | App vs persistence | MAE | −0.197 [−0.482, −0.006] loses | −0.267 [−0.492, −0.061] loses | −0.217 [−0.426, −0.036] loses | −0.061 [−0.234, +0.077] tie |
-| Kelmarsh | App vs persistence | RMSE | −0.106 [−0.352, +0.058] tie | −0.206 [−0.376, −0.041] loses | −0.146 [−0.337, +0.011] tie | −0.003 [−0.149, +0.117] tie |
-| Kelmarsh | App vs climatology | MAE | +0.148 [−0.019, +0.283] tie | +0.028 [−0.108, +0.148] tie | −0.030 [−0.164, +0.099] tie | −0.085 [−0.206, +0.027] tie |
-| Kelmarsh | App vs climatology | RMSE | +0.071 [−0.089, +0.201] tie | −0.051 [−0.170, +0.059] tie | −0.104 [−0.224, +0.020] tie | −0.152 [−0.256, −0.064] loses |
-| Kelmarsh | App vs climatological distribution | CRPS | +0.117 [−0.065, +0.267] tie | +0.002 [−0.121, +0.108] tie | −0.059 [−0.192, +0.063] tie | −0.125 [−0.239, −0.032] loses |
-| Kelmarsh | App vs blend | MAE | −0.129 [−0.323, +0.034] tie | −0.193 [−0.329, −0.051] loses | −0.194 [−0.329, −0.062] loses | −0.159 [−0.290, −0.042] loses |
-| Kelmarsh | App vs blend | RMSE | −0.161 [−0.351, −0.009] loses | −0.260 [−0.405, −0.119] loses | −0.260 [−0.405, −0.123] loses | −0.220 [−0.347, −0.108] loses |
-| Penmanshiel | App vs WindFM, measured history | MAE | −0.013 [−0.250, +0.194] tie | −0.073 [−0.176, +0.045] tie | −0.081 [−0.145, −0.018] loses | −0.036 [−0.104, +0.026] tie |
-| Penmanshiel | App vs WindFM, measured history | RMSE | −0.084 [−0.293, +0.112] tie | −0.131 [−0.201, −0.053] loses | −0.130 [−0.168, −0.093] loses | −0.090 [−0.142, −0.040] loses |
-| Penmanshiel | App vs WindFM, measured history | CRPS | −0.116 [−0.355, +0.116] tie | −0.199 [−0.321, −0.069] loses | −0.201 [−0.281, −0.121] loses | −0.135 [−0.215, −0.058] loses |
-| Penmanshiel | App vs persistence | MAE | −0.028 [−0.320, +0.195] tie | −0.019 [−0.213, +0.145] tie | +0.016 [−0.098, +0.112] tie | +0.054 [−0.050, +0.139] tie |
-| Penmanshiel | App vs persistence | RMSE | −0.062 [−0.279, +0.134] tie | −0.060 [−0.215, +0.070] tie | −0.035 [−0.138, +0.047] tie | +0.002 [−0.094, +0.089] tie |
-| Penmanshiel | App vs climatology | MAE | +0.186 [−0.037, +0.374] tie | +0.017 [−0.151, +0.185] tie | −0.026 [−0.152, +0.101] tie | −0.027 [−0.145, +0.094] tie |
-| Penmanshiel | App vs climatology | RMSE | −0.057 [−0.229, +0.113] tie | −0.206 [−0.312, −0.091] loses | −0.237 [−0.318, −0.154] loses | −0.241 [−0.310, −0.166] loses |
-| Penmanshiel | App vs climatological distribution | CRPS | −0.039 [−0.288, +0.182] tie | −0.203 [−0.385, −0.020] loses | −0.245 [−0.397, −0.105] loses | −0.241 [−0.364, −0.122] loses |
-| Penmanshiel | App vs blend | MAE | −0.028 [−0.263, +0.188] tie | −0.098 [−0.253, +0.061] tie | −0.107 [−0.216, +0.006] tie | −0.076 [−0.184, +0.034] tie |
-| Penmanshiel | App vs blend | RMSE | −0.251 [−0.404, −0.074] loses | −0.301 [−0.384, −0.205] loses | −0.301 [−0.368, −0.231] loses | −0.282 [−0.350, −0.213] loses |
+| Kelmarsh | WindFM, weather history (clipped) vs WindFM, measured history | MAE | −0.239 [−0.443, −0.078] loses | −0.198 [−0.336, −0.089] loses | −0.189 [−0.319, −0.083] loses | −0.164 [−0.279, −0.070] loses |
+| Kelmarsh | WindFM, weather history (clipped) vs WindFM, measured history | RMSE | −0.177 [−0.328, −0.058] loses | −0.131 [−0.271, −0.039] loses | −0.113 [−0.255, −0.020] loses | −0.096 [−0.212, −0.013] loses |
+| Kelmarsh | WindFM, weather history (clipped) vs WindFM, measured history | CRPS | −0.178 [−0.345, −0.051] loses | −0.145 [−0.271, −0.051] loses | −0.129 [−0.250, −0.031] loses | −0.124 [−0.232, −0.033] loses |
+| Kelmarsh | WindFM, weather history (clipped) vs persistence | MAE | −0.197 [−0.482, −0.006] loses | −0.267 [−0.492, −0.061] loses | −0.217 [−0.426, −0.036] loses | −0.061 [−0.234, +0.077] tie |
+| Kelmarsh | WindFM, weather history (clipped) vs persistence | RMSE | −0.106 [−0.352, +0.058] tie | −0.206 [−0.376, −0.041] loses | −0.146 [−0.337, +0.011] tie | −0.003 [−0.149, +0.117] tie |
+| Kelmarsh | WindFM, weather history (clipped) vs climatology | MAE | +0.148 [−0.019, +0.283] tie | +0.028 [−0.108, +0.148] tie | −0.030 [−0.164, +0.099] tie | −0.085 [−0.206, +0.027] tie |
+| Kelmarsh | WindFM, weather history (clipped) vs climatology | RMSE | +0.071 [−0.089, +0.201] tie | −0.051 [−0.170, +0.059] tie | −0.104 [−0.224, +0.020] tie | −0.152 [−0.256, −0.064] loses |
+| Kelmarsh | WindFM, weather history (clipped) vs climatological distribution | CRPS | +0.117 [−0.065, +0.267] tie | +0.002 [−0.121, +0.108] tie | −0.059 [−0.192, +0.063] tie | −0.125 [−0.239, −0.032] loses |
+| Kelmarsh | WindFM, weather history (clipped) vs blend | MAE | −0.129 [−0.323, +0.034] tie | −0.193 [−0.329, −0.051] loses | −0.194 [−0.329, −0.062] loses | −0.159 [−0.290, −0.042] loses |
+| Kelmarsh | WindFM, weather history (clipped) vs blend | RMSE | −0.161 [−0.351, −0.009] loses | −0.260 [−0.405, −0.119] loses | −0.260 [−0.405, −0.123] loses | −0.220 [−0.347, −0.108] loses |
+| Penmanshiel | WindFM, weather history (clipped) vs WindFM, measured history | MAE | −0.013 [−0.250, +0.194] tie | −0.073 [−0.176, +0.045] tie | −0.081 [−0.145, −0.018] loses | −0.036 [−0.104, +0.026] tie |
+| Penmanshiel | WindFM, weather history (clipped) vs WindFM, measured history | RMSE | −0.084 [−0.293, +0.112] tie | −0.131 [−0.201, −0.053] loses | −0.130 [−0.168, −0.093] loses | −0.090 [−0.142, −0.040] loses |
+| Penmanshiel | WindFM, weather history (clipped) vs WindFM, measured history | CRPS | −0.116 [−0.355, +0.116] tie | −0.199 [−0.321, −0.069] loses | −0.201 [−0.281, −0.121] loses | −0.135 [−0.215, −0.058] loses |
+| Penmanshiel | WindFM, weather history (clipped) vs persistence | MAE | −0.028 [−0.320, +0.195] tie | −0.019 [−0.213, +0.145] tie | +0.016 [−0.098, +0.112] tie | +0.054 [−0.050, +0.139] tie |
+| Penmanshiel | WindFM, weather history (clipped) vs persistence | RMSE | −0.062 [−0.279, +0.134] tie | −0.060 [−0.215, +0.070] tie | −0.035 [−0.138, +0.047] tie | +0.002 [−0.094, +0.089] tie |
+| Penmanshiel | WindFM, weather history (clipped) vs climatology | MAE | +0.186 [−0.037, +0.374] tie | +0.017 [−0.151, +0.185] tie | −0.026 [−0.152, +0.101] tie | −0.027 [−0.145, +0.094] tie |
+| Penmanshiel | WindFM, weather history (clipped) vs climatology | RMSE | −0.057 [−0.229, +0.113] tie | −0.206 [−0.312, −0.091] loses | −0.237 [−0.318, −0.154] loses | −0.241 [−0.310, −0.166] loses |
+| Penmanshiel | WindFM, weather history (clipped) vs climatological distribution | CRPS | −0.039 [−0.288, +0.182] tie | −0.203 [−0.385, −0.020] loses | −0.245 [−0.397, −0.105] loses | −0.241 [−0.364, −0.122] loses |
+| Penmanshiel | WindFM, weather history (clipped) vs blend | MAE | −0.028 [−0.263, +0.188] tie | −0.098 [−0.253, +0.061] tie | −0.107 [−0.216, +0.006] tie | −0.076 [−0.184, +0.034] tie |
+| Penmanshiel | WindFM, weather history (clipped) vs blend | RMSE | −0.251 [−0.404, −0.074] loses | −0.301 [−0.384, −0.205] loses | −0.301 [−0.368, −0.231] loses | −0.282 [−0.350, −0.213] loses |
 
 ### Sampling seed
 
-- **App pipeline.** Seed 1 (`app_pipeline/seed1/`, paired with the seed-1
-  measured-history runs) moved the app's MAE by at most 0.011 MW and
+- **Weather history.** Seed 1 (`weather_history/seed1/`, paired with the
+  seed-1 measured-history runs) moved its MAE by at most 0.011 MW and
   changed one 14-day verdict: Kelmarsh's 72 h RMSE against persistence is a
   tie with seed 0 and a loss with seed 1 (upper bound −0.002). Pooled over
   both seeds, Penmanshiel's 72 h MAE against the blend becomes a loss with
@@ -1280,8 +1287,8 @@ Skill of the app without forecast-hour weather. The JSON has more pairs.
   [`penmanshiel_2024/weather_history/skill_robustness.json`](../outputs/benchmark/penmanshiel_2024/weather_history/skill_robustness.json)).
 - **Against the forecast.** `nwp_baseline/seed1/` repeats the comparison
   against the seed-1 runs. The forecast and archive rows do not depend on
-  WindFM's seed. Every MAE and RMSE verdict of WindFM and of the app
-  against the forecast is the same (a loss); the skills moved by at most
+  WindFM's seed. Every MAE and RMSE verdict of WindFM on measured and on
+  weather history against the forecast is the same (a loss); the skills moved by at most
   0.059. One CRPS verdict changes: WindFM against the library-curve
   forecast at 48 h at Kelmarsh, −0.222 [−0.580, +0.011] (tie) with seed 0
   and −0.267 [−0.664, −0.019] (loss) with seed 1.
@@ -1327,7 +1334,7 @@ Skill of the app without forecast-hour weather. The JSON has more pairs.
   February 2024, but only at fixed lead days up to 7, so it cannot supply
   the last hours of a 168 h window from runs issued before the origin, and
   it mixes runs of different ages within a window.
-- **The app is favoured less than at Hill of Towie**, where its curve was
+- **The weather history is favoured less than at Hill of Towie**, where its curve was
   fitted on the farm's own SCADA. Here it uses the library curve, which for
   the MM82 is generic, and 78.5 m for all Kelmarsh turbines, including the
   two at 68.5 m.
@@ -1382,7 +1389,7 @@ before its first run.
   and 168 h and loses at 48 and 72 h.
 - **Error level:** WindFM's pooled MAE is 19.4% of the rating at 24 h and
   23.6% at 168 h by window, and 19.6% and 24.2% with equal farm weights.
-  The app pipeline (clip only) has a higher pooled MAE than WindFM on
+  WindFM on weather history (clipped) has a higher pooled MAE than WindFM on
   measured history at every horizon in both weightings (24 h: 19.8% by
   window and 20.9% with equal farm weights); no interval was computed for
   that difference.
@@ -1421,7 +1428,7 @@ RMSE at every horizon.*
   the per-window sums, if a window set differs between the files of a
   farm, or if the Hill of Towie tables it reads differ from those under
   [Results](#results) and
-  [The app's own pipeline](#the-apps-own-pipeline-against-measured-output).
+  [WindFM on a history built from weather](#windfm-on-a-history-built-from-weather).
 
 ### Tables
 
@@ -1432,25 +1439,25 @@ above; the climatology is each farm's reference year.
 | Horizon | Method | Hill of Towie 2020 (216) | Kelmarsh 2024 (51) | Penmanshiel 2024 (45) | Pooled by window (312) | Farm average |
 |---|---|---|---|---|---|---|
 | 24 h | WindFM, measured history | 19.3% | 17.3% | 22.0% | 19.4% | 19.6% |
-| 24 h | App, no forecast-hour weather | 18.9% | 21.4% | 22.3% | 19.8% | 20.9% |
+| 24 h | WindFM, weather history (clipped) | 18.9% | 21.4% | 22.3% | 19.8% | 20.9% |
 | 24 h | persistence | 20.8% | 17.9% | 21.7% | 20.5% | 20.1% |
 | 24 h | climatology | 25.0% | 25.2% | 27.4% | 25.4% | 25.9% |
 | 24 h | climatology (median) | 23.7% | 23.7% | 24.9% | 23.9% | 24.1% |
 | 24 h | blend | 20.0% | 19.0% | 21.7% | 20.1% | 20.2% |
 | 48 h | WindFM, measured history | 21.1% | 20.1% | 26.2% | 21.7% | 22.5% |
-| 48 h | App, no forecast-hour weather | 20.9% | 24.1% | 28.1% | 22.5% | 24.4% |
+| 48 h | WindFM, weather history (clipped) | 20.9% | 24.1% | 28.1% | 22.5% | 24.4% |
 | 48 h | persistence | 24.2% | 19.0% | 27.6% | 23.9% | 23.6% |
 | 48 h | climatology | 24.9% | 24.8% | 28.6% | 25.4% | 26.1% |
 | 48 h | climatology (median) | 23.7% | 23.3% | 27.3% | 24.2% | 24.8% |
 | 48 h | blend | 21.9% | 20.2% | 25.6% | 22.2% | 22.6% |
 | 72 h | WindFM, measured history | 21.9% | 21.6% | 26.9% | 22.6% | 23.5% |
-| 72 h | App, no forecast-hour weather | 21.9% | 25.7% | 29.1% | 23.5% | 25.5% |
+| 72 h | WindFM, weather history (clipped) | 21.9% | 25.7% | 29.1% | 23.5% | 25.5% |
 | 72 h | persistence | 26.1% | 21.1% | 29.6% | 25.8% | 25.6% |
 | 72 h | climatology | 25.0% | 24.9% | 28.4% | 25.5% | 26.1% |
 | 72 h | climatology (median) | 23.9% | 23.4% | 27.5% | 24.4% | 24.9% |
 | 72 h | blend | 22.9% | 21.5% | 26.3% | 23.2% | 23.6% |
 | 168 h | WindFM, measured history | 23.2% | 22.6% | 26.9% | 23.6% | 24.2% |
-| 168 h | App, no forecast-hour weather | 22.7% | 26.3% | 27.8% | 24.0% | 25.6% |
+| 168 h | WindFM, weather history (clipped) | 22.7% | 26.3% | 27.8% | 24.0% | 25.6% |
 | 168 h | persistence | 28.1% | 24.8% | 29.4% | 27.7% | 27.4% |
 | 168 h | climatology | 24.9% | 24.2% | 27.1% | 25.1% | 25.4% |
 | 168 h | climatology (median) | 23.6% | 22.6% | 25.5% | 23.7% | 23.9% |
@@ -1505,25 +1512,25 @@ The forecast's CRPS is its absolute error.
 | Horizon | Method | Kelmarsh 2024 (39) | Penmanshiel 2024 (35) | Pooled by window (74) | Farm average |
 |---|---|---|---|---|---|
 | 24 h | WindFM, measured history | 15.9% | 20.7% | 18.1% | 18.3% |
-| 24 h | App, no forecast-hour weather | 21.2% | 21.1% | 21.2% | 21.2% |
+| 24 h | WindFM, weather history (clipped) | 21.2% | 21.1% | 21.2% | 21.2% |
 | 24 h | persistence | 16.8% | 20.1% | 18.4% | 18.5% |
 | 24 h | blend | 17.8% | 20.8% | 19.2% | 19.3% |
 | 24 h | NWP forecast → library curve | 10.6% | 14.0% | 12.2% | 12.3% |
 | 24 h | NWP forecast → empirical curve | 10.9% | 10.8% | 10.9% | 10.9% |
 | 48 h | WindFM, measured history | 18.3% | 25.7% | 21.8% | 22.0% |
-| 48 h | App, no forecast-hour weather | 23.3% | 27.3% | 25.2% | 25.3% |
+| 48 h | WindFM, weather history (clipped) | 23.3% | 27.3% | 25.2% | 25.3% |
 | 48 h | persistence | 18.1% | 26.0% | 21.8% | 22.1% |
 | 48 h | blend | 19.5% | 25.3% | 22.2% | 22.4% |
 | 48 h | NWP forecast → library curve | 10.8% | 15.6% | 13.1% | 13.2% |
 | 48 h | NWP forecast → empirical curve | 11.3% | 11.8% | 11.5% | 11.5% |
 | 72 h | WindFM, measured history | 19.9% | 26.2% | 22.9% | 23.0% |
-| 72 h | App, no forecast-hour weather | 24.5% | 28.5% | 26.4% | 26.5% |
+| 72 h | WindFM, weather history (clipped) | 24.5% | 28.5% | 26.4% | 26.5% |
 | 72 h | persistence | 19.2% | 28.0% | 23.4% | 23.6% |
 | 72 h | blend | 20.5% | 25.9% | 23.1% | 23.2% |
 | 72 h | NWP forecast → library curve | 11.5% | 17.2% | 14.2% | 14.3% |
 | 72 h | NWP forecast → empirical curve | 12.0% | 12.7% | 12.3% | 12.3% |
 | 168 h | WindFM, measured history | 20.5% | 25.6% | 22.9% | 23.1% |
-| 168 h | App, no forecast-hour weather | 24.6% | 26.4% | 25.5% | 25.5% |
+| 168 h | WindFM, weather history (clipped) | 24.6% | 26.4% | 25.5% | 25.5% |
 | 168 h | persistence | 21.6% | 27.9% | 24.6% | 24.8% |
 | 168 h | blend | 21.5% | 25.4% | 23.3% | 23.4% |
 | 168 h | NWP forecast → library curve | 15.2% | 18.8% | 16.9% | 17.0% |
@@ -1597,7 +1604,7 @@ python scripts/benchmark_measured_history.py --datasets hill_of_towie --n_sample
     --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device mps \
     --output_dir outputs/benchmark/baselines_hot2020
 
-# The app's pipeline on the same windows. Needs the results above (default
+# WindFM on a history built from weather, same windows. Needs the results above (default
 # --measured_results); makes one Open-Meteo archive request, cached in
 # data/open_meteo/raw/.
 python scripts/benchmark_weather_history.py --output_dir outputs/benchmark/weather_history_hot2020
@@ -1630,7 +1637,7 @@ python scripts/benchmark_robustness.py \
     --output outputs/benchmark/kelmarsh_2024/skill_robustness.json
 python scripts/benchmark_tables.py outputs/benchmark/kelmarsh_2024/results_windfm.json
 
-# The app pipeline at Kelmarsh (about 11 min per run; Penmanshiel likewise),
+# WindFM on weather history at Kelmarsh (about 11 min per run; Penmanshiel likewise),
 # then the issued-forecast baseline (Open-Meteo Single Runs, cached in
 # data/open_meteo/raw/; 171 and 145 requests on a cold cache, one per
 # second) and the seed summary
@@ -1676,5 +1683,5 @@ are printed by `scripts/benchmark_pooled.py` and checked by
 `tests/test_benchmark_pooled.py`. `scripts/check_doc_numbers.py` (run by
 `tests/test_check_doc_numbers.py`) traces every number in the parts of this
 file and of README.md about Kelmarsh, Penmanshiel, La Haute Borne and the
-pooled evaluation to a stored result file, or to a setting of the protocol
+pooled results to a stored result file, or to a setting of the protocol
 such as a horizon or a block length.

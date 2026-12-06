@@ -124,8 +124,8 @@ def span(values, fmt) -> str:
 
 APP_METHODS = {  # key in benchmark_weather_history.py results -> row name in docs/benchmark.md
     "windfm_measured": "WindFM, measured history",
-    "windfm_app_clip": "**App, no forecast-hour weather**",
-    "windfm_app_n30": "App as coded, first 30 samples (optimistic)",
+    "windfm_app_clip": "**WindFM, weather history (clipped)**",
+    "windfm_app_n30": "WindFM, weather history (cut-in/cut-out), first 30 samples (optimistic)",
     "persistence": "persistence",
     "climatology": "climatology (2023 mean)",
     "climatology_median": "climatology (2023 median)",
@@ -140,7 +140,7 @@ ROBUSTNESS_REFERENCES = {"persistence": "persistence", "climatology": "climatolo
 
 
 def app_lines(farm: str) -> list[str]:
-    """Tables of 'The app pipeline on all windows'."""
+    """Tables of 'Weather history on all windows'."""
     res, name, out = app(farm)["results"], NEW_FARMS[farm], []
     for metric in ("mae", "rmse"):
         for m, label in APP_METHODS.items():
@@ -158,7 +158,8 @@ def app_lines(farm: str) -> list[str]:
             label = "climatological distribution" if (ref, metric) == ("climatology", "crps") else APP_REFERENCES[ref]
             cells = [f"{cell(x)} {x['verdict']}"
                      for x in (res[h]["skill"]["windfm_app_clip"][ref][metric] for h in HORIZONS)]
-            out.append(f"| {name} | App vs {label} | {metric.upper()} | " + " | ".join(cells) + " |")
+            out.append(f"| {name} | {APP_METHODS['windfm_app_clip'].strip('*')} vs {label} | {metric.upper()} | "
+                       + " | ".join(cells) + " |")
     return out
 
 
@@ -192,7 +193,7 @@ CURVE_SPEEDS = [4.0, 6.0, 8.0, 10.0, 12.0, 14.0]
 
 
 def curve_lines() -> list[str]:
-    """Rows of the power-curve table: the app's library curve and the curve fitted on the reference year."""
+    """Rows of the power-curve table: the library curve and the curve fitted on the reference year."""
     out = ["| Wind speed | " + " | ".join(f"{v:g} m/s" for v in CURVE_SPEEDS) + " |"]
     for farm, kind in (("kelmarsh", "published"), ("penmanshiel", "generic")):
         d = nwp(farm)
@@ -551,7 +552,7 @@ def claims() -> list[tuple[str, str]]:
         f"band holds {pct_range(cov90(KA, 'windfm_app_clip'))} of the\n  measured hours, like WindFM on measured "
         f"history ({pct_range(cov90(K))})",
         f"it holds {pct_range(cov90(PA, 'windfm_app_clip'))} (measured history: {pct_range(cov90(P))}), and "
-        f"{pct_range(cov90(PA, 'windfm_app_n30'))} with the app's 30",
+        f"{pct_range(cov90(PA, 'windfm_app_n30'))} with the\n  cut-in/cut-out step and its first 30",
         f"it is {min(narrower):.1f} to {max(narrower):.1f} MW narrower",
         f"(Kelmarsh: {f(mae(KN, '24', 'archive_library'))}\n  against {f(mae(KN, '24', 'nwp_library'))} MW at 24 h)",
         "(Kelmarsh, day 1: archive {archive:.2f} m/s, forecast {forecast:.2f} m/s, nacelle\n  "
@@ -610,7 +611,7 @@ def claims() -> list[tuple[str, str]]:
         f"share of the {rated['kelmarsh']:g} MW rating)",
         )
 
-    # The app pipeline on all windows, seeds, Hill of Towie and La Haute Borne, caveats
+    # Weather history on all windows, seeds, Hill of Towie and La Haute Borne, caveats
     def crps_list(r, key):
         return " / ".join(f(r[h]["methods"][key]["crps"]) for h in HORIZONS)
 
@@ -619,11 +620,13 @@ def claims() -> list[tuple[str, str]]:
                         for x in NEW_FARMS for h in HORIZONS for m in ("windfm", "windfm_app_clip")
                         for ref in pe.NWP for met in ("mae", "rmse", "crps")]
     add(D,
-        f"Kelmarsh, measured history {crps_list(KA, 'windfm_measured')}, app {crps_list(KA, 'windfm_app_clip')}, "
+        f"Kelmarsh, measured history {crps_list(KA, 'windfm_measured')}, weather history "
+        f"{crps_list(KA, 'windfm_app_clip')}, "
         f"climatological\ndistribution {crps_list(KA, 'climatology')}; Penmanshiel, measured history "
-        f"{crps_list(PA, 'windfm_measured')}, app {crps_list(PA, 'windfm_app_clip')},\nclimatological distribution "
+        f"{crps_list(PA, 'windfm_measured')}, weather history {crps_list(PA, 'windfm_app_clip')},\n"
+        f"climatological distribution "
         f"{crps_list(PA, 'climatology')}",
-        f"moved the app's MAE by at most {max(mae_moves(r, 'app_clip') for r in (KAR, PAR)):.3f} MW",
+        f"moved its MAE by at most {max(mae_moves(r, 'app_clip') for r in (KAR, PAR)):.3f} MW",
         f"(upper bound {s(KAR['skill']['app_clip vs persistence']['72']['rmse']['per_seed'][1]['ci95_14d'][1])})",
         f"an upper bound of {s(PAR['skill']['app_clip vs blend']['72']['mae']['pooled_over_seeds']['14d']['ci95'][1])}",
         f"the skills moved by at most\n  {max(seed_skill_moves):.3f}",
