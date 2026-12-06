@@ -793,7 +793,9 @@ the weather cache, the stored predictions or the model weights are in git; the s
 download or rebuild them, and the records allow a rebuilt file to be checked against the
 one used.
 
-A rerun can differ in five ways. Open-Meteo may revise its archive, so newly downloaded
+A rerun can differ in six ways. \texttt{requirements-lock.txt} pins the versions, under
+Python 3.12, of the packages the code imports, but not of their dependencies. Open-Meteo
+may revise its archive, so newly downloaded
 weather can differ from the cached answers the study used; the checksums show whether it
 does. The trained models and stored predictions are not archived anywhere yet, so scoring
 again needs training again. The WindFM weights are read from local copies; no Hugging Face
