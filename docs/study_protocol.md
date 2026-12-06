@@ -489,3 +489,68 @@ therefore predicted on the validation windows, the primary test windows from
 24 March 2024 12:00 UTC on, and the dense 2024 windows from the same time on
 (for the recalibration of amendment 3); not on the 2025 windows, which
 amendment 4 does not use.
+
+### 6 December 2026: what design C is
+
+Recorded after design C was trained, validated and frozen, and before
+anything was scored on 2024 or 2025. None draws on a 2024 or 2025 score.
+
+**When and how it was fixed.** Design C was built in parallel with design
+B's validation, in a separate line of work on the CPU, and without reading
+B's results: the commits that record B's training and validation are not
+in C's history up to its freeze, and C's script takes from the other
+designs only A's chosen configuration (its reference on the validation
+windows) and B's code that builds the 240 h history (measured SCADA, or for
+the app-eligible variant the weather of those hours). Everything below
+was fixed in `scripts/study_design_c.py` (model code in
+`src/study/transformer_c.py`) at commit `f3a4b27`, before any C
+configuration was trained or validated; the three configurations, their
+validation and the app-eligible models all ran at that commit, and C was
+frozen in `outputs/study/frozen/C.json` at commit `f866d33`.
+
+**The model.**
+
+- *History.* An encoder reads the 240 h of SCADA before the origin and
+  nothing else (guard 3), as 40 patches of six consecutive hours, one token
+  each. Per hour: power as a share of rated, wind speed, the sine and cosine
+  of the direction as recorded, density, temperature and pressure (B's six
+  channels), and the sine and cosine of the hour of day.
+- *Queries.* One per forecast hour (lead 1 to 168, a learned position),
+  carrying that hour's weather and nothing from before the origin: the
+  forecast through the fitted curve as a share of rated, the hub-height
+  wind, the sine and cosine of the direction, the shear exponent and the air
+  density (A's weather inputs), and the sine and cosine of the hour of day
+  and of the time of year. The queries attend to each other and to the
+  encoded history.
+- *No turbine identity*, as in B: no turbine or farm input. SCADA pressure
+  is constant or nearly so per farm, so the history does reveal the farm.
+- *Target and loss.* The 19 quantiles 5%, 10%, …, 95% of the correction to
+  the forecast through the fitted curve, (measured power − curve) / rated,
+  for each forecast hour; the pinball loss averaged over the 19 levels. The
+  forecast is the curve plus these quantiles, sorted where they cross and
+  clipped to [0, rated], as A's.
+- *Configurations.* A pre-norm transformer encoder and decoder with a
+  zero-initialised output layer, trained with AdamW for 10 epochs over the
+  65,036 training windows, seed 0, no early stopping (2023 is not read in
+  training). Three sizes: C1 (52,275 parameters), C2 (186,451) and C3
+  (1,031,827). C1 was chosen by the farm-averaged day-ahead MAE on the 2023
+  validation windows: 9.082% against 9.084% for C2 and 9.206% for C3. C1 and
+  C2 are as good as equal there; the rule chose the lower value.
+
+**Checks run after the choice**, reported and used to choose nothing: the
+chosen model with every validation window's measured history swapped for
+that of another window of the same farm (`C_shuffled_history`), the same
+with the weather swapped (`C_shuffled_forecast`), and every configuration's
+loss after each epoch on the validation windows and on as many training
+windows. Unlike A, C has no model trained without history: the shuffled
+history shows how much the trained model loses when its history belongs to
+another window, not what a model built without history would score. Neither
+check is scored on 2024 or 2025.
+
+**The app-eligible C** (amendment 4) follows B_app: no turbine identity and
+no SCADA input; its 240 h of history are the weather of those hours as B_app
+builds them (power is the hub-height wind through the library curve), and
+the library curve replaces the fitted one in the queries and as the curve
+that C corrects. One model per farm is trained on the other two farms. In
+2024 it predicts the primary and dense test windows from 24 March 2024
+12:00 UTC on, as B_app; it does not predict the 2025 windows.
