@@ -1,12 +1,16 @@
 """The post hoc supplementary experiments (docs/supplementary.md): the seed
-wrapper, S3's leakage guard, the turbine embedding of S2, and the prediction
-files and records the supplementary scorer accepts (synthetic data only)."""
+wrapper, S3's leakage guard, the turbine embedding of S2, the prediction
+files and records the supplementary scorer accepts, the sets of runs (laptop,
+server, smoke), the server run's scoring and its entry point (synthetic data
+only)."""
 
+import dataclasses
 import importlib.util
 import json
 import pickle
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import numpy as np
@@ -31,6 +35,8 @@ def load(name):
 
 T = load("supplementary_train")
 S = load("supplementary_score")
+E = load("supplementary_server")
+TB = load("supplementary_tables")
 TINY = {"d_model": 16, "n_heads": 2, "encoder_layers": 1, "decoder_layers": 1, "ff_dim": 32, "dropout": 0.1,
         "patch_hours": 6, "batch_windows": 4, "epochs": 2, "learning_rate": 1e-3, "warmup_steps": 2,
         "weight_decay": 0.01, "grad_clip_norm": 1.0, "n_turbines": 5}
@@ -42,6 +48,19 @@ def random_data(n=8, seed=0, turbines=5):
     query = rng.normal(size=(n, 168, K_Q)).astype(np.float32)
     return (rng.normal(size=(n, 240, K_H)).astype(np.float32), sp.with_turbine(query, np.arange(n) % turbines),
             rng.normal(scale=0.2, size=(n, 168)).astype(np.float32))
+
+
+def in_tmp(monkeypatch, path):
+    """Every set of runs saves its model files in *path*."""
+    monkeypatch.setattr(sp, "SETS", {k: dataclasses.replace(v, model_dir=path) for k, v in sp.SETS.items()})
+
+
+def test_a_model_file_is_never_overwritten(tmp_path, monkeypatch):
+    in_tmp(monkeypatch, tmp_path)
+    (tmp_path / "S_srv_C1_seed0.pt").write_bytes(b"model")
+    with pytest.raises(FileExistsError, match="never overwritten"):
+        T.model_dir("S_srv_C1_seed0")
+    assert T.model_dir("S_srv_C1_seed1") == tmp_path
 
 
 # ---------------------------------------------------------------------------
@@ -78,7 +97,7 @@ def test_a_seed_k_draws_the_rows_of_seed_k_and_passes_it_to_the_model(seed, tmp_
     monkeypatch.setattr(A, "target", lambda w: np.zeros(n))
     monkeypatch.setattr(A, "HistGradientBoostingRegressor", Recorder)
     monkeypatch.setattr(A, "TRAIN_ROWS", rows)
-    monkeypatch.setattr(sp, "MODEL_DIR", tmp_path)
+    in_tmp(monkeypatch, tmp_path)
     paths, fit, _ = T.train_a("S_A2_seed_test", {**T.MODELS[f"S_A2_seed{seed}"]}, pd.DataFrame({"farm": []}))
     models = pickle.loads(paths[0].read_bytes())
     drawn = np.sort(np.random.default_rng(seed).choice(n, rows, replace=False))
@@ -109,7 +128,7 @@ def test_b_seed_k_fine_tunes_and_samples_with_seed_k(seed, tmp_path, monkeypatch
 
     monkeypatch.setattr(B, "training_data", lambda w, v, d: {})
     monkeypatch.setattr(B, "fine_tune", fine_tune)
-    monkeypatch.setattr(sp, "MODEL_DIR", tmp_path)
+    in_tmp(monkeypatch, tmp_path)
     paths, _, extra = T.train_b("S_B2_seed_test", T.MODELS[f"S_B2_seed{seed}"], None, "cpu")
     assert seen["fine_tune"] == (seed, B.CONFIGS["B2"]) and B.SEED == 0 and paths[0].parent == tmp_path
     assert extra["sampling"]["seed"] == seed
@@ -127,7 +146,7 @@ def test_c_seed_k_is_tc_fits_seed_k(monkeypatch, tmp_path):
     q = q[..., :-1]
     monkeypatch.setattr(T, "c_training_data", lambda w, turbine: ({"history": h, "query": q, "target": y}, {}))
     monkeypatch.setattr(T.design_c, "setting", lambda name: TINY)
-    monkeypatch.setattr(sp, "MODEL_DIR", tmp_path)
+    in_tmp(monkeypatch, tmp_path)
     states = {}
     for seed in (0, 1):
         path = T.train_c(f"S_C1_seed{seed}", T.MODELS[f"S_C1_seed{seed}"], None)[0][0]
@@ -140,13 +159,55 @@ def test_c_seed_k_is_tc_fits_seed_k(monkeypatch, tmp_path):
 def test_every_planned_model_and_its_windows():
     names = {f"S_{c}_seed{k}" for c in ("A2", "B2", "C1") for k in (0, 1, 2)}
     names |= {"S_A2_no_turbine", "S_C1_turbine", "S_A2_issued", "S_A2_mixed", "S_C1_issued", "S_C1_mixed"}
-    assert set(T.MODELS) == names and all(n.startswith(sp.PREFIX) for n in names)
+    assert {n for n in T.MODELS if sp.set_of(n).name == "laptop"} == names
+    assert all(n.startswith(sp.PREFIX) for n in T.MODELS)
     assert T.MODELS["S_B2_seed1"]["splits"] == ["test", "confirmation"]
     assert T.MODELS["S_C1_seed2"]["splits"] == T.MODELS["S_A2_no_turbine"]["splits"] == list(T.ALL_SPLITS)
     assert all(T.MODELS[n]["splits"] == ["confirmation", "confirmation_dense"] for n in names if "issued" in n
                or "mixed" in n)
-    scored = {m for run in S.RUNS.values() for m in run["methods"] if m.startswith(sp.PREFIX)}
-    assert scored == names
+
+
+def test_the_server_and_smoke_runs_are_a2_b2_c1_and_a2_without_turbine_with_each_seed():
+    for name, seeds in (("server", (0, 1, 2)), ("smoke", (0, 1))):
+        s = sp.SETS[name]
+        models = T.set_models(s)
+        assert s.seeds == seeds
+        assert set(models) == {f"{s.prefix}{c}_seed{k}" for c in ("A2", "B2", "C1", "A2_no_turbine") for k in seeds}
+        assert all(sp.set_of(n) is s and T.MODELS[n] == spec and spec["seed"] == int(n[-1])
+                   for n, spec in models.items())
+        assert {(m["design"], m["variant"]) for m in models.values()} == {("A", "full"), ("A", "no_turbine"),
+                                                                          ("B", "full"), ("C", "full")}
+        assert all(m["splits"] == (["test", "confirmation"] if m["design"] == "B" else list(T.ALL_SPLITS))
+                   and m["training"] == "train" for m in models.values())
+
+
+def test_each_set_keeps_its_models_and_records_apart():
+    names = ["S_A2_seed0", "S_srv_A2_seed0", "S_smoke_A2_seed0"]
+    assert [sp.set_of(n).name for n in names] == ["laptop", "server", "smoke"]
+    assert len({sp.set_of(n).model_dir for n in names}) == len({sp.record_path(n).parent for n in names}) == 3
+    assert sp.record_path("S_A2_seed0") == sp.OUTPUT_DIR / "model_S_A2_seed0.json"  # the laptop's records stay
+    assert sp.record_path("S_smoke_A2_seed0").is_relative_to(sp.SETS["smoke"].model_dir)  # git-ignored
+    with pytest.raises(ValueError):
+        sp.set_of("A")
+
+
+def test_the_smoke_settings_shrink_a2_b2_and_c1_only_inside_the_block():
+    with T.smoke_settings():
+        assert T.design_a.CONFIGS["A2"]["max_iter"] == 5 and T.design_b.CONFIGS["B2"]["epochs"] == 1
+        assert T.design_b.N_SAMPLES == 8 and T.design_c.setting("C1")["epochs"] == 1
+    assert T.design_a.CONFIGS["A2"]["max_iter"] == 600 and T.design_b.CONFIGS["B2"]["epochs"] == 4
+    assert T.design_b.N_SAMPLES == 50 and T.design_c.setting("C1")["epochs"] == 10
+
+
+def test_the_smoke_run_takes_the_first_windows_of_each_farm():
+    w = pd.DataFrame({"farm": ["penmanshiel", "kelmarsh", "kelmarsh", "kelmarsh", "kelmarsh"],
+                      "turbine": ["T1", "KWF2", "KWF1", "KWF1", "KWF1"],
+                      "origin": pd.to_datetime(["2024-01-01", "2024-01-01", "2024-01-03", "2024-01-02", "2024-01-04"],
+                                               utc=True)})
+    got = sp.smoke_subset(w, 2)
+    assert got[["farm", "turbine"]].values.tolist() == [["kelmarsh", "KWF1"], ["kelmarsh", "KWF1"],
+                                                       ["penmanshiel", "T1"]]
+    assert got["origin"].dt.day.tolist() == [2, 3, 1]
 
 
 # ---------------------------------------------------------------------------
@@ -365,16 +426,142 @@ def test_the_supplementary_scorer_reads_frozen_methods_through_the_studys_guard(
     assert calls == [("study", "A", "test"), ("study", "A", "test"), ("record", "S_A2_seed1", "test")]
 
 
-def test_seed_summary_spread_and_overlap():
-    def errors(values):
-        return {k: {h: {m: {"farm_average": v} for m, v in values.items()} for h in ("24", "168")}
-                for k in ("mae", "prob")}
+def test_a_server_record_is_checked_on_its_md5s_and_needs_no_commit(tmp_path):
+    repo, store = tmp_path / "repo", tmp_path / "store"
+    (repo / "models").mkdir(parents=True)
+    git(repo, "init", "-q")
+    model = repo / "models" / "m.pkl"
+    model.write_bytes(b"model")
+    md5 = {"models/m.pkl": sp.study.md5(model)}
+    out = sp.write_predictions("S_srv_x", "test", WINDOWS, VALUES, {"model_files_md5": md5}, root=store)
+    with pytest.raises(PermissionError, match="no record"):
+        sp.check_record("S_srv_x", "test", {"model_files_md5": md5}, repo, store)
+    record = sp.record_path("S_srv_x", repo)
+    record.parent.mkdir(parents=True)
+    record.write_text(json.dumps({"model_files_md5": md5, "predictions": {"test": {"md5": sp.study.md5(out)}}}))
+    assert sp.check_record("S_srv_x", "test", {"model_files_md5": md5}, repo, store)["model_files_md5"] == md5
+    model.write_bytes(b"other")
+    with pytest.raises(PermissionError, match="has changed"):
+        sp.check_record("S_srv_x", "test", {"model_files_md5": md5}, repo, store)
 
-    body = {"errors_pct_rated": errors({"A": 9.0, "S_A2_seed1": 9.2, "S_A2_seed2": 8.9, "S_A2_seed0": 9.0,
-                                        "C": 10.4, "S_C1_seed1": 9.1, "S_C1_seed2": 10.0, "S_C1_seed0": 10.4})}
-    out = S.seeds_summary(body, ["A", "C"])
-    a = out["designs"]["A"]["mae_24"]
-    assert a["spread"] == pytest.approx(0.3) and (a["min"], a["max"]) == (8.9, 9.2)
-    assert out["overlap"]["A vs C"]["mae_24"] == {"overlap": True, "gap_between_ranges": 0.0}
-    body["errors_pct_rated"]["mae"]["24"]["S_C1_seed1"]["farm_average"] = 9.5
-    assert S.seeds_summary(body, ["A", "C"])["overlap"]["A vs C"]["mae_24"]["gap_between_ranges"] == pytest.approx(0.3)
+
+# ---------------------------------------------------------------------------
+# The server run's scoring
+# ---------------------------------------------------------------------------
+
+SERVER = sp.SETS["server"]
+
+
+def test_the_server_scoring_pairs_every_seed_of_b_and_c_with_every_seed_of_a_and_of_a_without_turbine():
+    runs = S.runs_of(SERVER)
+    assert list(runs) == ["test", "confirmation", "test_dense", "confirmation_dense"]
+    for split, run in runs.items():
+        supplementary = [m for m in run["methods"] if m.startswith(sp.PREFIX)]
+        assert set(supplementary) <= set(T.set_models(SERVER))
+        assert all(split in T.MODELS[m]["splits"] for m in supplementary)
+        assert set(run["methods"]) == {m for p in run["pairs"] for m in p} and set(run["criteria"]) <= set(run["pairs"])
+        assert len(run["pairs"]) == len(set(run["pairs"])) and {"A", "B", "C", "nwp_fitted"} <= set(run["methods"])
+    assert len(runs["test"]["criteria"]) == 2 * 3 * 6 + 2 and len(runs["test_dense"]["criteria"]) == 3 * 6 + 2
+    assert not any("B2" in m for m in runs["test_dense"]["methods"] + runs["confirmation_dense"]["methods"])
+    assert ("S_srv_B2_seed2", "S_srv_A2_no_turbine_seed1") in runs["test"]["criteria"]
+    assert {("S_srv_A2_seed0", "A"), ("S_srv_B2_seed0", "B"), ("S_srv_C1_seed0", "C"),
+            ("S_srv_C1_seed2", "S_srv_C1_seed0"), ("S_srv_A2_no_turbine_seed1", "S_srv_A2_seed1")} <= set(
+        runs["test"]["pairs"])
+
+
+def errors(values):
+    return {k: {h: {m: {"farm_average": v} for m, v in values.items()} for h in ("24", "168")} for k in ("mae", "prob")}
+
+
+def test_seed_summary_spread_and_gaps_between_seed_ranges():
+    run = S.run_of(SERVER, "test")
+    values = {"A": 9.0, "B": 11.0, "C": 10.4, "nwp_fitted": 12.0}
+    for group, seeds in {"A": (9.0, 9.2, 8.9), "A_nt": (9.6, 9.6, 9.7), "B": (11.0, 11.5, 10.8),
+                         "C": (10.4, 9.1, 10.0)}.items():
+        values.update(zip(run["groups"][group], seeds))
+    out = S.seeds_summary({"errors_pct_rated": errors(values)}, run)
+    a = out["groups"]["A"]["mae_24"]
+    assert a["spread"] == pytest.approx(0.3) and (a["min"], a["max"], a["n_seeds"], a["frozen"]) == (8.9, 9.2, 3, 9.0)
+    assert out["groups"]["A_nt"]["mae_24"]["frozen"] is None
+    assert out["gaps"]["A vs C"]["mae_24"]["overlap"] and out["gaps"]["A vs C"]["mae_24"]["lower"] is None
+    gap = out["gaps"]["A vs B"]["mae_24"]
+    assert (gap["overlap"], gap["lower"]) == (False, "A") and gap["gap_between_ranges"] == pytest.approx(1.6)
+    dense = S.run_of(SERVER, "test_dense")
+    values = {m: 1.0 for m in dense["methods"]}
+    assert "B" not in S.seeds_summary({"errors_pct_rated": errors(values)}, dense)["groups"]
+
+
+def test_seed_verdicts_name_the_pairings_that_differ_from_the_reference():
+    run = S.run_of(SERVER, "test_dense")  # B has no seeds here: only C is paired
+    farm = {"verdict": "loses", "verdict_975": "loses"}
+    body = {"skill": {f"{x} vs {a}": {k: {h: {"farm_average": dict(farm)} for h in S.HORIZONS} for k in ("mae", "prob")}
+                      for x, a in run["criteria"]},
+            "success_criterion": {f"{x} vs {a}": {"beats_gradient_boosting": False} for x, a in run["criteria"]}}
+    body["skill"]["S_srv_C1_seed2 vs S_srv_A2_seed1"]["mae"]["24"]["farm_average"]["verdict_975"] = "ties"
+    body["skill"]["S_srv_C1_seed2 vs S_srv_A2_seed1"]["mae"]["48"]["farm_average"]["verdict_975"] = "ties"  # unread
+    body["success_criterion"]["S_srv_C1_seed1 vs S_srv_A2_no_turbine_seed0"]["beats_gradient_boosting"] = True
+    out = S.seed_verdicts(body, run)
+    assert list(out) == ["C"]
+    c = out["C"]["A"]
+    assert c["reference"] == "C vs A" and len(c["pairings"]) == 9 and c["criterion_differs_from_reference"] == []
+    assert c["verdicts"]["mae_24"]["differs_from_reference"] == ["S_srv_C1_seed2 vs S_srv_A2_seed1"] and c["any_change"]
+    assert not any(v["differs_from_reference"] for k, v in c["verdicts"].items() if k != "mae_24")
+    nt = out["C"]["A_nt"]
+    assert nt["reference"] == "S_srv_C1_seed0 vs S_srv_A2_no_turbine_seed0" and nt["n_pairings_met"] == 1
+    assert nt["criterion_differs_from_reference"] == ["S_srv_C1_seed1 vs S_srv_A2_no_turbine_seed0"]
+
+
+# ---------------------------------------------------------------------------
+# The entry point
+# ---------------------------------------------------------------------------
+
+def test_the_entry_point_skips_recorded_models_runs_b_on_the_device_and_reports_failures(tmp_path, monkeypatch):
+    s = sp.RunSet("smoke", "S_smoke_", tmp_path / "models", tmp_path / "outputs", (0, 1), False)
+    calls = []
+    monkeypatch.setattr(E, "recorded", lambda n: n == "S_smoke_A2_seed0")
+    monkeypatch.setattr(E, "train_one",
+                        lambda n, d, t, logs: calls.append((n, d, t)) or (n, int(n == "S_smoke_C1_seed1"), 0.0))
+    assert E.train(s, "cuda", 4, 2) == ["S_smoke_C1_seed1"]
+    expected = [n for n in T.set_models(s) if n != "S_smoke_A2_seed0"]
+    assert sorted(calls) == sorted((n, "cuda" if "B2" in n else "cpu", 4) for n in expected)
+    calls.clear()
+    E.train(s, "cpu", 2, 1)
+    assert [d for _, d, _ in calls] == ["cpu"] * len(expected)
+
+
+def test_an_incomplete_record_counts_as_none(tmp_path, monkeypatch):
+    monkeypatch.setattr(E.sp, "record_path", lambda n: tmp_path / f"model_{n}.json")
+    record = tmp_path / "model_S_srv_A2_seed0.json"
+    assert not E.recorded("S_srv_A2_seed0")
+    record.write_text('{"name": "S_srv')
+    assert not E.recorded("S_srv_A2_seed0") and not record.exists()
+    record.write_text('{"name": "S_srv_A2_seed0"}')
+    assert E.recorded("S_srv_A2_seed0")
+
+
+def test_the_results_section_is_replaced_between_its_markers(tmp_path):
+    doc = tmp_path / "doc.md"
+    doc.write_text("# Doc\n\nThe plan.\n")
+    TB.write_section(doc, "first table\n")
+    TB.write_section(doc, "second table\n")
+    text = doc.read_text()
+    assert text.startswith("# Doc\n\nThe plan.\n") and text.count(TB.BEGIN) == text.count(TB.END) == 1
+    assert "second table" in text and "first table" not in text
+
+
+def test_an_interrupted_model_has_its_partial_files_removed_before_it_is_trained_again(tmp_path, monkeypatch):
+    models, store, logs = tmp_path / "models", tmp_path / "store", tmp_path / "logs"
+    in_tmp(monkeypatch, models)
+    monkeypatch.setattr(E.predictions, "PREDICTIONS_DIR", store)
+    for d in (models, store / "S_srv_C1_seed1", logs):
+        d.mkdir(parents=True)
+    (models / "S_srv_C1_seed1.pt").write_bytes(b"partial")
+    (models / "S_srv_C1_seed10.pt").write_bytes(b"another model")
+    (store / "S_srv_C1_seed1" / "test.parquet").write_bytes(b"partial")
+    calls = []
+    monkeypatch.setattr(E.subprocess, "run", lambda args, **kw: calls.append(args) or SimpleNamespace(returncode=0))
+    assert E.train_one("S_srv_C1_seed1", "cpu", 4, logs)[1] == 0
+    assert not (models / "S_srv_C1_seed1.pt").exists() and not (store / "S_srv_C1_seed1").exists()
+    assert (models / "S_srv_C1_seed10.pt").exists()
+    assert calls == [[E.sys.executable, "-B", "scripts/supplementary_train.py", "--model", "S_srv_C1_seed1",
+                      "--device", "cpu", "--threads", "4"]]

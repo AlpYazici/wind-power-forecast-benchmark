@@ -8,19 +8,24 @@
                      window may have an hour on or after CUTOFF
   TransformerCTurbine
                      design C's model plus a learned turbine embedding (S2)
+  sets of runs       SETS: the laptop's runs (names S_...), the server's
+                     (S_srv_...) and the smoke run's (S_smoke_...), each with its
+                     own model and record directories; set_of finds a model's set
+                     from its name
   prediction files   the supplementary models' forecasts go to the study's
                      prediction store under names that begin with PREFIX, in the
                      store's format, never overwriting a file. Their metadata name
                      the design "supplementary", which no frozen configuration
                      lists, so the study's scorer and its freeze guard refuse them
                      on 2024 and 2025 windows; scripts/supplementary_score.py reads
-                     them after checking them against their committed records
+                     them after checking them against their records
                      (check_record).
 """
 
 import json
 import subprocess
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -143,13 +148,50 @@ def build_c_turbine(n_history: int, n_query: int, config: dict) -> TransformerCT
 
 
 # ---------------------------------------------------------------------------
+# Sets of runs
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class RunSet:
+    """One set of supplementary runs, told apart by the prefix of its model names."""
+    name: str
+    prefix: str               # every model name of the set begins with it (and with PREFIX)
+    model_dir: Path
+    output_dir: Path          # records, seed 0 check, score files, tables, logs
+    seeds: tuple[int, ...]    # the seeds of its default run
+    committed_records: bool   # scored only once its records are committed; else on their MD5s alone
+
+
+SETS = {
+    "laptop": RunSet("laptop", "S_", MODEL_DIR, OUTPUT_DIR, (0, 1, 2), True),
+    "server": RunSet("server", "S_srv_", MODEL_DIR / "server", OUTPUT_DIR / "server", (0, 1, 2), False),
+    "smoke": RunSet("smoke", "S_smoke_", MODEL_DIR / "smoke", MODEL_DIR / "smoke" / "outputs", (0, 1), False),
+}
+SMOKE_WINDOWS = {"train": 8, "scored": 3}  # windows per farm of the smoke run
+
+
+def set_of(method: str) -> RunSet:
+    """The set of supplementary model *method*: the set with the longest prefix of its name."""
+    found = [s for s in SETS.values() if method.startswith(s.prefix)]
+    if not found:
+        raise ValueError(f"{method} is not a supplementary model name")
+    return max(found, key=lambda s: len(s.prefix))
+
+
+def smoke_subset(windows: pd.DataFrame, per_farm: int) -> pd.DataFrame:
+    """The first *per_farm* windows of each farm in (farm, turbine, origin) order: the smoke run's windows."""
+    return (windows.sort_values(predictions.KEYS).groupby("farm", sort=False).head(per_farm)
+            .reset_index(drop=True))
+
+
+# ---------------------------------------------------------------------------
 # Prediction files and their records
 # ---------------------------------------------------------------------------
 
 def record_path(method: str, root: Path = study.PROJECT_ROOT) -> Path:
     """The record of supplementary model *method*: its configuration, seed,
     training windows, model and prediction checksums and provenance."""
-    return Path(root) / OUTPUT_DIR.relative_to(study.PROJECT_ROOT) / f"model_{method}.json"
+    return Path(root) / set_of(method).output_dir.relative_to(study.PROJECT_ROOT) / f"model_{method}.json"
 
 
 def write_predictions(method: str, split: str, windows: pd.DataFrame, values: np.ndarray, meta: dict,
@@ -184,19 +226,24 @@ def write_predictions(method: str, split: str, windows: pd.DataFrame, values: np
 
 def check_record(method: str, split: str, meta: dict, root: Path = study.PROJECT_ROOT,
                  store: Path = predictions.PREDICTIONS_DIR) -> dict:
-    """The committed record of *method*; raises unless it is committed and
-    unchanged, lists *split*'s prediction file with the file's current MD5, and
-    its model files have the recorded MD5s, which *meta* (the prediction
-    file's metadata) names too."""
+    """The record of *method*; raises unless it lists *split*'s prediction
+    file with the file's current MD5 and its model files have the recorded
+    MD5s, which *meta* (the prediction file's metadata) names too; and, for a
+    set with committed_records, unless it is committed and unchanged. (The
+    server's records cannot be committed between its training and its scoring;
+    the score files list their MD5s.)"""
     path = record_path(method, root)
 
     def git(*args: str) -> int:
         return subprocess.run(["git", *args], cwd=root, capture_output=True).returncode
 
-    if not path.exists() or git("ls-files", "--error-unmatch", str(path)) != 0:
-        raise PermissionError(f"{method} has no committed record ({path.name}); it is scored only after it")
-    if git("diff", "--quiet", "HEAD", "--", str(path)) != 0:
-        raise PermissionError(f"{path.name} differs from its committed version")
+    if not path.exists():
+        raise PermissionError(f"{method} has no record ({path.name}); it is scored only after it")
+    if set_of(method).committed_records:
+        if git("ls-files", "--error-unmatch", str(path)) != 0:
+            raise PermissionError(f"{method} has no committed record ({path.name}); it is scored only after it")
+        if git("diff", "--quiet", "HEAD", "--", str(path)) != 0:
+            raise PermissionError(f"{path.name} differs from its committed version")
     record = json.loads(path.read_text())
     listed = record["predictions"].get(split)
     if listed is None or study.md5(predictions.path(method, split, store)) != listed["md5"]:

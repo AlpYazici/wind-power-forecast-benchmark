@@ -24,35 +24,47 @@ one thing changed from outside:
                          2024 dense windows (the leakage guard of
                          supplementary.s3_training_windows)
 
---model NAME trains one model, saves it to models/study/supplementary/,
-predicts the windows of its splits into the prediction store (method NAME,
-which begins with S_) and writes its record,
-outputs/study/supplementary/model_NAME.json: configuration, seed, training
-windows, model and prediction checksums, command, commit and run times.
+Those are the laptop's names. The server's run (docs/supplementary.md, Runs
+moved to a Linux server) has its own: S_srv_<A2|B2|C1>_seed<k> and
+S_srv_A2_no_turbine_seed<k>, k = 0, 1, 2; the smoke run the same with S_smoke_
+and k = 0, 1, tiny (SMOKE: A2 with 5 trees per quantile, B2 and C1 one
+epoch, B 8 samples per window) and on supplementary.SMOKE_WINDOWS windows per
+farm. scripts/supplementary_server.py runs a set end to end.
+
+--model NAME trains one model, saves it to its set's model directory
+(models/study/supplementary/, .../server/, .../smoke/), predicts the windows
+of its splits into the prediction store (method NAME, which begins with S_)
+and writes its record, model_NAME.json in its set's output directory
+(outputs/study/supplementary/, .../server/; the smoke run's under its model
+directory): configuration, seed, training windows, model and prediction
+checksums, command, commit, machine and run times.
 
 --check_prediction_path runs the frozen A2, C1 and B2 model files through
 this script's prediction code with seed 0 on the primary test windows and
 compares the result with their stored predictions; --compare_seed0 compares
 S_<A2|B2|C1>_seed0 with the frozen models (weights, and predictions on the
-primary test windows). Both write outputs/study/supplementary/seed0_check.json
-and read no measured power.
+primary test windows; with --set server or smoke, that set's seed 0 models).
+Both write seed0_check.json in the set's output directory and read no measured
+power.
 
 A and C run on the CPU with --threads threads (default THREADS; OpenMP, BLAS and
-torch are held to it), B on --device (MPS).
+torch are held to it), B on --device (cpu, cuda or mps).
 
 Usage (from the repository root):
-    python scripts/supplementary_train.py --check_prediction_path
-    python scripts/supplementary_train.py --model S_A2_seed1
-    python scripts/supplementary_train.py --compare_seed0
+    python scripts/supplementary_train.py --check_prediction_path --device mps
+    python scripts/supplementary_train.py --model S_srv_B2_seed1 --device cuda --threads 8
+    python scripts/supplementary_train.py --compare_seed0 --set server
 """
 
 import argparse
 import hashlib
 import json
+import os
 import pickle
+import platform
 import sys
 import time
-from contextlib import nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -91,13 +103,23 @@ def _spec(experiment: str, design: str, seed: int = 0, variant: str = "full", tr
             "variant": variant, "training": training, "splits": list(splits)}
 
 
+def set_models(s: sp.RunSet) -> dict:
+    """The default run of a set after the move to the server: A2, B2, C1 and
+    A2 without the turbine input, each with every seed of the set."""
+    return {**{f"{s.prefix}{BASE[d]}_seed{k}": _spec("S1", d, k, splits=S1_SPLITS[d]) for d in "ABC" for k in s.seeds},
+            **{f"{s.prefix}A2_no_turbine_seed{k}": _spec("S2", "A", k, variant="no_turbine") for k in s.seeds}}
+
+
 MODELS = {
     **{f"S_{BASE[d]}_seed{k}": _spec("seed 0 check" if k == 0 else "S1", d, k, splits=S1_SPLITS[d])
        for d in "ABC" for k in (0, 1, 2)},
     "S_A2_no_turbine": _spec("S2", "A", variant="no_turbine"),
     "S_C1_turbine": _spec("S2", "C", variant="turbine"),
     **{f"S_{BASE[d]}_{t}": _spec("S3", d, training=t, splits=S3_SPLITS) for d in "AC" for t in ("issued", "mixed")},
+    **set_models(sp.SETS["server"]),
+    **set_models(sp.SETS["smoke"]),
 }
+SMOKE = {"A2": {"max_iter": 5}, "B2": {"epochs": 1}, "B_samples": 8, "C1": {"epochs": 1}}
 TRAINING_SETS = {"train": "the 2017-2022 training windows (analysis weather)",
                  "issued": "the 2024 dense windows of the three farms with their issued runs",
                  "mixed": "the 2017-2022 training windows (analysis) and the 2024 dense windows (issued runs)"}
@@ -106,6 +128,16 @@ TRAINING_SETS = {"train": "the 2017-2022 training windows (analysis weather)",
 # ---------------------------------------------------------------------------
 # Training windows
 # ---------------------------------------------------------------------------
+
+def model_dir(name: str) -> Path:
+    """The directory model *name* is saved to (its set's); refuses if a file of
+    that model is there already: a supplementary model file is never overwritten."""
+    directory = sp.set_of(name).model_dir
+    existing = sorted(directory.glob(f"{name}.*"))
+    if existing:
+        raise FileExistsError(f"{existing[0]} exists; a supplementary model file is never overwritten")
+    return directory
+
 
 def training_windows(training: str, index: pd.DataFrame) -> tuple[pd.DataFrame, dict | None]:
     """The windows a model of training set *training* is trained on, and the S3 guard's report."""
@@ -130,7 +162,7 @@ def runs_digest(windows: pd.DataFrame) -> dict:
 def train_a(name: str, spec: dict, windows: pd.DataFrame) -> tuple[list[Path], dict, dict]:
     with sp.swapped(design_a, "SEED", spec["seed"]), sp.swapped(design_a, "VARIANTS", A_VARIANTS):
         models, fit = design_a.fit(windows, spec["variant"], design_a.CONFIGS[spec["base_configuration"]])
-    with sp.swapped(design_a, "MODEL_DIR", sp.MODEL_DIR):
+    with sp.swapped(design_a, "MODEL_DIR", model_dir(name)):
         path = design_a.save(models, name)
     return [path], fit, {"hyperparameters": design_a.CONFIGS[spec["base_configuration"]],
                          "train_rows": design_a.TRAIN_ROWS, "inputs": A_VARIANTS[spec["variant"]],
@@ -172,7 +204,7 @@ def train_c(name: str, spec: dict, windows: pd.DataFrame) -> tuple[list[Path], d
     with sp.swapped(tc, "build", sp.build_c_turbine) if turbine else nullcontext():
         model, fit, _ = tc.fit(data["history"], data["query"], data["target"], config, spec["seed"])
     del data
-    with sp.swapped(design_c, "MODEL_DIR", sp.MODEL_DIR):
+    with sp.swapped(design_c, "MODEL_DIR", model_dir(name)):
         path = design_c.save(model.state_dict(), scaler, name, config, spec["variant"])
     extra = {"hyperparameters": config, "history_inputs": design_c.HISTORY,
              "query_inputs": design_c.QUERY + (["turbine (embedding)"] if turbine else []),
@@ -209,7 +241,7 @@ def train_b(name: str, spec: dict, windows: pd.DataFrame, device: str) -> tuple[
     data = design_b.training_data(windows, "full", device)
     with sp.swapped(design_b, "SEED", spec["seed"]):
         model, fit = design_b.fine_tune(data, design_b.CONFIGS[spec["base_configuration"]], device)
-    with sp.swapped(design_b, "MODEL_DIR", sp.MODEL_DIR):
+    with sp.swapped(design_b, "MODEL_DIR", model_dir(name)):
         path = design_b.save(model, name)
     return [path], fit, {"hyperparameters": {**design_b.CONFIGS[spec["base_configuration"]], **design_b.TRAIN},
                          "forecast_inputs": design_b.FORECAST, "torch": torch.__version__,
@@ -246,14 +278,49 @@ def training_inputs(design: str) -> list[Path]:
     return design_b.training_inputs() if design == "B" else design_c.training_inputs()
 
 
+@contextmanager
+def smoke_settings():
+    """The tiny A2, B2 and C1 of the smoke run: their own code with SMOKE's
+    fewer trees, epochs and samples."""
+    with ExitStack() as stack:
+        stack.enter_context(sp.swapped(design_a, "CONFIGS", {**design_a.CONFIGS,
+                                                             "A2": {**design_a.CONFIGS["A2"], **SMOKE["A2"]}}))
+        stack.enter_context(sp.swapped(design_b, "CONFIGS", {**design_b.CONFIGS,
+                                                             "B2": {**design_b.CONFIGS["B2"], **SMOKE["B2"]}}))
+        stack.enter_context(sp.swapped(design_b, "N_SAMPLES", SMOKE["B_samples"]))
+        stack.enter_context(sp.swapped(design_c, "TRAIN", {**design_c.TRAIN, **SMOKE["C1"]}))
+        yield
+
+
+def hardware(device: str) -> dict:
+    """The machine a model was trained on."""
+    out = {"system": platform.system(), "machine": platform.machine(), "platform": platform.platform(),
+           "cpu_count": os.cpu_count(), "python": platform.python_version(), "torch": torch.__version__}
+    if device.startswith("cuda"):
+        out.update(cuda=torch.version.cuda, cudnn=torch.backends.cudnn.version(),
+                   gpu=torch.cuda.get_device_name(torch.device(device)),
+                   matmul_allow_tf32=torch.backends.cuda.matmul.allow_tf32,
+                   cudnn_allow_tf32=torch.backends.cudnn.allow_tf32)
+    return out
+
+
 def run_model(name: str, device: str, threads: int = THREADS) -> None:
+    smoke = sp.set_of(name).name == "smoke"
+    with smoke_settings() if smoke else nullcontext():
+        _run_model(name, device, threads, smoke)
+
+
+def _run_model(name: str, device: str, threads: int, smoke: bool) -> None:
     spec, started = MODELS[name], time.time()
     if sp.record_path(name).exists():
         raise FileExistsError(f"{sp.record_path(name)} exists; each supplementary model is trained once")
+    model_dir(name)
     index = study.read_windows()
     windows, guard = training_windows(spec["training"], index)
     if spec["training"] != "train":
         sp.check_s3_training(windows)
+    if smoke:
+        windows = sp.smoke_subset(windows, sp.SMOKE_WINDOWS["train"])
     print(f"{name}: training on {len(windows)} windows", flush=True)
     design = spec["design"]
     if design == "A":
@@ -266,6 +333,8 @@ def run_model(name: str, device: str, threads: int = THREADS) -> None:
     preds, predicted = {}, []
     for split in spec["splits"]:
         w = predictions.scored_windows(split, index)
+        if smoke:
+            w = sp.smoke_subset(w, sp.SMOKE_WINDOWS["scored"])
         t0 = time.time()
         values = predict(design, paths[0], w, spec["variant"], spec["seed"], device)
         out = sp.write_predictions(name, split, w[predictions.KEYS], values,
@@ -279,7 +348,8 @@ def run_model(name: str, device: str, threads: int = THREADS) -> None:
     record = {
         **study.provenance("scripts/supplementary_train.py", training_inputs(design),
                            [*paths, *(PROJECT_ROOT / p["file"] for p in preds.values())]),
-        "name": name, **spec,
+        "name": name, "set": sp.set_of(name).name, **spec,
+        **({"smoke": {**SMOKE, "windows_per_farm": sp.SMOKE_WINDOWS}} if smoke else {}),
         "post_hoc": "docs/supplementary.md: trained after the 2024 and 2025 windows were scored once",
         "training_windows": {"set": spec["training"], "what": TRAINING_SETS[spec["training"]],
                              "n_windows": {f: int(n) for f, n in windows["farm"].value_counts().sort_index().items()},
@@ -288,6 +358,7 @@ def run_model(name: str, device: str, threads: int = THREADS) -> None:
                              "last_target_hour": str(sp.last_hour(windows).max()), "s3_guard": guard},
         "issued_runs_read": runs_digest(read),
         **extra, "fit": fit, "threads": threads, "device": device if design == "B" else "cpu",
+        "hardware": hardware(device if design == "B" else "cpu"),
         "model_files_md5": md5s(paths), "predictions": preds,
         "seconds": {"training": round(trained - started), "predictions": round(time.time() - trained),
                     "total": round(time.time() - started)},
@@ -300,12 +371,12 @@ def md5s(paths: list[Path]) -> dict:
     return {str(p.relative_to(PROJECT_ROOT)): study.md5(p) for p in paths}
 
 
-def write_check(part: str, body: dict, inputs: list[Path], started: float) -> None:
-    report = json.loads(CHECK.read_text()) if CHECK.exists() else {}
+def write_check(part: str, body: dict, inputs: list[Path], started: float, path: Path = CHECK) -> None:
+    report = json.loads(path.read_text()) if path.exists() else {}
     report[part] = {**study.provenance("scripts/supplementary_train.py", inputs, []),
                     "wall_time_seconds": round(time.time() - started), **body}
-    study.write_json(CHECK, report)
-    print(f"saved {CHECK.relative_to(PROJECT_ROOT)} ({part})")
+    study.write_json(path, report)
+    print(f"saved {path.relative_to(PROJECT_ROOT)} ({part})")
 
 
 def difference(a: np.ndarray, b: np.ndarray) -> dict:
@@ -356,38 +427,46 @@ def compare_torch(frozen: Path, rerun: Path, key: str | None) -> dict:
             "max_abs_weight_diff": max(diffs.values())}
 
 
-def compare_seed0() -> None:
-    """S_<A2|B2|C1>_seed0 against the frozen models: weights and primary test predictions."""
+def compare_seed0(s: sp.RunSet = sp.SETS["laptop"]) -> None:
+    """The set's seed 0 models of A2, B2 and C1 against the frozen models:
+    weights (if the frozen model file is present) and primary test predictions."""
     started = time.time()
     body = {"what": ("each seed 0 rerun against its frozen model: A every tree's node array, bin thresholds and "
                      "baseline; B and C every weight; all three the file bytes and the primary test predictions"),
-            "designs": {}}
+            "set": s.name, "designs": {}}
     inputs = []
     for design in "ACB":
-        name = f"S_{BASE[design]}_seed0"
-        rerun = sp.MODEL_DIR / f"{name}{FROZEN_FILE[design].suffix}"
-        weights = (compare_a(FROZEN_FILE[design], rerun) if design == "A"
-                   else compare_torch(FROZEN_FILE[design], rerun, "state_dict" if design == "C" else None))
-        _, stored, _ = predictions.read(design, "test")
-        _, again, _ = predictions.read(name, "test")
+        name = f"{s.prefix}{BASE[design]}_seed0"
+        rerun = s.model_dir / f"{name}{FROZEN_FILE[design].suffix}"
+        frozen = FROZEN_FILE[design] if FROZEN_FILE[design].exists() else None
+        weights = (None if frozen is None else compare_a(frozen, rerun) if design == "A"
+                   else compare_torch(frozen, rerun, "state_dict" if design == "C" else None))
+        stored_w, stored, _ = predictions.read(design, "test")
+        again_w, again, _ = predictions.read(name, "test")
+        pos = pd.MultiIndex.from_frame(stored_w).get_indexer(pd.MultiIndex.from_frame(again_w))
         body["designs"][design] = {"frozen": str(FROZEN_FILE[design].relative_to(PROJECT_ROOT)),
                                    "rerun": str(rerun.relative_to(PROJECT_ROOT)),
-                                   "file_bytes_identical": study.md5(FROZEN_FILE[design]) == study.md5(rerun),
-                                   "weights": weights, "test_predictions": difference(again, stored)}
+                                   "file_bytes_identical": frozen is not None and study.md5(frozen) == study.md5(rerun),
+                                   "weights": weights, "test_windows": len(again_w),
+                                   "test_predictions": difference(again, stored[pos])}
         print(design, body["designs"][design], flush=True)
-        inputs += [FROZEN_FILE[design], rerun, predictions.path(design, "test"), predictions.path(name, "test")]
-    write_check("training_path", body, inputs, started)
+        inputs += [*([frozen] if frozen else []), rerun, predictions.path(design, "test"),
+                   predictions.path(name, "test")]
+    write_check("training_path", body, inputs, started, s.output_dir / CHECK.name)
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("--device", default="mps")
+    p.add_argument("--device", default="cpu", help="device of design B: cpu, cuda or mps")
     p.add_argument("--threads", type=int, default=THREADS, help="CPU threads (OpenMP, BLAS, torch)")
+    p.add_argument("--set", default="laptop", choices=list(sp.SETS), help="the set --compare_seed0 checks")
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--model", choices=list(MODELS))
     mode.add_argument("--check_prediction_path", action="store_true")
     mode.add_argument("--compare_seed0", action="store_true")
     args = p.parse_args()
+    if args.device.startswith("cuda") and not torch.cuda.is_available():
+        raise SystemExit(f"--device {args.device}: torch {torch.__version__} sees no CUDA device")
     torch.set_num_threads(args.threads)
     torch.set_flush_denormal(True)
     with threadpool_limits(args.threads):
@@ -396,7 +475,7 @@ def main() -> None:
         elif args.check_prediction_path:
             check_prediction_path(args.device)
         else:
-            compare_seed0()
+            compare_seed0(sp.SETS[args.set])
 
 
 if __name__ == "__main__":
