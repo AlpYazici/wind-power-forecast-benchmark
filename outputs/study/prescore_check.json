@@ -1,0 +1,906 @@
+{
+ "command": "python scripts/study_score_once.py --check",
+ "git_commit": "229a02516168dbbb458e59bdeb60884610650206",
+ "git_dirty": false,
+ "inputs_md5": {
+  "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360"
+ },
+ "outputs_md5": {},
+ "runs": {
+  "test": {
+   "split": "test",
+   "first_origin": null,
+   "recalibrate": false,
+   "n_windows": {
+    "hill_of_towie": 179,
+    "kelmarsh": 39,
+    "penmanshiel": 35
+   },
+   "methods": {
+    "persistence": {
+     "design": null,
+     "file": "data/study/processed/predictions/persistence/test.parquet"
+    },
+    "climatology": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatology/test.parquet"
+    },
+    "climatological_distribution": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatological_distribution/test.parquet"
+    },
+    "blend": {
+     "design": null,
+     "file": "data/study/processed/predictions/blend/test.parquet"
+    },
+    "nwp_library": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_library/test.parquet"
+    },
+    "nwp_fitted": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_fitted/test.parquet"
+    },
+    "published_windfm": {
+     "design": null,
+     "file": "data/study/processed/predictions/published_windfm/test.parquet"
+    },
+    "A": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A/test.parquet"
+    },
+    "A_no_history": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_no_history/test.parquet"
+    },
+    "B": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B/test.parquet"
+    },
+    "C": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C/test.parquet"
+    }
+   },
+   "recalibration_pools": {},
+   "n_pairs": 32
+  },
+  "confirmation": {
+   "split": "confirmation",
+   "first_origin": null,
+   "recalibrate": false,
+   "n_windows": {
+    "hill_of_towie": 194
+   },
+   "methods": {
+    "persistence": {
+     "design": null,
+     "file": "data/study/processed/predictions/persistence/confirmation.parquet"
+    },
+    "climatology": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatology/confirmation.parquet"
+    },
+    "climatological_distribution": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatological_distribution/confirmation.parquet"
+    },
+    "blend": {
+     "design": null,
+     "file": "data/study/processed/predictions/blend/confirmation.parquet"
+    },
+    "nwp_library": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_library/confirmation.parquet"
+    },
+    "nwp_fitted": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_fitted/confirmation.parquet"
+    },
+    "published_windfm": {
+     "design": null,
+     "file": "data/study/processed/predictions/published_windfm/confirmation.parquet"
+    },
+    "A": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A/confirmation.parquet"
+    },
+    "A_no_history": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_no_history/confirmation.parquet"
+    },
+    "B": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B/confirmation.parquet"
+    },
+    "C": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C/confirmation.parquet"
+    },
+    "A_app": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_app/confirmation.parquet"
+    }
+   },
+   "recalibration_pools": {},
+   "n_pairs": 33
+  },
+  "test_dense": {
+   "split": "test_dense",
+   "first_origin": null,
+   "recalibrate": false,
+   "n_windows": {
+    "hill_of_towie": 5397,
+    "kelmarsh": 1175,
+    "penmanshiel": 1061
+   },
+   "methods": {
+    "persistence": {
+     "design": null,
+     "file": "data/study/processed/predictions/persistence/test_dense.parquet"
+    },
+    "climatology": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatology/test_dense.parquet"
+    },
+    "climatological_distribution": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatological_distribution/test_dense.parquet"
+    },
+    "blend": {
+     "design": null,
+     "file": "data/study/processed/predictions/blend/test_dense.parquet"
+    },
+    "nwp_library": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_library/test_dense.parquet"
+    },
+    "nwp_fitted": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_fitted/test_dense.parquet"
+    },
+    "A": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A/test_dense.parquet"
+    },
+    "A_no_history": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_no_history/test_dense.parquet"
+    },
+    "B": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B/test_dense.parquet"
+    },
+    "C": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C/test_dense.parquet"
+    }
+   },
+   "recalibration_pools": {},
+   "n_pairs": 25
+  },
+  "confirmation_dense": {
+   "split": "confirmation_dense",
+   "first_origin": null,
+   "recalibrate": false,
+   "n_windows": {
+    "hill_of_towie": 5804
+   },
+   "methods": {
+    "persistence": {
+     "design": null,
+     "file": "data/study/processed/predictions/persistence/confirmation_dense.parquet"
+    },
+    "climatology": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatology/confirmation_dense.parquet"
+    },
+    "climatological_distribution": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatological_distribution/confirmation_dense.parquet"
+    },
+    "blend": {
+     "design": null,
+     "file": "data/study/processed/predictions/blend/confirmation_dense.parquet"
+    },
+    "nwp_library": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_library/confirmation_dense.parquet"
+    },
+    "nwp_fitted": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_fitted/confirmation_dense.parquet"
+    },
+    "A": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A/confirmation_dense.parquet"
+    },
+    "A_no_history": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_no_history/confirmation_dense.parquet"
+    },
+    "B": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B/confirmation_dense.parquet"
+    },
+    "C": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C/confirmation_dense.parquet"
+    },
+    "A_app": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_app/confirmation_dense.parquet"
+    }
+   },
+   "recalibration_pools": {},
+   "n_pairs": 26
+  },
+  "app_test": {
+   "split": "test",
+   "first_origin": "2024-03-24T12:00",
+   "recalibrate": false,
+   "n_windows": {
+    "hill_of_towie": 172,
+    "kelmarsh": 38,
+    "penmanshiel": 34
+   },
+   "methods": {
+    "nwp_library": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_library/test.parquet"
+    },
+    "nwp_fitted": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_fitted/test.parquet"
+    },
+    "A": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A/test.parquet"
+    },
+    "B": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B/test.parquet"
+    },
+    "C": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C/test.parquet"
+    },
+    "A_app": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_app/test.parquet"
+    },
+    "C_app": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C_app/test.parquet"
+    },
+    "B_app": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B_app/test.parquet"
+    }
+   },
+   "recalibration_pools": {},
+   "n_pairs": 6
+  },
+  "app_test_dense": {
+   "split": "test_dense",
+   "first_origin": "2024-03-24T12:00",
+   "recalibrate": false,
+   "n_windows": {
+    "hill_of_towie": 5190,
+    "kelmarsh": 1151,
+    "penmanshiel": 1014
+   },
+   "methods": {
+    "nwp_library": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_library/test_dense.parquet"
+    },
+    "nwp_fitted": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_fitted/test_dense.parquet"
+    },
+    "A": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A/test_dense.parquet"
+    },
+    "B": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B/test_dense.parquet"
+    },
+    "C": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C/test_dense.parquet"
+    },
+    "A_app": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_app/test_dense.parquet"
+    },
+    "C_app": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C_app/test_dense.parquet"
+    },
+    "B_app": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B_app/test_dense.parquet"
+    }
+   },
+   "recalibration_pools": {},
+   "n_pairs": 6
+  },
+  "test_recalibrated": {
+   "split": "test",
+   "first_origin": null,
+   "recalibrate": true,
+   "n_windows": {
+    "hill_of_towie": 179,
+    "kelmarsh": 39,
+    "penmanshiel": 35
+   },
+   "methods": {
+    "persistence": {
+     "design": null,
+     "file": "data/study/processed/predictions/persistence/test.parquet"
+    },
+    "climatology": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatology/test.parquet"
+    },
+    "climatological_distribution": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatological_distribution/test.parquet"
+    },
+    "blend": {
+     "design": null,
+     "file": "data/study/processed/predictions/blend/test.parquet"
+    },
+    "nwp_library": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_library/test.parquet"
+    },
+    "nwp_fitted": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_fitted/test.parquet"
+    },
+    "published_windfm": {
+     "design": null,
+     "file": "data/study/processed/predictions/published_windfm/test.parquet"
+    },
+    "A": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A/test.parquet"
+    },
+    "A_no_history": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_no_history/test.parquet"
+    },
+    "B": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B/test.parquet"
+    },
+    "C": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C/test.parquet"
+    }
+   },
+   "recalibration_pools": {
+    "nwp_library": [
+     "test_dense"
+    ],
+    "nwp_fitted": [
+     "test_dense"
+    ],
+    "A": [
+     "test_dense"
+    ],
+    "A_no_history": [
+     "test_dense"
+    ],
+    "B": [
+     "test_dense"
+    ],
+    "C": [
+     "test_dense"
+    ]
+   },
+   "n_pairs": 32
+  },
+  "confirmation_recalibrated": {
+   "split": "confirmation",
+   "first_origin": null,
+   "recalibrate": true,
+   "n_windows": {
+    "hill_of_towie": 194
+   },
+   "methods": {
+    "persistence": {
+     "design": null,
+     "file": "data/study/processed/predictions/persistence/confirmation.parquet"
+    },
+    "climatology": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatology/confirmation.parquet"
+    },
+    "climatological_distribution": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatological_distribution/confirmation.parquet"
+    },
+    "blend": {
+     "design": null,
+     "file": "data/study/processed/predictions/blend/confirmation.parquet"
+    },
+    "nwp_library": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_library/confirmation.parquet"
+    },
+    "nwp_fitted": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_fitted/confirmation.parquet"
+    },
+    "published_windfm": {
+     "design": null,
+     "file": "data/study/processed/predictions/published_windfm/confirmation.parquet"
+    },
+    "A": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A/confirmation.parquet"
+    },
+    "A_no_history": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_no_history/confirmation.parquet"
+    },
+    "B": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B/confirmation.parquet"
+    },
+    "C": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C/confirmation.parquet"
+    },
+    "A_app": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_app/confirmation.parquet"
+    }
+   },
+   "recalibration_pools": {
+    "nwp_library": [
+     "test_dense",
+     "confirmation_dense"
+    ],
+    "nwp_fitted": [
+     "test_dense",
+     "confirmation_dense"
+    ],
+    "A": [
+     "test_dense",
+     "confirmation_dense"
+    ],
+    "A_no_history": [
+     "test_dense",
+     "confirmation_dense"
+    ],
+    "B": [
+     "test_dense",
+     "confirmation_dense"
+    ],
+    "C": [
+     "test_dense",
+     "confirmation_dense"
+    ],
+    "A_app": [
+     "test_dense",
+     "confirmation_dense"
+    ]
+   },
+   "n_pairs": 33
+  },
+  "test_dense_recalibrated": {
+   "split": "test_dense",
+   "first_origin": null,
+   "recalibrate": true,
+   "n_windows": {
+    "hill_of_towie": 5397,
+    "kelmarsh": 1175,
+    "penmanshiel": 1061
+   },
+   "methods": {
+    "persistence": {
+     "design": null,
+     "file": "data/study/processed/predictions/persistence/test_dense.parquet"
+    },
+    "climatology": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatology/test_dense.parquet"
+    },
+    "climatological_distribution": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatological_distribution/test_dense.parquet"
+    },
+    "blend": {
+     "design": null,
+     "file": "data/study/processed/predictions/blend/test_dense.parquet"
+    },
+    "nwp_library": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_library/test_dense.parquet"
+    },
+    "nwp_fitted": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_fitted/test_dense.parquet"
+    },
+    "A": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A/test_dense.parquet"
+    },
+    "A_no_history": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_no_history/test_dense.parquet"
+    },
+    "B": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B/test_dense.parquet"
+    },
+    "C": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C/test_dense.parquet"
+    }
+   },
+   "recalibration_pools": {
+    "nwp_library": [
+     "test_dense"
+    ],
+    "nwp_fitted": [
+     "test_dense"
+    ],
+    "A": [
+     "test_dense"
+    ],
+    "A_no_history": [
+     "test_dense"
+    ],
+    "B": [
+     "test_dense"
+    ],
+    "C": [
+     "test_dense"
+    ]
+   },
+   "n_pairs": 25
+  },
+  "confirmation_dense_recalibrated": {
+   "split": "confirmation_dense",
+   "first_origin": null,
+   "recalibrate": true,
+   "n_windows": {
+    "hill_of_towie": 5804
+   },
+   "methods": {
+    "persistence": {
+     "design": null,
+     "file": "data/study/processed/predictions/persistence/confirmation_dense.parquet"
+    },
+    "climatology": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatology/confirmation_dense.parquet"
+    },
+    "climatological_distribution": {
+     "design": null,
+     "file": "data/study/processed/predictions/climatological_distribution/confirmation_dense.parquet"
+    },
+    "blend": {
+     "design": null,
+     "file": "data/study/processed/predictions/blend/confirmation_dense.parquet"
+    },
+    "nwp_library": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_library/confirmation_dense.parquet"
+    },
+    "nwp_fitted": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_fitted/confirmation_dense.parquet"
+    },
+    "A": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A/confirmation_dense.parquet"
+    },
+    "A_no_history": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_no_history/confirmation_dense.parquet"
+    },
+    "B": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B/confirmation_dense.parquet"
+    },
+    "C": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C/confirmation_dense.parquet"
+    },
+    "A_app": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_app/confirmation_dense.parquet"
+    }
+   },
+   "recalibration_pools": {
+    "nwp_library": [
+     "test_dense",
+     "confirmation_dense"
+    ],
+    "nwp_fitted": [
+     "test_dense",
+     "confirmation_dense"
+    ],
+    "A": [
+     "test_dense",
+     "confirmation_dense"
+    ],
+    "A_no_history": [
+     "test_dense",
+     "confirmation_dense"
+    ],
+    "B": [
+     "test_dense",
+     "confirmation_dense"
+    ],
+    "C": [
+     "test_dense",
+     "confirmation_dense"
+    ],
+    "A_app": [
+     "test_dense",
+     "confirmation_dense"
+    ]
+   },
+   "n_pairs": 26
+  },
+  "app_test_recalibrated": {
+   "split": "test",
+   "first_origin": "2024-03-24T12:00",
+   "recalibrate": true,
+   "n_windows": {
+    "hill_of_towie": 172,
+    "kelmarsh": 38,
+    "penmanshiel": 34
+   },
+   "methods": {
+    "nwp_library": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_library/test.parquet"
+    },
+    "nwp_fitted": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_fitted/test.parquet"
+    },
+    "A": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A/test.parquet"
+    },
+    "B": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B/test.parquet"
+    },
+    "C": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C/test.parquet"
+    },
+    "A_app": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_app/test.parquet"
+    },
+    "C_app": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C_app/test.parquet"
+    },
+    "B_app": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B_app/test.parquet"
+    }
+   },
+   "recalibration_pools": {
+    "nwp_library": [
+     "test_dense"
+    ],
+    "nwp_fitted": [
+     "test_dense"
+    ],
+    "A": [
+     "test_dense"
+    ],
+    "B": [
+     "test_dense"
+    ],
+    "C": [
+     "test_dense"
+    ],
+    "A_app": [
+     "test_dense"
+    ],
+    "C_app": [
+     "test_dense"
+    ],
+    "B_app": [
+     "test_dense"
+    ]
+   },
+   "n_pairs": 6
+  },
+  "app_test_dense_recalibrated": {
+   "split": "test_dense",
+   "first_origin": "2024-03-24T12:00",
+   "recalibrate": true,
+   "n_windows": {
+    "hill_of_towie": 5190,
+    "kelmarsh": 1151,
+    "penmanshiel": 1014
+   },
+   "methods": {
+    "nwp_library": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_library/test_dense.parquet"
+    },
+    "nwp_fitted": {
+     "design": null,
+     "file": "data/study/processed/predictions/nwp_fitted/test_dense.parquet"
+    },
+    "A": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A/test_dense.parquet"
+    },
+    "B": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B/test_dense.parquet"
+    },
+    "C": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C/test_dense.parquet"
+    },
+    "A_app": {
+     "design": "A",
+     "file": "data/study/processed/predictions/A_app/test_dense.parquet"
+    },
+    "C_app": {
+     "design": "C",
+     "file": "data/study/processed/predictions/C_app/test_dense.parquet"
+    },
+    "B_app": {
+     "design": "B",
+     "file": "data/study/processed/predictions/B_app/test_dense.parquet"
+    }
+   },
+   "recalibration_pools": {
+    "nwp_library": [
+     "test_dense"
+    ],
+    "nwp_fitted": [
+     "test_dense"
+    ],
+    "A": [
+     "test_dense"
+    ],
+    "B": [
+     "test_dense"
+    ],
+    "C": [
+     "test_dense"
+    ],
+    "A_app": [
+     "test_dense"
+    ],
+    "C_app": [
+     "test_dense"
+    ],
+    "B_app": [
+     "test_dense"
+    ]
+   },
+   "n_pairs": 6
+  }
+ },
+ "required": {
+  "persistence": [
+   "test",
+   "confirmation",
+   "test_dense",
+   "confirmation_dense"
+  ],
+  "climatology": [
+   "test",
+   "confirmation",
+   "test_dense",
+   "confirmation_dense"
+  ],
+  "climatological_distribution": [
+   "test",
+   "confirmation",
+   "test_dense",
+   "confirmation_dense"
+  ],
+  "blend": [
+   "test",
+   "confirmation",
+   "test_dense",
+   "confirmation_dense"
+  ],
+  "nwp_library": [
+   "test",
+   "confirmation",
+   "test_dense",
+   "confirmation_dense"
+  ],
+  "nwp_fitted": [
+   "test",
+   "confirmation",
+   "test_dense",
+   "confirmation_dense"
+  ],
+  "A": [
+   "test",
+   "confirmation",
+   "test_dense",
+   "confirmation_dense"
+  ],
+  "A_no_history": [
+   "test",
+   "confirmation",
+   "test_dense",
+   "confirmation_dense"
+  ],
+  "B": [
+   "test",
+   "confirmation",
+   "test_dense",
+   "confirmation_dense"
+  ],
+  "C": [
+   "test",
+   "confirmation",
+   "test_dense",
+   "confirmation_dense"
+  ],
+  "A_app": [
+   "test",
+   "confirmation",
+   "test_dense",
+   "confirmation_dense"
+  ],
+  "published_windfm": [
+   "test",
+   "confirmation"
+  ],
+  "B_app": [
+   "test",
+   "test_dense"
+  ],
+  "C_app": [
+   "test",
+   "test_dense"
+  ]
+ },
+ "frozen": {
+  "A.json": {
+   "methods": [
+    "A",
+    "A_no_history",
+    "A_app"
+   ],
+   "model_files": 5,
+   "model_files_unchanged": true
+  },
+  "B.json": {
+   "methods": [
+    "B",
+    "B_app"
+   ],
+   "model_files": 4,
+   "model_files_unchanged": true
+  },
+  "C.json": {
+   "methods": [
+    "C",
+    "C_app"
+   ],
+   "model_files": 4,
+   "model_files_unchanged": true
+  }
+ },
+ "score_files_present": [],
+ "problems": []
+}
