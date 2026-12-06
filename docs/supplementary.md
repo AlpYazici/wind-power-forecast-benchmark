@@ -234,3 +234,32 @@ exist). Reported on each set of windows:
   score at 24 h and 168 h, next to the gaps from A, A without turbine and B.
   With one seed for A and B, the spread of A and B is not measured.
 - Reruns: each seed 0 rerun against its frozen model.
+
+## S1 restored (6 December 2026)
+
+Written while `S_A2_no_turbine` was training, before any supplementary model
+was scored. The two notes above are kept as committed.
+
+**The owner restored S1.** A2 seeds 1 and 2 (`S_A2_seed1`, `S_A2_seed2`) and
+B2 seeds 1 and 2 (`S_B2_seed1`, `S_B2_seed2`) are trained as the plan says;
+C1 seeds 1 and 2 were already trained. `S_A2_seed1` and `S_B2_seed1` start
+again from the beginning (the interrupted runs left no files). Still not run:
+C with a turbine embedding (`S_C1_turbine`, the second model of S2) and all
+of S3.
+
+**Runs.** At most two processes at any time, one on MPS and one on the CPU:
+B on MPS, `S_B2_seed1` then `S_B2_seed2` (primary test and Hill of Towie 2025
+windows only, as planned); A on the CPU with 4 threads, `S_A2_no_turbine`,
+then `S_A2_seed1`, then `S_A2_seed2` (all four sets of windows).
+
+**Scoring.** As in the note above, one file per set of windows, with A's and
+B's seeds added:
+
+- each seed 1 and 2 against its design's frozen model;
+- the success criterion for B and for C, seed s, against A, seed s', for
+  each of the nine pairings of s and s' in {0, 1, 2} (s = s' = 0 is the
+  frozen result), and against `S_A2_no_turbine`;
+- per design, the three seeds' farm-averaged MAE and probabilistic score at
+  24 h and 168 h, their spread, and the gaps between designs' seed ranges.
+
+On the two dense grids only A and C have seeds 1 and 2.
