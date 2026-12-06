@@ -1,0 +1,235 @@
+{
+ "command": "python scripts/posthoc_timeline.py",
+ "git_commit": "06d1ce4421970f9f87b464d0e8c983f0bf66e15f",
+ "git_dirty": false,
+ "inputs_md5": {},
+ "outputs_md5": {},
+ "post_hoc": true,
+ "steps": [
+  {
+   "commit": "be8ee88",
+   "full": "be8ee883f93cf3ace2197a79ad60a26644a4dd33",
+   "author_date": "2026-12-05T01:04:28Z",
+   "subject": "Evaluate WindFM against the naive baselines at Kelmarsh and Penmanshiel 2024",
+   "step": "Part 1 scores published WindFM and the naive baselines on Kelmarsh and Penmanshiel 2024"
+  },
+  {
+   "commit": "0d28449",
+   "full": "0d28449a93ae43b6ba9dface0fcdb6894a342dfb",
+   "author_date": "2026-12-05T02:01:07Z",
+   "subject": "Score the issued-forecast baseline at Kelmarsh and Penmanshiel 2024",
+   "step": "Part 1 scores the issued forecast through a power curve on the same windows"
+  },
+  {
+   "commit": "e33f2d3",
+   "full": "e33f2d35f5ffcef96aa1b1dfca2a1b7e2ed34ba6",
+   "author_date": "2026-12-05T21:47:18Z",
+   "subject": "Add a script that downloads the study's wind-farm files from Zenodo",
+   "step": "First commit of the study's data pipeline (download script)"
+  },
+  {
+   "commit": "01e9bce",
+   "full": "01e9bceb620df95d3ed2c9f1d072c3baa3ae1df2",
+   "author_date": "2026-12-05T22:24:22Z",
+   "subject": "Add the reports of the study's data build",
+   "step": "Reports of the data build: hourly tables, window index, data checks"
+  },
+  {
+   "commit": "dfefcc6",
+   "full": "dfefcc62842e50a0aa3ed66d560111ca009016b5",
+   "author_date": "2026-12-05T22:27:23Z",
+   "subject": "Pre-register the protocol of the forecasting study",
+   "step": "Protocol committed"
+  },
+  {
+   "commit": "799590f",
+   "full": "799590f64437146bf1d71a1f78b70f95549beb64",
+   "author_date": "2026-12-05T22:38:54Z",
+   "subject": "Amend the study protocol before any design is trained",
+   "step": "Amendment 1 (four amendments)"
+  },
+  {
+   "commit": "ebe7fcf",
+   "full": "ebe7fcf0158cf4ead2eacaa2354728274e9c2378",
+   "author_date": "2026-12-05T22:43:22Z",
+   "subject": "Add the study's prediction store and its score-once guard",
+   "step": "Prediction store and its score-once guard"
+  },
+  {
+   "commit": "d047025",
+   "full": "d0470256f041d7a49077fc697a62f469ddeace24",
+   "author_date": "2026-12-05T22:51:29Z",
+   "subject": "Add the study's baselines and scorer",
+   "step": "Baselines and scorer; the scorer check scores the baselines on the 74 Kelmarsh and Penmanshiel 2024 windows"
+  },
+  {
+   "commit": "501e71f",
+   "full": "501e71f27be52c6b16da2045948102964acc0f22",
+   "author_date": "2026-12-05T22:55:52Z",
+   "subject": "Add Design A: quantile gradient boosting on the forecast and history",
+   "step": "First model code: design A with its three configurations"
+  },
+  {
+   "commit": "2de8646",
+   "full": "2de8646680d9e2b9e96e2a9ee7b55552dc6f2cb9",
+   "author_date": "2026-12-06T01:05:16Z",
+   "subject": "Record Design A's training and the 2023 validation scores",
+   "step": "A trained and validated (record committed)"
+  },
+  {
+   "commit": "afc8b17",
+   "full": "afc8b17ba4b1e38f216aaccdcbdb2bc10a0c3a50",
+   "author_date": "2026-12-06T01:06:30Z",
+   "subject": "Record the decisions made while building design A in the protocol",
+   "step": "Amendment 2"
+  },
+  {
+   "commit": "30ba0bd",
+   "full": "30ba0bdcf3e4c2d71caed40cad60d5385b920811",
+   "author_date": "2026-12-06T01:06:41Z",
+   "subject": "Freeze Design A",
+   "step": "A frozen"
+  },
+  {
+   "commit": "a8241f5",
+   "full": "a8241f554f5e5f2abcdb549c6584c4e32dd6e6b8",
+   "author_date": "2026-12-06T01:39:28Z",
+   "subject": "Add design B's script with its three configurations",
+   "step": "Design B with its three configurations"
+  },
+  {
+   "commit": "40f7714",
+   "full": "40f77148b47582dcc45090bca43c8c47a212952b",
+   "author_date": "2026-12-06T01:45:46Z",
+   "subject": "Amend the protocol for design B's sampler before any B configuration is validated",
+   "step": "Amendment 3"
+  },
+  {
+   "commit": "f3a4b27",
+   "full": "f3a4b2727faa0f94ff730b9de047de38a958b023",
+   "author_date": "2026-12-06T03:32:11Z",
+   "subject": "Add design C's script with its three configurations",
+   "step": "Design C with its three configurations"
+  },
+  {
+   "commit": "53420e6",
+   "full": "53420e64423bcfd77117b48a70856c45452248af",
+   "author_date": "2026-12-06T05:48:16Z",
+   "subject": "Record design C's training and the 2023 validation scores",
+   "step": "C trained and validated (record committed)"
+  },
+  {
+   "commit": "f866d33",
+   "full": "f866d338c7c50e00779162486cebcc15fc371593",
+   "author_date": "2026-12-06T05:48:22Z",
+   "subject": "Freeze design C",
+   "step": "C frozen"
+  },
+  {
+   "commit": "8942554",
+   "full": "89425547a3b4e77edba23f54ff8812c8272b1100",
+   "author_date": "2026-12-06T07:23:33Z",
+   "subject": "Record design B's training and 2023 validation",
+   "step": "B trained and validated (record committed)"
+  },
+  {
+   "commit": "b7eede5",
+   "full": "b7eede577053a7f4a0106271caa96c88d87dda53",
+   "author_date": "2026-12-06T07:23:39Z",
+   "subject": "Freeze design B",
+   "step": "B frozen"
+  },
+  {
+   "commit": "de31c03",
+   "full": "de31c0391729a1faf7dd87a915140d77c7913270",
+   "author_date": "2026-12-06T08:48:27Z",
+   "subject": "Record what design C is in the protocol's changes",
+   "step": "Amendment 4"
+  },
+  {
+   "commit": "c37b93e",
+   "full": "c37b93e64327d165bed0dc226b44cc78f30f4e51",
+   "author_date": "2026-12-06T08:48:38Z",
+   "subject": "Record the removal of the web app in the protocol's changes",
+   "step": "Amendment 5"
+  },
+  {
+   "commit": "5fda01d",
+   "full": "5fda01dba0bcc3e11212f33ddbcc4be893cd3690",
+   "author_date": "2026-12-06T08:56:03Z",
+   "subject": "Apply the protocol's recalibration in the scorer and break errors down by lead day",
+   "step": "Scorer edited: recalibration and lead-day breakdown"
+  },
+  {
+   "commit": "62caaa4",
+   "full": "62caaa4ca9b58c76df7c92f070f2993701e68387",
+   "author_date": "2026-12-06T08:58:19Z",
+   "subject": "Fix the one scoring of the 2024 and 2025 windows in a script, with its rules",
+   "step": "Script of the one scoring"
+  },
+  {
+   "commit": "229a025",
+   "full": "229a02516168dbbb458e59bdeb60884610650206",
+   "author_date": "2026-12-06T08:59:35Z",
+   "subject": "Match stored predictions to the scored windows by window, not by row order",
+   "step": "Scorer edited: stored predictions matched by window"
+  },
+  {
+   "commit": "1a8075e",
+   "full": "1a8075e1940800743b3082f0f22b1fe115a30e8b",
+   "author_date": "2026-12-06T09:00:42Z",
+   "subject": "Write the plan of the one scoring into the protocol before any test score",
+   "step": "Amendment 6, the plan of the one scoring; the commit the score files record"
+  },
+  {
+   "commit": "4f33dcc",
+   "full": "4f33dcc5fab6e1ffe5f519218f855423e754ea44",
+   "author_date": "2026-12-06T09:25:16Z",
+   "subject": "Score the frozen designs and the baselines on the 2024 and 2025 windows, once",
+   "step": "The twelve score files committed"
+  },
+  {
+   "commit": "76675bc",
+   "full": "76675bc7e13ec9ab6bcdd33f39a00b496defe042",
+   "author_date": "2026-12-06T09:40:08Z",
+   "subject": "Report the 2024 and 2025 results in docs/study.md and the README",
+   "step": "Results written up in docs/study.md and the README"
+  },
+  {
+   "commit": "e734303",
+   "full": "e734303a329543f0fdd3636ccc903de0b79bd76b",
+   "author_date": "2026-12-06T10:09:29Z",
+   "subject": "Record in the protocol that files were renamed after scoring",
+   "step": "Amendment 7 (files renamed)"
+  },
+  {
+   "commit": "fe42cf8",
+   "full": "fe42cf892b855ba40a7c6baa3610630f63a71457",
+   "author_date": "2026-12-06T11:16:02Z",
+   "subject": "Add the first draft of the paper with its numbers, tables and figure data generated from the result records",
+   "step": "First draft of this paper"
+  }
+ ],
+ "records": {
+  "design_a.json": {
+   "what": "A's training and validation run",
+   "recorded_commit": {
+    "commit": "185f75a",
+    "full": "185f75a7caa677ca6ff157febdb0b7752f839c1c",
+    "author_date": "2026-12-06T00:43:48Z",
+    "subject": "Record the published WindFM run on the test and confirmation windows"
+   },
+   "wall_time_seconds": 7657
+  },
+  "published_windfm.json": {
+   "what": "published WindFM's run",
+   "recorded_commit": {
+    "commit": "8ac3488",
+    "full": "8ac3488424203eacf69eeacdd576a598e3dcb678",
+    "author_date": "2026-12-05T23:04:30Z",
+    "subject": "Record the dense grids' issued runs in the weather report"
+   },
+   "wall_time_seconds": 7210.3
+  }
+ }
+}
