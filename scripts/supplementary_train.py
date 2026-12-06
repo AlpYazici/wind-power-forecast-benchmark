@@ -117,7 +117,7 @@ def runs_digest(windows: pd.DataFrame) -> dict:
     """The issued-run files that *windows* read, as one checksum of their listing."""
     issued = windows[windows["nwp_init"].notna()]
     paths = sorted({study.run_path(f, i) for f, i in zip(issued["farm"], issued["nwp_init"])})
-    listing = "\n".join(f"{p.relative_to(PROJECT_ROOT)} {study.md5(p)}" for p in paths)
+    listing = "\n".join(f"{p.relative_to(study.PROJECT_ROOT)} {study.md5(p)}" for p in paths)
     return {"files": len(paths), "md5_of_listing": hashlib.md5(listing.encode()).hexdigest(),
             "listing": "'<path> <md5>' of each run file, sorted by path, joined by newlines"}
 

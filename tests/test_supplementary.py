@@ -354,12 +354,15 @@ def test_check_record_refuses_a_changed_record_prediction_or_model(recorded, cha
 
 def test_the_supplementary_scorer_reads_frozen_methods_through_the_studys_guard(monkeypatch):
     calls = []
-    monkeypatch.setattr(S.sc, "read", lambda m, s: calls.append(("study", m, s)) or "frozen")
+    assert S.STUDY_READ is S.sc.read  # the study's reader, freeze guard included
+    monkeypatch.setattr(S, "STUDY_READ", lambda m, s: calls.append(("study", m, s)) or "frozen")
     monkeypatch.setattr(S.predictions, "read", lambda m, s: (None, None, {"design": sp.DESIGN}))
     monkeypatch.setattr(S.sp, "check_record", lambda m, s, meta: calls.append(("record", m, s)))
     assert S.read("A", "test") == "frozen"
-    S.read("S_A2_seed1", "test")
-    assert calls == [("study", "A", "test"), ("record", "S_A2_seed1", "test")]
+    with sp.swapped(S.sc, "read", S.read):  # as score_run calls the study's score()
+        assert S.read("A", "test") == "frozen"
+        S.read("S_A2_seed1", "test")
+    assert calls == [("study", "A", "test"), ("study", "A", "test"), ("record", "S_A2_seed1", "test")]
 
 
 def test_seed_summary_spread_and_overlap():

@@ -55,6 +55,7 @@ RANKINGS = {"A without turbine, C, B": ["S_A2_no_turbine", "C", "B"], "A, C with
             "frozen A, C, B": ["A", "C", "B"]}
 S3_MODELS = ["S_A2_issued", "S_A2_mixed", "S_C1_issued", "S_C1_mixed"]
 FROZEN_METHODS = ["A", "B", "C", "nwp_fitted"]
+STUDY_READ = sc.read  # the study's reader with its freeze guard, kept before score_run swaps sc.read
 
 
 def _unique(pairs: list) -> list:
@@ -104,7 +105,7 @@ def out_path(name: str) -> Path:
 def read(method: str, split: str):
     """study_score.read for frozen methods; for S_ methods the stored file after check_record."""
     if not method.startswith(sp.PREFIX):
-        return sc.read(method, split)
+        return STUDY_READ(method, split)
     w, values, meta = predictions.read(method, split)
     sp.check_record(method, split, meta)
     return w, values, meta
