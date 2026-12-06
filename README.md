@@ -568,6 +568,34 @@ one the study used. Nothing in these steps is random; the seeds of the later
 stages are fixed in the protocol. What the files contain is described in
 [docs/data.md](docs/data.md#the-forecasting-study).
 
+Then the models and their scores ([docs/study.md](docs/study.md) reports
+them). Validation scores use the analysed weather and are optimistic; the
+2024 and 2025 windows are scored once, after every design is frozen.
+
+```bash
+for s in validation test test_dense confirmation confirmation_dense; do
+    python scripts/study_baselines.py --split $s          # the six baselines, into the prediction store
+done
+python scripts/study_design_a.py                         # design A: 3 configurations, the no-history and app variants (1-2 h on 18 CPU cores)
+python scripts/study_design_a.py --freeze                # outputs/study/frozen/A.json; committing it freezes A
+for s in test confirmation test_dense confirmation_dense; do
+    python scripts/study_design_a.py --predict $s         # the frozen models' predictions (not scored)
+done
+python scripts/study_published_windfm.py --device mps    # published WindFM on the test and confirmation windows (about 2 h)
+python scripts/study_score.py --split validation \
+    --methods persistence,climatology,climatological_distribution,blend,nwp_library,nwp_fitted,A1,A2,A3,A_no_history,A_app \
+    --skill A1:nwp_fitted,A2:nwp_fitted,A3:nwp_fitted,A2:A_no_history,A_app:nwp_library \
+    --out outputs/study/scores_validation.json
+python scripts/study_score.py --check_stored --out outputs/study/scorer_check.json
+python scripts/study_tables.py                           # the tables of docs/study.md
+python scripts/check_doc_numbers.py                      # every number of docs/study.md traced to outputs/study/
+```
+
+Predictions are stored per method and split under
+`data/study/processed/predictions/` (19 quantiles per window and hour) and
+models under `models/study/`, both git-ignored; their MD5s are in the JSON
+files under `outputs/study/`. Every script uses seed 0.
+
 ## Project structure
 
 ```
@@ -584,14 +612,15 @@ windsight/
 │   ├── data/*_loader.py      # SCADA loaders (Hill of Towie, Kelmarsh and Penmanshiel, La Haute Borne)
 │   ├── models/windfm_wrapper.py  # WindFM inference wrapper, device choice
 │   ├── pipeline/predictor.py # End-to-end forecast pipeline
-│   └── evaluation/           # Metrics, block bootstrap, naive baselines
+│   ├── evaluation/           # Metrics, block bootstrap, naive baselines
+│   └── study/                # Study inputs with leakage guards, baselines, prediction store, recalibration
 ├── scripts/evaluate.py       # WindFM on measured history vs naive baselines
 ├── scripts/evaluate_app.py   # Backtest of the app's weather-driven pipeline
 ├── scripts/evaluate_nwp.py   # Issued weather forecast through the power curve, on the same windows
 ├── scripts/skill_robustness.py  # Skill across sampling seeds and bootstrap block lengths
 ├── scripts/pooled_evaluation.py # All scored farms pooled: errors, skill, farm counts
 ├── scripts/evaluation_tables.py # Result tables of docs/evaluation.md from an evaluate.py file
-├── scripts/check_doc_numbers.py # Numbers quoted for the new farms traced to the result files
+├── scripts/check_doc_numbers.py # Numbers quoted for the new farms and the study traced to the result files
 ├── scripts/fit_power_curve.py   # Method-of-bins curve fit (Hill of Towie; new farms via evaluate_nwp.py)
 ├── scripts/time_app_forecast.py # Forecast time and band repeatability vs sample count
 ├── scripts/farm_data_coverage.py   # Hours present and evaluation windows per farm
@@ -602,13 +631,19 @@ windsight/
 ├── scripts/build_hourly_tables.py # Multi-year hourly SCADA tables per farm
 ├── scripts/build_windows.py  # Window index of the study (farm, turbine, origin, split)
 ├── scripts/check_study_data.py # Power and direction against the analysed weather
+├── scripts/study_baselines.py  # The study's baselines into the prediction store
+├── scripts/study_design_a.py   # Design A: training, choice, freeze, predictions
+├── scripts/study_published_windfm.py # Published WindFM on the study's test and confirmation windows
+├── scripts/study_score.py      # The study's scorer: errors, skill, block bootstrap, calibration
+├── scripts/study_tables.py     # Tables of docs/study.md from outputs/study/
 ├── data/turbine_specs.json   # 13 turbine specs, curve type and source per turbine
 ├── data/power_curves/        # Vendored oedb curves (ODbL-1.0) and source notes
 ├── docs/evaluation.md        # Evaluation method, all result tables, caveats
 ├── docs/data.md              # Wind-farm data: sources, years, coverage, archived forecasts
 ├── docs/study_protocol.md    # Pre-registered protocol of the forecasting study
+├── docs/study.md             # The study's results so far
 ├── outputs/evaluation/       # Saved results, each with the command that made it
-├── outputs/study/            # Reports and provenance of the study's data
+├── outputs/study/            # Reports and provenance of the study's data, scores and frozen designs
 ├── WindFM/                   # WindFM model code (git submodule)
 └── models/                   # Model weights (not in the repository)
 ```

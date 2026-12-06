@@ -499,6 +499,24 @@ the Hill of Towie training windows, 32,396 start before their turbine's
 AeroUp works, 848 during and 1,265 after; all its validation windows start
 during (863) or after (5,691), and all test and confirmation windows after.
 
+**Dense test grids** (the protocol's Changes, amendment 2): one origin a day
+at 00 UTC for every test turbine, 15 March to 25 December 2024 at all three
+farms and 11 January to 25 December 2025 at Hill of Towie, as the splits
+`test_dense` and `confirmation_dense`. All turbines of a farm share the
+origins, and every origin has the 12 UTC run of the day before (12 h before
+the origin; 286 runs per farm in 2024, 349 in 2025). Complete windows, with
+grid origins in brackets:
+
+| Farm | Dense test 2024 | Dense confirmation 2025 |
+|---|---|---|
+| Hill of Towie | 5,397 (6,006) | 5,804 (7,329) |
+| Kelmarsh | 1,175 (1,716) | – |
+| Penmanshiel | 1,061 (1,430) | – |
+
+They cover the period of the primary test windows, partly the same hours,
+and a window's 168 target hours overlap those of the six days before and
+after it; they are more windows of the same years, not more years.
+
 ## Reproduce
 
 From the repository root, with the raw files in place:
