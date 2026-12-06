@@ -6,6 +6,7 @@
 # PYTHON=<interpreter> chooses the Python (default: python).
 
 PYTHON ?= python
+PAPER_BUILD ?= paper/build
 SPLITS := test confirmation test_dense confirmation_dense
 FROZEN := outputs/study/frozen/A.json outputs/study/frozen/B.json outputs/study/frozen/C.json
 
@@ -17,7 +18,7 @@ FROZEN := outputs/study/frozen/A.json outputs/study/frozen/B.json outputs/study/
 	a-train a-freeze a-predict published-windfm \
 	b-check-sampler b-train b-validate b-unseen-farm b-freeze b-predict \
 	c-train c-validate c-unseen-farm c-freeze c-predict \
-	validation-scores scorer-check score tables check test \
+	validation-scores scorer-check score tables check test paper \
 	benchmark benchmark-hourly-tables benchmark-hill-of-towie benchmark-seed1 \
 	benchmark-kelmarsh benchmark-penmanshiel benchmark-pooled benchmark-farm-data
 
@@ -128,6 +129,16 @@ check:  # every number of the checked passages traced to a stored result
 
 test:  # the test suite: synthetic data and fakes, no network, weights or data
 	$(PYTHON) -m pytest
+
+# --- The paper ---
+
+# Numbers, tables and figure data from the result records under outputs/ (no
+# data needed), then the PDF; LaTeX's own files go to PAPER_BUILD.
+paper:  # paper/generated/ and paper/windsight.pdf
+	$(PYTHON) paper/make_numbers.py
+	$(PYTHON) paper/make_figures.py
+	cd paper && latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir=$(abspath $(PAPER_BUILD)) windsight.tex
+	cp $(PAPER_BUILD)/windsight.pdf paper/windsight.pdf
 
 # --- Benchmark of published WindFM (README, Reproduce the benchmark; docs/benchmark.md, Reproduce) ---
 

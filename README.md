@@ -512,7 +512,8 @@ windsight/
 │   ├── study_score_once.py       # The one scoring of the 2024 and 2025 windows, its plan and the protocol's rules
 │   └── study_tables.py           # Tables of docs/study.md from outputs/study/
 ├── src/study/                    # Study inputs with leakage guards, baselines, prediction store and score-once guard, recalibration, design B's model and cached sampler (windfm_b.py), design C's transformer (transformer_c.py)
-└── outputs/study/                # Reports and provenance of the study's steps; frozen/<design>.json; scores_<run>.json
+├── outputs/study/                # Reports and provenance of the study's steps; frozen/<design>.json; scores_<run>.json
+└── paper/                        # The paper (windsight.tex, windsight.pdf); make_numbers.py and make_figures.py write its numbers, tables and figure data to generated/ from outputs/ (make paper)
 ```
 
 ### Data pipeline and shared code
