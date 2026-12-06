@@ -422,3 +422,70 @@ history and the app variant are secondary.
 --first_origin 2024-03-24T12:00` scores the windows of amendment 4. The
 rolling recalibration of amendment 3 is `src/study/recalibration.py`,
 written and tested before any test score.
+
+### 6 December 2026: design B's sampler, before any B configuration is validated
+
+Made after design B's three configurations were written into
+`scripts/study_design_b.py` and before any of them was trained or validated,
+and before anything was scored on 2024 or 2025 (the training speed was
+timed on a sixteenth of the training windows, with no validation). None
+draws on a 2024 or 2025 score: the checks below compare forecasts with
+forecasts.
+
+**1. B samples with a faster sampler that draws from the same
+distribution.** The published WindFM code samples hour by hour and
+recomputes the whole sequence at each of the 168 steps: 20 s per window on
+the study's machine (MPS), so the 9,762 validation windows of one
+configuration would take about 2.3 days and the 13,437 dense windows
+about 3.1 days. B, and the untouched model that is its reference
+point on the validation windows, therefore sample with
+`src/study/windfm_b.py`. It keeps the keys and values of every attention
+layer, so a step runs only the new hour, and it samples many windows in one
+batch. The sampling is the published one (temperature 1, top-p 1, 50
+samples; the coarse token, then the fine token given it; the tokenizer
+decodes all 408 tokens). It was checked before any B configuration was
+trained ([`design_b_sampler.json`](../outputs/study/design_b_sampler.json)):
+
+- *Logits.* On the same token prefix its coarse and fine logits equal those
+  of the published `decode_s1` and `decode_s2` at every step: on a small
+  random model in `tests/test_study_windfm_b.py`, and with the real weights
+  on MPS at seven steps from the first to the last hour (largest difference
+  7.6e-6, for logits of about 10).
+- *The same draws.* With the forecast input at zero the model is the
+  published one. Run one window at a time, with the published run's seed and
+  window order, the sampler takes its random numbers as the published one
+  did. On the first 15 test windows of each farm's published run, 44 of
+  the 45 windows reproduced the stored quantiles to within 1e-4 MW. In the
+  other, the draws parted at some step, which a difference in the last digits
+  of one logit can cause; its stored quantiles differ by up to 0.17 MW.
+- *The same distribution, batched.* With 32 windows per batch the random
+  numbers reach different samples, so the draws differ but their
+  distribution must not. On the same 45 windows, 19 more sets of 50
+  samples were drawn (seeds 1 to 19). For each of the 20 sets, the stored one
+  included, the mean absolute difference of its quantiles from the mean of
+  the other 19 was computed; if the stored quantiles come from the same
+  distribution, the stored set's rank among the 20 is uniform. Its mean rank
+  was 9.1 against 10.5 expected (standard error 0.9), and it was
+  the farthest set in 3 windows (2.25 expected).
+
+**2. No subset of windows.** The sampler takes 0.20 s per window with 32
+windows per batch. The three configurations take about 1.7 h on all
+9,762 validation windows and the dense grids about 0.8 h, so every
+configuration is validated on every validation window and the frozen
+configuration predicts every dense window. The thinning rule prepared for a
+slow sampler (a fixed subset of validation origins) is not needed, for B or
+for C.
+
+**3. B's samples depend on the batch.** Which random number reaches which
+sample depends on the batch, so B's runs are fixed in its script: torch
+seeded with 0 at the start of each run, 32 windows per batch, windows in the
+order of the prediction store (farm, turbine, origin). The published WindFM
+baseline keeps its stored test and confirmation predictions, drawn one window
+at a time; its validation run, B's reference point, is batched.
+
+**4. Which windows the app-eligible B predicts.** Its history comes from the
+stitched 12 UTC runs, held from 14 March 2024 on (amendment 4). B_app is
+therefore predicted on the validation windows, the primary test windows from
+24 March 2024 12:00 UTC on, and the dense 2024 windows from the same time on
+(for the recalibration of amendment 3); not on the 2025 windows, which
+amendment 4 does not use.
