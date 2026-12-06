@@ -1,0 +1,75 @@
+{
+ "command": "python scripts/study_published_windfm.py --device mps",
+ "git_commit": "8ac3488424203eacf69eeacdd576a598e3dcb678",
+ "git_dirty": false,
+ "inputs_md5": {
+  "data/study/processed/windows.parquet": "a960f401e4db69661d7fa418cd9bb883",
+  "data/hill_of_towie/processed/study_hourly.parquet": "6e63748f84636dc8549877ac38a67cbd",
+  "data/kelmarsh/processed/eval.parquet": "eb58e179a456ced67cc3b7fd92234017",
+  "data/penmanshiel/processed/eval.parquet": "98aecacbb34f871aea574802f4e32e46",
+  "models/windfm/README.md": "17d37f08d1b9d5edca3ff101e2667a95",
+  "models/windfm/config.json": "81e6f92b3bad77fc54c6f7e1603f4a7d",
+  "models/windfm/model.safetensors": "4b879ef1acb6fe4fc919558edada507b",
+  "models/windfm-tokenizer/README.md": "93a8d51666f37341ca355c1a757b620b",
+  "models/windfm-tokenizer/config.json": "06f3135cc3822e10e6edd49b42bc3132",
+  "models/windfm-tokenizer/model.safetensors": "cf55bc8cff392fca553f45c2ae6591a5"
+ },
+ "outputs_md5": {
+  "data/study/processed/predictions/published_windfm/test.parquet": "efa4a528e8a629ca9694f586a2183b47",
+  "data/study/processed/predictions/published_windfm/confirmation.parquet": "b8301a8cf8a25bc9816daa06ee6f91b8"
+ },
+ "method": "published_windfm",
+ "n_samples": 50,
+ "temperature": 1.0,
+ "top_p": 1.0,
+ "seed": 0,
+ "device": "mps",
+ "torch": "2.15.0",
+ "wall_time_seconds": 7210.3,
+ "runs": {
+  "kelmarsh/test": {
+   "n_windows": 51,
+   "n_windows_with_issued_run": 39,
+   "seconds_per_window_median": 12.7,
+   "seconds_total": 652.9,
+   "reproduction_check": {
+    "stored": "outputs/evaluation/kelmarsh_2024/results_windfm.json",
+    "n_windows": 51,
+    "max_abs_diff_of_abs_err_sum_mw": {
+     "24": 3.552713678800501e-15,
+     "48": 7.105427357601002e-15,
+     "72": 7.105427357601002e-15,
+     "168": 2.842170943040401e-14
+    }
+   }
+  },
+  "penmanshiel/test": {
+   "n_windows": 45,
+   "n_windows_with_issued_run": 35,
+   "seconds_per_window_median": 14.26,
+   "seconds_total": 634.3,
+   "reproduction_check": {
+    "stored": "outputs/evaluation/penmanshiel_2024/results_windfm.json",
+    "n_windows": 45,
+    "max_abs_diff_of_abs_err_sum_mw": {
+     "24": 3.552713678800501e-15,
+     "48": 7.105427357601002e-15,
+     "72": 1.4210854715202004e-14,
+     "168": 2.842170943040401e-14
+    }
+   }
+  },
+  "hill_of_towie/test": {
+   "n_windows": 215,
+   "n_windows_with_issued_run": 179,
+   "seconds_per_window_median": 14.46,
+   "seconds_total": 3112.7
+  },
+  "hill_of_towie/confirmation": {
+   "n_windows": 194,
+   "n_windows_with_issued_run": 194,
+   "seconds_per_window_median": 14.44,
+   "seconds_total": 2809.2
+  }
+ }
+}
