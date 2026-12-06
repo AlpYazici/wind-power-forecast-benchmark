@@ -408,9 +408,16 @@ python scripts/study_design_b.py --freeze                # outputs/study/frozen/
 for s in test confirmation test_dense confirmation_dense; do
     python scripts/study_design_b.py --predict $s         # the frozen models' predictions (not scored; about 1.3 h in all)
 done
+python scripts/study_design_c.py --train                 # design C: C1-C3 trained from scratch (about 1.5 h on 8 CPU threads)
+python scripts/study_design_c.py --validate              # 2023 validation, choice, shuffled-history and shuffled-forecast runs, loss by epoch
+python scripts/study_design_c.py --app                   # the app-eligible variant, leave one farm out (about 30 min)
+python scripts/study_design_c.py --freeze                # outputs/study/frozen/C.json; committing it freezes C
+for s in test confirmation test_dense confirmation_dense; do
+    python scripts/study_design_c.py --predict $s         # the frozen models' predictions (not scored)
+done
 python scripts/study_score.py --split validation \
-    --methods persistence,climatology,climatological_distribution,blend,nwp_library,nwp_fitted,A1,A2,A3,A_no_history,A_app,published_windfm,B1,B2,B3,B_shuffled_forecast,B_app \
-    --skill A1:nwp_fitted,A2:nwp_fitted,A3:nwp_fitted,A2:A_no_history,A_app:nwp_library,B2:nwp_fitted,B2:published_windfm,B2:A2,B2:B_shuffled_forecast,B_app:nwp_library,B_app:A_app \
+    --methods persistence,climatology,climatological_distribution,blend,nwp_library,nwp_fitted,A1,A2,A3,A_no_history,A_app,published_windfm,B1,B2,B3,B_shuffled_forecast,B_app,C1,C2,C3,C_shuffled_history,C_shuffled_forecast,C_app \
+    --skill A1:nwp_fitted,A2:nwp_fitted,A3:nwp_fitted,A2:A_no_history,A_app:nwp_library,B2:nwp_fitted,B2:published_windfm,B2:A2,B2:B_shuffled_forecast,B_app:nwp_library,B_app:A_app,C1:nwp_fitted,C1:A2,C1:C_shuffled_history,C1:C_shuffled_forecast,B2:C1,C_app:nwp_library,C_app:A_app,B_app:C_app \
     --out outputs/study/scores_validation.json
 python scripts/study_score.py --check_stored --out outputs/study/scorer_check.json
 python scripts/study_tables.py                           # the tables of docs/study.md
@@ -421,7 +428,7 @@ Predictions are stored per method and split under
 `data/study/processed/predictions/` (19 quantiles per window and hour) and
 models under `models/study/`, both git-ignored; their MD5s are in the JSON
 files under `outputs/study/`. Every script uses seed 0. The design B steps
-use MPS (`--device`; one MPS process at a time).
+use MPS (`--device`; one MPS process at a time); design C runs on the CPU.
 
 ## Project structure
 
@@ -433,7 +440,7 @@ windsight/
 │   ├── evaluation.md             # The earlier evaluation: method, every result table, caveats
 │   └── data.md                   # Wind-farm data, weather, hourly tables, window index, storage layout
 ├── src/
-│   ├── study/                    # Study inputs with leakage guards, baselines, prediction store and score-once guard, recalibration, design B's model and cached sampler
+│   ├── study/                    # Study inputs with leakage guards, baselines, prediction store and score-once guard, recalibration, design B's model and cached sampler (windfm_b.py), design C's transformer (transformer_c.py)
 │   ├── data/study.py             # The study's files, farms, splits, origin rule, data paths and provenance records
 │   ├── data/*_loader.py, scada.py  # SCADA loaders (Hill of Towie, Kelmarsh and Penmanshiel, La Haute Borne), 10-minute records to hours
 │   ├── data/turbine_db.py        # Turbine specs and power-curve lookup
@@ -450,6 +457,7 @@ windsight/
 │   ├── study_baselines.py        # The study's baselines into the prediction store
 │   ├── study_design_a.py         # Design A: training, choice, freeze, predictions
 │   ├── study_design_b.py         # Design B: sampler check, fine-tuning, choice, freeze, predictions
+│   ├── study_design_c.py         # Design C: training from scratch, choice, checks, freeze, predictions
 │   ├── study_published_windfm.py # Published WindFM on the study's test and confirmation windows
 │   ├── study_score.py            # The study's scorer: errors, skill, block bootstrap, calibration
 │   ├── study_tables.py           # Tables of docs/study.md from outputs/study/
@@ -492,7 +500,7 @@ directories:
 | Window index | `data/study/processed/windows.parquet` | no | `scripts/build_windows.py` |
 | Stored predictions, 19 quantiles per window and hour | `data/study/processed/predictions/<method>/<split>.parquet` and `.json` | no | the study's baseline and design scripts |
 | Published WindFM weights | `models/windfm/`, `models/windfm-tokenizer/` | no | Hugging Face ([Quick start](#2-download-the-model-weights)) |
-| Trained models of the study | `models/study/<design>/` | no | `scripts/study_design_a.py`, `scripts/study_design_b.py` |
+| Trained models of the study | `models/study/<design>/` | no | `scripts/study_design_a.py`, `scripts/study_design_b.py`, `scripts/study_design_c.py` |
 | Turbine specs and power curves | `data/turbine_specs.json`, `data/power_curves/` | yes | written here; oedb curves vendored |
 | Reports, scores and frozen configurations of the study | `outputs/study/` | yes | the study's scripts |
 | Results of the earlier evaluation | `outputs/evaluation/` | yes | the evaluation scripts |
