@@ -631,5 +631,25 @@
     "seconds": 53
    }
   }
+ },
+ "predict_confirmation": {
+  "command": "python scripts/study_design_b.py --predict confirmation",
+  "git_commit": "aff5b4f8b5bf873e0c482188f3b2c45c62bdc643",
+  "git_dirty": false,
+  "inputs_md5": {
+   "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360",
+   "models/study/B/B2.pt": "84cef614b8e5a3a74f3cd0943b74a96a"
+  },
+  "outputs_md5": {
+   "data/study/processed/predictions/B/confirmation.parquet": "281f31f6fd2afcd3ac1bf7c57e1a3578"
+  },
+  "torch": "2.15.0",
+  "wall_time_seconds": 43,
+  "runs": {
+   "B": {
+    "n_windows": 194,
+    "seconds": 43
+   }
+  }
  }
 }
