@@ -412,7 +412,7 @@ Predictions are stored per method and split under
 models under `models/study/`, both git-ignored; their MD5s are in the JSON
 files under `outputs/study/`. Every script uses seed 0.
 
-## Repository map
+## Project structure
 
 ```
 windsight/
