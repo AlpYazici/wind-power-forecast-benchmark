@@ -651,5 +651,33 @@
     "seconds": 43
    }
   }
+ },
+ "predict_test_dense": {
+  "command": "python scripts/study_design_b.py --predict test_dense",
+  "git_commit": "c062fdcdced2d331e935549fd4c755b248744d24",
+  "git_dirty": false,
+  "inputs_md5": {
+   "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360",
+   "models/study/B/B2.pt": "84cef614b8e5a3a74f3cd0943b74a96a",
+   "models/study/B/B_app_without_hill_of_towie.pt": "8bcbc084447488e9a49612a381d7dd4c",
+   "models/study/B/B_app_without_kelmarsh.pt": "c7d30f53e57f5fdf69dcff237628113d",
+   "models/study/B/B_app_without_penmanshiel.pt": "89cba6db5ddd46475268e518ab953ef5"
+  },
+  "outputs_md5": {
+   "data/study/processed/predictions/B/test_dense.parquet": "d77eeceef35a656a13ed40a422679b89",
+   "data/study/processed/predictions/B_app/test_dense.parquet": "2333c0a76d5ea540b8d4550a98aa22b3"
+  },
+  "torch": "2.15.0",
+  "wall_time_seconds": 3104,
+  "runs": {
+   "B": {
+    "n_windows": 7633,
+    "seconds": 1580
+   },
+   "B_app": {
+    "n_windows": 7355,
+    "seconds": 1524
+   }
+  }
  }
 }
