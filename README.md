@@ -244,16 +244,18 @@ cd windsight
 
 ### 2. Download the model weights
 
-The WindFM weights are not in the repository. Download them from Hugging Face:
+The WindFM weights are not in the repository. Download them from Hugging Face
+with the `hf` command of `huggingface_hub` (older versions name it
+`huggingface-cli`):
 
 ```bash
 mkdir -p models/windfm models/windfm-tokenizer
 
 # Model (~16 MB)
-huggingface-cli download NeoQuasar/WindFM --local-dir models/windfm
+hf download NeoQuasar/WindFM --local-dir models/windfm
 
 # Tokenizer (~15 MB)
-huggingface-cli download NeoQuasar/WindFM-Tokenizer --local-dir models/windfm-tokenizer
+hf download NeoQuasar/WindFM-Tokenizer --local-dir models/windfm-tokenizer
 ```
 
 ### 3. Install the Python dependencies
