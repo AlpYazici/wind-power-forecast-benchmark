@@ -179,3 +179,58 @@ and the MD5 of every input in each:
 
 all under `outputs/study/supplementary/`, with `seed0_check.json` for the
 check above.
+
+## Scope reduced (6 December 2026)
+
+Written after part of the plan above had run and before any supplementary
+model was scored. The plan above is kept as committed; this note says what
+of it is carried out.
+
+**What had run.** The prediction-path check (the frozen A2, B2 and C1 files
+through the supplementary prediction code); the seed 0 reruns `S_A2_seed0`,
+`S_B2_seed0` and `S_C1_seed0`; and `S_C1_seed1` and `S_C1_seed2`. Each of these
+predicted its windows and has its record. Their weights and test predictions
+have been compared with the frozen models' (forecasts against forecasts); none
+has been scored against measured power.
+
+**Interrupted.** Three runs were stopped during training, at the owner's
+request, before any of them saved a model or a prediction: `S_B2_seed1`
+(at about step 2,800 of 4,068), `S_C1_turbine` and `S_A2_seed1`. They are not
+restarted and left no files.
+
+**The owner reduced the scope.** The only further training is
+`S_A2_no_turbine` (A2 without the turbine input, seed 0), as one process on
+the CPU with at most 4 threads (the plan said 8) and nothing else running.
+Not run, from the plan above:
+
+- S1: A seeds 1 and 2 (`S_A2_seed1`, `S_A2_seed2`) and B seeds 1 and 2
+  (`S_B2_seed1`, `S_B2_seed2`). Only C has three seeds (0, 1, 2).
+- S2: C with a turbine embedding (`S_C1_turbine`). The code for it stays in
+  `src/study/supplementary.py` unused.
+- S3: all four models (`S_A2_issued`, `S_A2_mixed`, `S_C1_issued`,
+  `S_C1_mixed`). The leakage guard's code stays unused.
+
+**Scoring, revised.** Every trained supplementary model is scored, once, by
+one run of `scripts/supplementary_score.py`, with `score()` and the block
+bootstrap of `scripts/study_score.py` as planned. One file per set of
+windows, `outputs/study/supplementary/scores_<split>.json` for the 253 primary
+test windows (`test`), the 194 Hill of Towie 2025 windows (`confirmation`) and
+the two dense grids (`test_dense`, `confirmation_dense`), replaces the S1, S2
+and S3 files of the plan. Each holds frozen A, B, C and the forecast through
+the fitted curve, `S_A2_no_turbine`, the seed 0 reruns that predicted those
+windows (B's rerun: `test` and `confirmation` only) and C seeds 1 and 2;
+frozen B is included on the dense grids too (its frozen dense predictions
+exist). Reported on each set of windows:
+
+- Equal inputs: B and C against `S_A2_no_turbine`, MAE and probabilistic
+  score at 24, 48, 72 and 168 h, with the success criterion's intervals
+  (97.5% for the 24 h MAE, 95% elsewhere) and its three conditions
+  (descriptive); `S_A2_no_turbine` against frozen A and against the forecast
+  through the fitted curve (the last comparison is added here); the order of
+  the farm-averaged 24 h MAE of (A without turbine, C, B).
+- Seeds: C seeds 1 and 2 against frozen A, frozen C and `S_A2_no_turbine`,
+  with the success criterion against frozen A and against `S_A2_no_turbine`;
+  C's three-seed values and spread of the farm-averaged MAE and probabilistic
+  score at 24 h and 168 h, next to the gaps from A, A without turbine and B.
+  With one seed for A and B, the spread of A and B is not measured.
+- Reruns: each seed 0 rerun against its frozen model.
