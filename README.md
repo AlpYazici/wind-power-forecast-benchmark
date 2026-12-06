@@ -180,21 +180,43 @@ coverage and the archived forecasts in [docs/data.md](docs/data.md).
 
 ## Results
 
-- **The earlier evaluation** is complete and reported in
-  [docs/evaluation.md](docs/evaluation.md), from the result files under
-  [`outputs/evaluation/`](outputs/evaluation/).
-- **The study** is reported as it goes in [docs/study.md](docs/study.md),
-  from the files under [`outputs/study/`](outputs/study/). Its model scores
-  so far are on the 2023 validation windows, where the models get the
-  analysed weather rather than an issued forecast; they are optimistic and
-  serve only to choose among a design's configurations. No trained model has
-  been scored on 2024 or 2025.
-- **The final test** is scored once. The 2024 test and 2025 confirmation
-  windows are scored by one script run after every design and configuration
-  is frozen in a commit, and its output is committed unchanged with the
-  commit it ran on. If a bug is found afterwards, it is fixed, the run is
-  repeated, and both results are reported
-  ([protocol, Scoring once](docs/study_protocol.md#scoring-once)).
+<!-- check_doc_numbers: start -->
+The study's 2024 and 2025 windows were scored once, by one script run after
+every design was frozen, and its output is committed unchanged
+([docs/study.md](docs/study.md), from the files under
+[`outputs/study/`](outputs/study/)). Day-ahead MAE on the 253 primary test
+windows of 2024, % of rated power; the farm average weights the farms
+equally:
+
+| Method | Hill of Towie | Kelmarsh | Penmanshiel | Farm average |
+|---|---|---|---|---|
+| persistence | 18.2% | 16.8% | 20.1% | 18.4% |
+| climatology (mean) | 21.9% | 23.2% | 27.4% | 24.2% |
+| climatological distribution | 21.2% | 20.5% | 24.2% | 22.0% |
+| blend | 17.2% | 17.8% | 20.8% | 18.6% |
+| weather → library curve | 12.5% | 10.6% | 14.0% | 12.4% |
+| weather → fitted curve | 12.7% | 8.9% | 11.0% | 10.9% |
+| published WindFM | 17.9% | 15.9% | 20.7% | 18.1% |
+| A | 10.7% | 7.2% | 8.9% | 8.9% |
+| A without history | 10.9% | 7.5% | 8.9% | 9.1% |
+| B | 12.8% | 8.6% | 10.7% | 10.7% |
+| C | 12.6% | 8.4% | 10.2% | 10.4% |
+
+**Neither transformer beats gradient boosting.** B's 24 h MAE skill against A
+is −0.202 (97.5% interval −0.342 to −0.066) and C's −0.163 (−0.226 to
+−0.112); both also lose to A at 48, 72 and 168 h and on the probabilistic
+score at every horizon. A beats the weather through the fitted power curve by
++0.178 (95% interval +0.129 to +0.228), and the result held at Hill of Towie
+in 2025 (+0.143, +0.106 to +0.186). Without site measurements, only A's
+variant beats the library curve on a farm it was not trained on (+0.131,
++0.091 to +0.170). The pre-registered rolling recalibration made the
+forecasts worse. Every table, the verdicts with their intervals, and what the
+results do and do not show are in [docs/study.md](docs/study.md).
+<!-- check_doc_numbers: end -->
+
+The earlier evaluation is complete and reported in
+[docs/evaluation.md](docs/evaluation.md), from the result files under
+[`outputs/evaluation/`](outputs/evaluation/).
 
 ## How to check this work
 

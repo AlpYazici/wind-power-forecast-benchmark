@@ -931,7 +931,232 @@ def design_c_claims() -> list[tuple[str, str]]:
         f"{c} was chosen: its\nfarm-averaged day-ahead MAE was {mae[c]:.3f}%, against {mae[others[0]]:.3f}% for "
         f"{others[0]} and {mae[others[1]]:.3f}%\nfor {others[1]}",
         f"the mean pinball loss over the {len(cal)} levels",
-    )]
+    )] + test_claims()
+
+
+VERB = {"beats": "beats", "loses": "loses to", "tie": "ties with"}
+
+
+def test_claims() -> list[tuple[str, str]]:
+    """(file, passage) pairs of docs/study.md's and the README's 2024 and 2025 results, rendered
+    from the files of the one scoring run (outputs/study/scores_<run>.json). Verdict words are
+    rendered from the stored verdicts, so a sentence no longer matches if its verdict changes."""
+    S, R = "docs/study.md", "README.md"
+    t, conf, dense, cdense = (stt.run(n) for n in ("test", "confirmation", "test_dense", "confirmation_dense"))
+    app, app_dense, trec = stt.run("app_test"), stt.run("app_test_dense"), stt.run("test_recalibrated")
+    val = stt.load("scores_validation.json")["errors_pct_rated"]
+    crit = t["success_criterion"]
+
+    def err(r, m, h="24", metric="mae", farm="farm_average"):
+        return f"{r['errors_pct_rated'][metric][h][m][farm]:.1f}%"
+
+    def verr(m, h="24"):
+        return f"{val['mae'][h][stt.GAP[m]]['farm_average']:.1f}%"
+
+    def sk(r, pair, h="24", metric="mae", farm="farm_average"):
+        return r["skill"][pair][metric][h][farm]
+
+    def ci(c, key="ci95"):
+        return f"{et.signed(c['skill'])} ({et.signed(c[key][0])} to {et.signed(c[key][1])})"
+
+    def tie(c):
+        return f"{et.signed(c['skill'])}, {et.signed(c['ci95'][0])} to {et.signed(c['ci95'][1])}"
+
+    def verb(r, pair, h="24", metric="mae", farm="farm_average"):
+        return VERB[sk(r, pair, h, metric, farm)["verdict"]]
+
+    def every(r, pair, verdict, metrics=("mae",), farm="farm_average"):
+        """'at every horizon' if *pair* has *verdict* at every horizon on *metrics*, else a phrase
+        that will not match the page."""
+        ok = all(sk(r, pair, h, m, farm)["verdict"] == verdict for h in HORIZONS for m in metrics)
+        return "at every horizon" if ok else "NOT at every horizon"
+
+    def where(r, pair, verdict, metric="mae"):
+        """The horizons at which *pair* has *verdict*: '24, 48 and 72 h'."""
+        hs = [h for h in HORIZONS if sk(r, pair, h, metric)["verdict"] == verdict]
+        return (", ".join(hs[:-1]) + " and " + hs[-1] if len(hs) > 1 else "".join(hs)) + " h"
+
+    def day(r, m, d, key="mae", farm="farm_average"):
+        return f"{r['by_lead_day'][m][farm][str(d)][key]:.1f}"
+
+    def cal(m, d, level):
+        return f"{100 * t['calibration'][m]['farm_average'][str(d)][stt.LEVELS[level]]:.1f}%"
+
+    def fit_mean(name, m, key, d):
+        by_farm = stt.run(name)["recalibration"][m]["by_farm_and_lead_day"]
+        values = [by_farm[f][str(d)][key] for f in by_farm if by_farm[f][str(d)][key] is not None]
+        return sum(values) / len(values)
+
+    def width(r, pair, farm="farm_average"):
+        c = sk(r, pair, farm=farm)["ci95"]
+        return c[1] - c[0]
+
+    def n(r):
+        return sum(r["n_windows"].values())
+
+    pairs = []  # raw and recalibrated farm-averaged errors of every recalibrated method of every raw run
+    for name in stt.RAW_RUNS:
+        raw, fixed = stt.run(name), stt.run(f"{name}_recalibrated")
+        pairs += [(raw["errors_pct_rated"][k][h][m]["farm_average"], fixed["errors_pct_rated"][k][h][m]["farm_average"])
+                  for m in fixed["recalibrated"] for k in ("mae", "prob") for h in HORIZONS]
+    lower = [a - b for a, b in pairs if b < a]
+    b1, c1 = (crit[x]["conditions"]["1_mae_24h_ci975_above_0"] for x in ("B", "C"))
+    below = {x: "entirely below 0" if c["ci975"][1] < 0 else "NOT below 0" for x, c in (("B", b1), ("C", c1))}
+    cr = conf["confirmation_rule"]
+    me = {m: [t["by_lead_day"][m]["farm_average"][str(d)]["mean_error"] for d in range(1, 8)]
+          for m in ("A", "B", "C", "published_windfm")}
+    by_farm = {f: [t["by_lead_day"][m][f][str(d)]["mean_error"] for m in ("A", "C", "nwp_fitted")
+                   for d in range(1, 8)] for f in ("hill_of_towie", "kelmarsh")}
+    signs = {f: "too high" if max(v) < 0 else "too low" if min(v) > 0 else "MIXED" for f, v in by_farm.items()}
+    stored = {f: nwp(f)["results"]["24"]["methods"]["windfm"]["mae_pct_rated"] for f in NEW_FARMS}
+    same = all(f"{stored[f]:.4f}" == f"{t['errors_pct_rated']['mae']['24']['published_windfm'][f]:.4f}"
+               for f in NEW_FARMS)
+    primary = (f"the {n(t)} windows of 2024 that have an issued run ({t['n_windows']['hill_of_towie']} at Hill of "
+               f"Towie, {t['n_windows']['kelmarsh']} at Kelmarsh, {t['n_windows']['penmanshiel']} at Penmanshiel)")
+    headline = (f"B's 24 h MAE skill against A is {et.signed(b1['skill'])} (97.5% interval {et.signed(b1['ci975'][0])} "
+                f"to {et.signed(b1['ci975'][1])}) and C's {et.signed(c1['skill'])} ({et.signed(c1['ci975'][0])} to "
+                f"{et.signed(c1['ci975'][1])})")
+    a_curve = sk(t, "A vs nwp_fitted")
+    return [(S, p) for p in (
+        primary,
+        f"the confirmation set is Hill of Towie's {n(conf)} windows of 2025",
+        f"A had the lowest day-ahead MAE in the farm average, {err(t, 'A')}, against {err(t, 'C')} for C, "
+        f"{err(t, 'B')} for B and {err(t, 'nwp_fitted')} for the weather through the fitted curve",
+        f"Its 24 h MAE skill against A is {et.signed(b1['skill'])}, with a 97.5% interval of "
+        f"{et.signed(b1['ci975'][0])} to {et.signed(b1['ci975'][1])}, {below['B']}",
+        f"Its 24 h MAE skill against A is {et.signed(c1['skill'])}, with a 97.5% interval of "
+        f"{et.signed(c1['ci975'][0])} to {et.signed(c1['ci975'][1])}, {below['C']}",
+        f"A beats the fitted curve on the 24 h MAE by {ci(a_curve)}",
+        f"The method the protocol's question picks is {t['question_rule']['chosen']}",
+        f"A beats the weather through the fitted curve {every(t, 'A vs nwp_fitted', 'beats', ('mae', 'prob'))}, on "
+        f"the MAE ({et.signed(a_curve['skill'])} at 24 h, {et.signed(sk(t, 'A vs nwp_fitted', '168')['skill'])} at "
+        f"168 h; 95% intervals {et.signed(a_curve['ci95'][0])} to {et.signed(a_curve['ci95'][1])} and "
+        f"{et.signed(sk(t, 'A vs nwp_fitted', '168')['ci95'][0])} to "
+        f"{et.signed(sk(t, 'A vs nwp_fitted', '168')['ci95'][1])}) and on the probabilistic score",
+        f"It {verb(t, 'A vs nwp_library')} the library curve too, {ci(sk(t, 'A vs nwp_library'))} at 24 h",
+        f"Per farm it {verb(t, 'A vs nwp_fitted', farm='penmanshiel', h='168')} the fitted curve at Penmanshiel at "
+        f"168 h",
+        f"A {verb(t, 'A vs A_no_history')} A without history {every(t, 'A vs A_no_history', 'beats')}, by a small "
+        f"margin: {ci(sk(t, 'A vs A_no_history'))} at 24 h",
+        f"On the MAE, B {verb(t, 'B vs nwp_fitted')} the curve at 24 h ({et.signed(sk(t, 'B vs nwp_fitted')['skill'])}) "
+        f"and so does C ({et.signed(sk(t, 'C vs nwp_fitted')['skill'])}); B "
+        f"{verb(t, 'B vs nwp_fitted', '72')} it at 72 h",
+        f"B {verb(t, 'B vs C')} C at 24 h ({tie(sk(t, 'B vs C'))}) and loses to it at {where(t, 'B vs C', 'loses')}",
+        f"published WindFM ties with persistence on the MAE at {where(t, 'published_windfm vs persistence', 'tie')} "
+        f"and beats it at {where(t, 'published_windfm vs persistence', 'beats')} "
+        f"({et.signed(sk(t, 'published_windfm vs persistence', '168')['skill'])})",
+        f"It loses to both curves on the MAE {every(t, 'published_windfm vs nwp_fitted', 'loses')} "
+        f"({et.signed(sk(t, 'published_windfm vs nwp_fitted')['skill'])} against the fitted curve, "
+        f"{et.signed(sk(t, 'published_windfm vs nwp_library')['skill'])} against the library curve at 24 h)",
+        f"On the probabilistic score it beats persistence "
+        f"{every(t, 'published_windfm vs persistence', 'beats', ('prob',))} and "
+        f"{verb(t, 'published_windfm vs nwp_library', metric='prob')} the library curve at 24 h",
+        f"beats its own published version by {ci(sk(t, 'B vs published_windfm'))} at 24 h",
+        f"It {VERB[cr['verdict']]} it: {et.signed(cr['skill'])} ({et.signed(cr['ci95'][0])} to "
+        f"{et.signed(cr['ci95'][1])}). The 2024 result {'held' if cr['held'] else 'did not hold'}",
+        f"B and C lose to A {every(conf, 'B vs A', 'loses', ('mae', 'prob'))} on both scores, as in 2024 (B "
+        f"{et.signed(sk(conf, 'B vs A')['skill'])}, C {et.signed(sk(conf, 'C vs A')['skill'])} at 24 h)"
+        + ("" if every(conf, "C vs A", "loses", ("mae", "prob")) == "at every horizon" else " NOT C"),
+        f"In 2025 the two curves tie {every(conf, 'nwp_fitted vs nwp_library', 'tie')}, C loses to the library curve "
+        f"on the MAE {every(conf, 'C vs nwp_library', 'loses')} and B {verb(conf, 'B vs C')} C at 24 h",
+        f"one window a day per turbine at 00 UTC: {n(dense):,} windows in 2024 ("
+        + ", ".join(f"{dense['n_windows'][f]:,}" for f in dense["farms"]) + f") and {n(cdense):,} at Hill of Towie "
+                                                                             f"in 2025",
+        f"B loses to A by {ci(sk(dense, 'B vs A'))} and C by {ci(sk(dense, 'C vs A'))} at 24 h in 2024",
+        f"C {verb(dense, 'C vs nwp_fitted')} the fitted curve at 24 h ({tie(sk(dense, 'C vs nwp_fitted'))}) and B "
+        f"{verb(dense, 'B vs nwp_fitted')} it ({tie(sk(dense, 'B vs nwp_fitted'))}); B loses to C at "
+        f"{where(dense, 'B vs C', 'loses')}",
+        f"In 2025 C {verb(cdense, 'C vs nwp_fitted')} the fitted curve at 24 h and the fitted curve loses to the "
+        f"library curve at {where(cdense, 'nwp_fitted vs nwp_library', 'loses')}",
+        f"In {len(pairs) - len(lower)} of the {len(pairs)} pairs of raw and recalibrated farm-averaged errors",
+        f"the gain was at most {max(lower):.1f} points",
+        f"A's day-ahead MAE on the primary windows rose from {err(t, 'A')} to {err(trec, 'A')}, B's from "
+        f"{err(t, 'B')} to {err(trec, 'B')}, C's from {err(t, 'C')} to {err(trec, 'C')}, and the fitted curve's "
+        f"from {err(t, 'nwp_fitted')} to {err(trec, 'nwp_fitted')}",
+        f"the slope b of A falls from {fit_mean('test_recalibrated', 'A', 'b', 1):.2f} on day 1 to "
+        f"{fit_mean('test_recalibrated', 'A', 'b', 7):.2f} on day 7",
+        f"its band factor s reaches the top of its range, {fit_mean('test_recalibrated', 'A', 's', 6):.1f}, by day 6",
+        f"from 24 March 2024 12:00 UTC on: {n(app)} windows ("
+        + ", ".join(str(app["n_windows"][f]) for f in app["farms"]) + f"), and {n(app_dense):,} dense windows",
+        f"A's variant beats the library curve on the 24 h MAE by {ci(sk(app, 'A_app vs nwp_library'))}; C's "
+        f"{verb(app, 'C_app vs nwp_library')} it ({tie(sk(app, 'C_app vs nwp_library'))}) and B's "
+        f"{verb(app, 'B_app vs nwp_library')} it ({tie(sk(app, 'B_app vs nwp_library'))})",
+        f"A's variant {verb(app, 'A_app vs nwp_library', farm='hill_of_towie')} the library curve at 24 h at Hill of "
+        f"Towie",
+        f"{verb(app, 'A_app vs nwp_library', farm='kelmarsh')} it at Kelmarsh "
+        f"({et.signed(sk(app, 'A_app vs nwp_library', farm='kelmarsh')['skill'])}) and Penmanshiel "
+        f"({et.signed(sk(app, 'A_app vs nwp_library', farm='penmanshiel')['skill'])})",
+        f"On the dense windows A's variant beats the library curve {every(app_dense, 'A_app vs nwp_library', 'beats')} "
+        f"({et.signed(sk(app_dense, 'A_app vs nwp_library')['skill'])} at 24 h), C's ties with it "
+        f"{every(app_dense, 'C_app vs nwp_library', 'tie')}, and B's loses to it at "
+        f"{where(app_dense, 'B_app vs nwp_library', 'loses')}",
+        f"A's day-ahead MAE there was {err(t, 'A', farm='hill_of_towie')} against {err(t, 'A', farm='kelmarsh')} at "
+        f"Kelmarsh and {err(t, 'A', farm='penmanshiel')} at Penmanshiel",
+        f"B ({err(t, 'B', farm='hill_of_towie')}) and C ({err(t, 'C', farm='hill_of_towie')}) were close to the "
+        f"weather through either curve (fitted {err(t, 'nwp_fitted', farm='hill_of_towie')}, library "
+        f"{err(t, 'nwp_library', farm='hill_of_towie')})",
+        f"On day 1 A's MAE was {day(t, 'A', 1)}% against the fitted curve's {day(t, 'nwp_fitted', 1)}%; on day 4 they "
+        f"were level ({day(t, 'A', 4)}% and {day(t, 'nwp_fitted', 4)}%), and on days 6 and 7 the curve's was lower "
+        f"({day(t, 'nwp_fitted', 6)}% and {day(t, 'nwp_fitted', 7)}% against {day(t, 'A', 6)}% and "
+        f"{day(t, 'A', 7)}%)",
+        f"On the dense windows the curve's MAE was also lower than A's on days 6 and 7 "
+        f"({day(dense, 'nwp_fitted', 6)}% and {day(dense, 'nwp_fitted', 7)}% against {day(dense, 'A', 6)}% and "
+        f"{day(dense, 'A', 7)}%)",
+        f"A's and C's medians were within {max(abs(x) for m in ('A', 'C') for x in me[m][:6]):.1f} points of "
+        f"unbiased on days 1 to 6; B's was too low by up to {max(me['B'][:6]):.1f} points on those days and by "
+        f"{me['B'][6]:.1f} on day 7, published WindFM's by up to {max(me['published_windfm']):.1f}",
+        f"at Hill of Towie the medians of A, C and the fitted curve were {signs['hill_of_towie']} on every lead day, "
+        f"by {min(map(abs, by_farm['hill_of_towie'])):.1f} to {max(map(abs, by_farm['hill_of_towie'])):.1f} points; "
+        f"at Kelmarsh {signs['kelmarsh']}, by {min(map(abs, by_farm['kelmarsh'])):.1f} to "
+        f"{max(map(abs, by_farm['kelmarsh'])):.1f}",
+        f"B's probabilistic score was slightly below A's on days 6 and 7 ({day(t, 'B', 6, 'prob')}% and "
+        f"{day(t, 'B', 7, 'prob')}% against {day(t, 'A', 6, 'prob')}% and {day(t, 'A', 7, 'prob')}%)",
+        f"A's 5–95% band was {day(t, 'A', 1, 'band_5_95')}% of rated power wide on day 1 and "
+        f"{day(t, 'A', 7, 'band_5_95')}% on day 7",
+        f"B's and C's were narrower, {day(t, 'B', 1, 'band_5_95')}% and {day(t, 'C', 1, 'band_5_95')}% on day 1",
+        f"published WindFM's widened from {day(t, 'published_windfm', 1, 'band_5_95')}% to "
+        f"{day(t, 'published_windfm', 7, 'band_5_95')}%",
+        f"On day 1, {cal('A', 1, '95%')} of measured hours lay at or below A's 95% quantile, but "
+        f"{cal('A', 1, '5%')} at or below its 5% quantile; on day 7 only {cal('A', 7, '95%')} lay at or below its "
+        f"95% quantile",
+        f"B and C were too narrow from day 1: {cal('B', 1, '5%')} and {cal('C', 1, '5%')} of hours at or below their "
+        f"5% quantiles, {cal('B', 1, '95%')} and {cal('C', 1, '95%')} at or below their 95% quantiles",
+        f"Published WindFM, with the widest band of the four, had {cal('published_windfm', 1, '5%')} and "
+        f"{cal('published_windfm', 1, '95%')} on day 1 and {cal('published_windfm', 7, '5%')} and "
+        f"{cal('published_windfm', 7, '95%')} on day 7",
+        f"C, whose day-ahead MAE rose from {verr('C')} to {err(t, 'C')}: A's went from {verr('A')} to {err(t, 'A')}, "
+        f"B's from {verr('B')} to {err(t, 'B')} and the fitted curve's from {verr('nwp_fitted')} to "
+        f"{err(t, 'nwp_fitted')}",
+        "A from {} to {}, B from {} to {}, C from {} to {} and the fitted curve from {} to {}".format(
+            *(x for m in ("A", "B", "C", "nwp_fitted") for x in (verr(m, "168"), err(t, m, "168")))),
+        f"The library curve's day-ahead MAE fell from {verr('nwp_library')} to {err(t, 'nwp_library')}",
+        f"the farm-average interval of B against A was {width(t, 'B vs A'):.3f} wide and that of C against A "
+        f"{width(t, 'C vs A'):.3f}",
+        f"a true skill of about half that width, {width(t, 'B vs A') / 2:.2f} for B and {width(t, 'C vs A') / 2:.2f} "
+        f"for C",
+        f"at Penmanshiel the interval of B against A was {width(t, 'B vs A', 'penmanshiel'):.3f} wide",
+        f"On the dense windows the widths were {width(dense, 'B vs A'):.3f} and {width(dense, 'C vs A'):.3f}",
+        "in " + ", ".join(str(t["n_blocks"][f]) for f in t["farms"][:-1]) + f" and {t['n_blocks'][t['farms'][-1]]} "
+                                                                             f"blocks of 14 days",
+        f"A's MAE rose from {day(t, 'A', 1)}% of rated power on day 1 to {day(t, 'A', 7)}% on day 7",
+        f"{cal('A', 7, '95%')} of measured hours at or below its 95% quantile on day 7",
+        f"B against A at Penmanshiel, {et.signed(sk(t, 'B vs A', farm='penmanshiel')['skill'])} with an interval of "
+        f"{et.signed(sk(t, 'B vs A', farm='penmanshiel')['ci95'][0])} to "
+        f"{et.signed(sk(t, 'B vs A', farm='penmanshiel')['ci95'][1])}, is a "
+        f"{sk(t, 'B vs A', farm='penmanshiel')['verdict']}",
+        "published WindFM's day-ahead MAE of " + " and ".join(
+            f"{t['errors_pct_rated']['mae']['24']['published_windfm'][f]:.1f}% at {name}" for f, name in
+            NEW_FARMS.items()) + (" equals" if same else " DIFFERS FROM"),
+    )] + [(R, p) for p in (
+        f"the {n(t)} primary test windows of 2024",
+        headline,
+        f"A beats the weather through the fitted power curve by {et.signed(a_curve['skill'])} (95% interval "
+        f"{et.signed(a_curve['ci95'][0])} to {et.signed(a_curve['ci95'][1])})",
+        f"the result {'held' if cr['held'] else 'did not hold'} at Hill of Towie in 2025 ({et.signed(cr['skill'])}, "
+        f"{et.signed(cr['ci95'][0])} to {et.signed(cr['ci95'][1])})",
+        f"only A's variant beats the library curve on a farm it was not trained on "
+        f"({tie(sk(app, 'A_app vs nwp_library'))})",
+    )] + [(S, headline)]
 
 
 def pd_day_month(stamp: str) -> str:
