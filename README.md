@@ -410,7 +410,7 @@ stages are fixed in the protocol. What the files contain is described in
 
 Then the models and their scores ([docs/study.md](docs/study.md) reports
 them). Validation scores use the analysed weather and are optimistic; the
-2024 and 2025 windows are scored once, after every design is frozen.
+2024 and 2025 windows were scored once, after every design was frozen.
 
 ```bash
 for s in validation test test_dense confirmation confirmation_dense; do
@@ -442,6 +442,8 @@ python scripts/study_score.py --split validation \
     --skill A1:nwp_fitted,A2:nwp_fitted,A3:nwp_fitted,A2:A_no_history,A_app:nwp_library,B2:nwp_fitted,B2:published_windfm,B2:A2,B2:B_shuffled_forecast,B_app:nwp_library,B_app:A_app,C1:nwp_fitted,C1:A2,C1:C_shuffled_history,C1:C_shuffled_forecast,B2:C1,C_app:nwp_library,C_app:A_app,B_app:C_app \
     --out outputs/study/scores_validation.json
 python scripts/study_score.py --check_stored --out outputs/study/scorer_check.json
+python scripts/study_score_once.py --check               # every stored prediction the one scoring reads (outputs/study/prescore_check.json)
+python scripts/study_score_once.py                       # the one scoring of 2024 and 2025: twelve outputs/study/scores_<run>.json
 python scripts/study_tables.py                           # the tables of docs/study.md
 python scripts/check_doc_numbers.py                      # every number of docs/study.md traced to outputs/study/
 ```
@@ -458,7 +460,7 @@ use MPS (`--device`; one MPS process at a time); design C runs on the CPU.
 windsight/
 ├── docs/
 │   ├── study_protocol.md         # Pre-registered protocol of the study, with its dated amendments
-│   ├── study.md                  # Where the study stands: validation results, what is frozen
+│   ├── study.md                  # The study's results: test, breakdowns, what they show, validation
 │   ├── evaluation.md             # The earlier evaluation: method, every result table, caveats
 │   └── data.md                   # Wind-farm data, weather, hourly tables, window index, storage layout
 ├── src/
@@ -481,7 +483,8 @@ windsight/
 │   ├── study_design_b.py         # Design B: sampler check, fine-tuning, choice, freeze, predictions
 │   ├── study_design_c.py         # Design C: training from scratch, choice, checks, freeze, predictions
 │   ├── study_published_windfm.py # Published WindFM on the study's test and confirmation windows
-│   ├── study_score.py            # The study's scorer: errors, skill, block bootstrap, calibration
+│   ├── study_score.py            # The study's scorer: errors, skill, block bootstrap, calibration, recalibration
+│   ├── study_score_once.py       # The one scoring of the 2024 and 2025 windows, its plan and the protocol's rules
 │   ├── study_tables.py           # Tables of docs/study.md from outputs/study/
 │   ├── evaluate.py               # Earlier evaluation: WindFM on measured history vs naive baselines
 │   ├── evaluate_app.py           # Earlier evaluation: the app pipeline, history built from weather
