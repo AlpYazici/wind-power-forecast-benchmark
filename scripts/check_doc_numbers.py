@@ -698,8 +698,6 @@ def claims() -> list[tuple[str, str]]:
         )
 
     # README.md
-    latency = {d: {r["n_samples"]: r["seconds_median"] for r in j(f"app_bands/latency_{d}.json")["results"]}
-               for d in ("mps", "cpu")}
     curve_types = [t["power_curve_type"]
                    for t in json.loads((PROJECT_ROOT / "data" / "turbine_specs.json").read_text())["turbines"]]
     app_n30 = [x for farm in FARMS for x in cov90(app(farm)["results"], "windfm_app_n30")]
@@ -752,7 +750,6 @@ def claims() -> list[tuple[str, str]]:
         f"{seed_moves(HR, prefix='app_clip'):.3f}",
         f"lowered MAE by {pct_range(clip_gain)}",
         f"{words[curve_types.count('generic')].capitalize()} of the {len(curve_types)} power curves",
-        f"about {latency['mps'][30]:.0f} s on an Apple M5 Pro (MPS) and\n  about {latency['cpu'][30]:.0f} s on its CPU",
         )
     return out + study_claims()
 

@@ -320,8 +320,6 @@ the per-farm verdicts, out of the farms with a result):
 - **Six of the 13 power curves are generic placeholders**, not manufacturer
   curves, and the rotor diameters, hub heights and cut-out speeds in
   `data/turbine_specs.json` have no cited source.
-- **Response time.** One forecast takes about 9 s on an Apple M5 Pro (MPS) and
-  about 28 s on its CPU.
 - **Frontend.** The charts do not yet show the number of samples or the demo
   label; the API response carries both.
 
@@ -416,36 +414,6 @@ response includes:
 - `source` (`"windfm"`, or `"demo"` in demo mode) and `notice` (demo mode
   only). In demo mode `n_samples` is null and `band_method` says the bands
   are hand-set.
-
-### Sample count and response time
-
-`WINDSIGHT_SAMPLE_COUNT` sets how many futures are sampled per forecast
-(default 30, minimum 20); from Python, pass `predict(..., sample_count=N)`.
-One 7-day forecast for Hill of Towie (SWT-2.3-VS-82) on an Apple M5 Pro, with
-weather fetched once and 8 repeats per row, measured with
-`scripts/time_app_forecast.py`
-([`outputs/evaluation/app_bands/`](outputs/evaluation/app_bands/)):
-
-| Samples | Time per forecast, MPS (median) | 7-day energy: SD between repeats | Median line: SD between repeats (hourly mean) | 5–95% band coverage if perfectly calibrated |
-|---|---|---|---|---|
-| 20 | 6.9 s | 14.0 MWh (10%) | 266 kW | 81% |
-| **30** | **9.3 s** | **11.5 MWh (9%)** | **192 kW** | **84%** |
-| 40 | 11.8 s | 11.1 MWh (8%) | 166 kW | 86% |
-| 50 | 14.3 s | 11.0 MWh (8%) | 160 kW | 86.5% |
-| 100 | 28.4 s | 8.2 MWh (6%) | 123 kW | 88% |
-
-- **Why 30:** it is the largest multiple of 10 that keeps a forecast under
-  10 s on this machine. Each extra sample costs about 0.25 to 0.28 s. The
-  first forecast after start-up took 1.5 to 1.8 s longer.
-- **What fewer samples cost:** the band and the median move more between two
-  runs on identical inputs. With 30 samples, the 7-day energy differed
-  between repeats by 11.5 MWh (SD), about 9% of the mean. With 8 repeats,
-  each SD in the table is itself uncertain by roughly a quarter.
-- **Sampling speed:** samples are drawn 50 per forward pass. In passes of 10
-  (the earlier setting), 30 samples took 13.0 s and 50 took 21.3 s.
-- **On CPU** (same machine), 30 samples took 27.7 s and 50 took 45.0 s, about
-  3 times slower than MPS. The device is chosen automatically: MPS if
-  available, then CUDA, then CPU.
 
 ### Python
 
