@@ -302,7 +302,7 @@ reference on RMSE.*
 
 **Code path.** For each window the script takes the Open-Meteo weather of the
 240 hours before the origin and the 168 hours from it. It then calls the
-app's own functions, the same ones `predict()` calls:
+app's own functions, the same ones the app called for a live forecast:
 - `weather._hourly_to_windfm`: hub-height wind at 59 m from the 10 m and 80 m
   wind, air density and units;
 - `predictor.prepare_model_inputs`: splits the weather one hour before the
@@ -361,7 +361,7 @@ the same samples.
 | WindFM, measured history | Read from `baselines_hot2020/results_windfm.json`, not re-run. Raw samples. |
 | WindFM, weather history (raw) | The app's samples before post-processing, scored exactly like the measured-history run. Comparing these two rows isolates the effect of the history. |
 | App, no forecast-hour weather | The same samples clipped to [0, 2.3 MW]. It uses no weather of the forecast hours, so it is the fair estimate of the app. |
-| App as coded | Clipped, and set to 0 where the forecast-hour wind is below cut-in (3 m/s) or above cut-out (25 m/s), as `predict()` does. Here that wind is the archive wind; in the live app it is a forecast. So this row is optimistic. The archive wind was below cut-in in 10.8% of the 2020 hours, and in those hours the farm's measured power averaged 0.017 MW. |
+| App as coded | Clipped, and set to 0 where the forecast-hour wind is below cut-in (3 m/s) or above cut-out (25 m/s), as the app did. Here that wind is the archive wind; in the live app it is a forecast. So this row is optimistic. The archive wind was below cut-in in 10.8% of the 2020 hours, and in those hours the farm's measured power averaged 0.017 MW. |
 | persistence, climatology, blend | As above, from measured power. |
 | archive wind → power curve | The power curve applied to the archive wind of the forecast hours. This is the calculation the app does for its history. **Not a forecast:** it uses analysed weather of the forecast hours, which no forecast has, so it was meant as an upper bound for a forecast driven by weather. At Kelmarsh and Penmanshiel an issued forecast through the library curve did better from 24 to 72 h, so the bound is only approximate ([below](#an-issued-weather-forecast-and-the-app-pipeline-at-kelmarsh-and-penmanshiel)). |
 
