@@ -38,11 +38,6 @@ CLAUDE.md
 .DS_Store
 Thumbs.db
 
-# Node / Frontend
-node_modules/
-frontend/.next/
-frontend/out/
-
 # HuggingFace cache
 .cache/
 
