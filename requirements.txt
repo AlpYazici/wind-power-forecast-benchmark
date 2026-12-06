@@ -10,9 +10,7 @@ numpy>=1.26
 scikit-learn>=1.1
 pyarrow>=15.0
 
-# API & Web
-fastapi>=0.110
-uvicorn>=0.27
+# Weather and data downloads
 requests>=2.31
 
 # Utilities
