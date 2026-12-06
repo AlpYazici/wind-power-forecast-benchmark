@@ -1,4 +1,4 @@
-"""Tests for scripts/pooled_evaluation.py (the evaluation pooled over the wind farms)."""
+"""Tests for scripts/benchmark_pooled.py (the evaluation pooled over the wind farms)."""
 
 import importlib.util
 import json
@@ -7,26 +7,27 @@ from pathlib import Path
 import numpy as np
 
 from src.evaluation.metrics import block_bootstrap
+from tests.stored_paths import current
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("pooled_evaluation", ROOT / "scripts" / "pooled_evaluation.py")
+_spec = importlib.util.spec_from_file_location("benchmark_pooled", ROOT / "scripts" / "benchmark_pooled.py")
 pe = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pe)
 
-STORED = ROOT / "outputs" / "evaluation" / "pooled" / "results_pooled.json"
+STORED = ROOT / "outputs" / "benchmark" / "pooled" / "results_pooled.json"
 
 
 def test_reproduces_the_stored_file():
     stored = json.loads(STORED.read_text())
     stored.pop("command")
-    assert json.loads(json.dumps(pe.pooled())) == stored
+    assert json.loads(json.dumps(pe.pooled())) == current(stored)
 
 
 def test_docs_tables_match_the_stored_results():
     stored = json.loads(STORED.read_text())
-    doc = (ROOT / "docs" / "evaluation.md").read_text()
+    doc = (ROOT / "docs" / "benchmark.md").read_text()
     for table in pe.markdown_tables(stored):
-        assert table in doc, f"table not in docs/evaluation.md:\n{table}"
+        assert table in doc, f"table not in docs/benchmark.md:\n{table}"
     assert pe.readme_table(stored) in (ROOT / "README.md").read_text()
 
 

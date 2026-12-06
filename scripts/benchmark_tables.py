@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Markdown tables of an evaluate.py result file, in the layout of docs/evaluation.md.
+"""Markdown tables of a benchmark_measured_history.py result file, in the layout of docs/benchmark.md.
 
 For each dataset in the file it prints three tables: the errors of every
 method (MW and % of rated power), WindFM's skill against each baseline with
@@ -8,14 +8,14 @@ forecast (CRPS, 5-95% and 25-75% band coverage and width). Nothing is
 recomputed; the numbers are those stored in the file.
 
 Usage (from the repository root):
-    python scripts/evaluation_tables.py outputs/evaluation/kelmarsh_2024/results_windfm.json
+    python scripts/benchmark_tables.py outputs/benchmark/kelmarsh_2024/results_windfm.json
 """
 
 import argparse
 import json
 from pathlib import Path
 
-METHOD_NAMES = {  # result key -> row name in the tables of docs/evaluation.md
+METHOD_NAMES = {  # result key -> row name in the tables of docs/benchmark.md
     "windfm": "WindFM, measured history",
     "windfm_app_clip": "App, no forecast-hour weather",
     "persistence": "persistence",
@@ -91,7 +91,7 @@ def tables(results: dict, rated_mw: float) -> list[str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("results", type=Path, help="results_*.json written by scripts/evaluate.py")
+    ap.add_argument("results", type=Path, help="results_*.json written by scripts/benchmark_measured_history.py")
     args = ap.parse_args()
     d = json.loads(args.results.read_text())
     for dataset, results in d["results"].items():

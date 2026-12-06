@@ -72,9 +72,9 @@ GW121/2500 or Sinovel SL1500/82.
   `rated_speed_ms` (first point with at least 99% of rated) is 14.99 m/s. Above
   22 m/s there are too few records; the last point (2111 kW at 21.97 m/s) is
   held to the 25 m/s cut-out.
-- Result and comparison: `outputs/evaluation/power_curve_hot/fit_swt23vs82.json`.
+- Result and comparison: `outputs/benchmark/power_curve_hot/fit_swt23vs82.json`.
   The 2019 fit was also checked on 2020 records, which the evaluation in
-  `outputs/evaluation/baselines_hot2020` uses.
+  `outputs/benchmark/baselines_hot2020` uses.
 
 ## Considered and not used
 

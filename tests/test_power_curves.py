@@ -16,7 +16,7 @@ from src.data.turbine_db import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-FIT_RESULT = REPO_ROOT / "outputs" / "evaluation" / "power_curve_hot" / "fit_swt23vs82.json"
+FIT_RESULT = REPO_ROOT / "outputs" / "benchmark" / "power_curve_hot" / "fit_swt23vs82.json"
 STEP = 0.01  # m/s
 
 

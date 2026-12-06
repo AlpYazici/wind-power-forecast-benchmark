@@ -1,4 +1,4 @@
-"""Tests for scripts/skill_robustness.py (skill across seeds and block lengths)."""
+"""Tests for scripts/benchmark_robustness.py (skill across seeds and block lengths)."""
 
 import importlib.util
 import json
@@ -9,29 +9,31 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from tests.stored_paths import current
+
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("skill_robustness", ROOT / "scripts" / "skill_robustness.py")
+_spec = importlib.util.spec_from_file_location("benchmark_robustness", ROOT / "scripts" / "benchmark_robustness.py")
 sr = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sr)
 
 HOT_MEASURED = [
-    "outputs/evaluation/baselines_hot2020/results_windfm.json",
-    "outputs/evaluation/seed_check/measured_seed1/results_windfm.json",
+    "outputs/benchmark/baselines_hot2020/results_windfm.json",
+    "outputs/benchmark/seed_check/measured_seed1/results_windfm.json",
 ]
 HOT_APP = [
-    "outputs/evaluation/app_pipeline_hot2020/results_app_pipeline.json",
-    "outputs/evaluation/seed_check/app_seed1/results_app_pipeline.json",
+    "outputs/benchmark/weather_history_hot2020/results_weather_history.json",
+    "outputs/benchmark/seed_check/weather_history_seed1/results_weather_history.json",
 ]
 
 
 def test_reproduces_the_stored_hill_of_towie_file():
-    stored = json.loads((ROOT / "outputs/evaluation/seed_check/skill_robustness.json").read_text())
+    stored = json.loads((ROOT / "outputs/benchmark/seed_check/skill_robustness.json").read_text())
     stored.pop("command")
-    assert sr.robustness(HOT_MEASURED, HOT_APP) == stored
+    assert sr.robustness(HOT_MEASURED, HOT_APP) == current(stored)
 
 
 def _results_file(folder: Path, seed: int, datasets=("farm",)) -> str:
-    """A small evaluate.py result file: 3 turbines, 12 windows, random error sums."""
+    """A small benchmark_measured_history.py result file: 3 turbines, 12 windows, random error sums."""
     rng = np.random.default_rng(seed)
     t0 = pd.Timestamp("2024-01-01", tz="UTC")
     windows = []

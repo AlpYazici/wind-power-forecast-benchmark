@@ -16,7 +16,7 @@ for p in (PROJECT_ROOT / "scripts", PROJECT_ROOT):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import evaluation_tables as et  # noqa: E402
+import benchmark_tables as et  # noqa: E402
 import study_score as sc  # noqa: E402
 
 OUT = PROJECT_ROOT / "outputs" / "study"

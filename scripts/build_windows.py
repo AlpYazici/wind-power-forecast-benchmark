@@ -5,7 +5,7 @@ confirmation example.
 A window is a turbine and a forecast origin O (its first forecast hour), with
 LOOKBACK_HOURS (240) of measured history before O and HORIZON_HOURS (168) of
 target from O. Origins come from study.grid_origins: every 24 h per turbine
-for training and validation, evaluate.py's 720 h grid for test and
+for training and validation, benchmark_measured_history.py's 720 h grid for test and
 confirmation, staggered across turbines, none within 168 h of a split
 boundary; and the dense grids test_dense and confirmation_dense (every 24 h at
 00 UTC for all turbines, from 15 March 2024). A window is kept only if all 408 of its hours are in the farm's
@@ -15,7 +15,7 @@ Columns
   farm, turbine, split, origin (UTC)
   nwp_init  2024 and 2025 splits only: initialisation time of the issued
             ECMWF IFS run whose forecast is the window's weather input
-            (evaluate_nwp.issued_forecast on the cache of
+            (benchmark_issued_forecast.issued_forecast on the cache of
             scripts/fetch_weather.py); NaT where Open-Meteo holds no such run,
             as before 14 March 2024. Training and validation windows use the
             analysis weather (study.read_analysis).
@@ -25,8 +25,8 @@ Columns
             the last day of works).
 
 The 2024 Kelmarsh and Penmanshiel test windows and their runs are checked
-against the stored results of docs/evaluation.md (evaluate.py and
-evaluate_nwp.py); the script stops if they differ.
+against the stored results of docs/benchmark.md (benchmark_measured_history.py and
+benchmark_issued_forecast.py); the script stops if they differ.
 
 Writes data/study/processed/windows.parquet (git-ignored) and outputs/study/windows.json
 (provenance and counts per farm and split).
@@ -47,13 +47,14 @@ for p in (PROJECT_ROOT / "scripts", PROJECT_ROOT):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import evaluate_nwp  # noqa: E402
+import benchmark_issued_forecast  # noqa: E402
 from src.data import study  # noqa: E402
 
 AEROUP_FILE = "Hill_of_Towie_AeroUp_install_dates.csv"
-# Stored evaluate.py and evaluate_nwp.py results whose 2024 windows the test grid must reproduce.
-STORED_2024 = {farm: (f"outputs/evaluation/{farm}_2024/results_windfm.json",
-                      f"outputs/evaluation/{farm}_2024/nwp_baseline/results_nwp.json")
+# Stored benchmark_measured_history.py and benchmark_issued_forecast.py results whose 2024 windows the test
+# grid must reproduce.
+STORED_2024 = {farm: (f"outputs/benchmark/{farm}_2024/results_windfm.json",
+                      f"outputs/benchmark/{farm}_2024/nwp_baseline/results_nwp.json")
                for farm in ("kelmarsh", "penmanshiel")}
 
 
@@ -113,15 +114,15 @@ def farm_windows(farm: str) -> tuple[pd.DataFrame, dict]:
 
 
 def issued_init(farm: str, turbine: str, origin: pd.Timestamp) -> pd.Timestamp:
-    """Initialisation time of the run evaluate_nwp.issued_forecast picks, from the cache only."""
-    found = evaluate_nwp.issued_forecast(origin, study.FARMS[farm]["hub_heights_m"][turbine],
+    """Initialisation time of the run benchmark_issued_forecast.issued_forecast picks, from the cache only."""
+    found = benchmark_issued_forecast.issued_forecast(origin, study.FARMS[farm]["hub_heights_m"][turbine],
                                          lambda init: study.read_run(farm, init))
     return found[0] if found else pd.NaT
 
 
 def check_against_stored(windows: pd.DataFrame) -> dict:
     """The 2024 test windows and runs of Kelmarsh and Penmanshiel must be those
-    of the stored evaluate.py and evaluate_nwp.py results."""
+    of the stored benchmark_measured_history.py and benchmark_issued_forecast.py results."""
     out = {}
     for farm, (measured_file, nwp_file) in STORED_2024.items():
         mine = windows[(windows["farm"] == farm) & (windows["split"] == "test")]

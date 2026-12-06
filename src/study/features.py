@@ -19,7 +19,7 @@ Target: measured power of the 168 forecast hours, never an input.
 
 Power curves (guard 4): the turbine model's library curve
 (data/turbine_specs.json, as in the app) and the fitted curve: the method of
-bins of evaluate_nwp.empirical_curve on each farm's 2017-2022 hourly power
+bins of benchmark_issued_forecast.empirical_curve on each farm's 2017-2022 hourly power
 against the analysis hub-height wind of the same hour.
 """
 
@@ -32,7 +32,7 @@ import pandas as pd
 from src.weather import open_meteo as weather
 from src.data import study
 from src.data.turbine_db import get_turbine
-from src.pipeline.synthetic_power import generate_synthetic_power
+from src.data.power_curve import generate_synthetic_power
 
 if str(study.PROJECT_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(study.PROJECT_ROOT / "scripts"))
@@ -168,7 +168,7 @@ def library_curve(farm: str):
 def fitted_bins(farm: str) -> tuple:
     """Method-of-bins points (wind m/s, power kW) of *farm*'s fitted curve:
     2017-2022 hourly power of all its turbines against the analysis
-    hub-height wind of the same hour (evaluate_nwp.empirical_curve's method)."""
+    hub-height wind of the same hour (benchmark_issued_forecast.empirical_curve's method)."""
     frames = []
     for turbine, (_, dense) in _scada(farm).items():
         wind = analysis_table(farm, study.FARMS[farm]["hub_heights_m"][turbine])["wind_speed"]

@@ -15,7 +15,7 @@
 
 Usage (from the repository root, after building data/kelmarsh/processed/reference.parquet
 and data/la_haute_borne/processed/eval.parquet):
-    python scripts/check_la_haute_borne.py --out outputs/evaluation/farm_data/la_haute_borne_checks.json
+    python scripts/check_la_haute_borne.py --out outputs/benchmark/farm_data/la_haute_borne_checks.json
 """
 
 import argparse

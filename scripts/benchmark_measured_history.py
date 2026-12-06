@@ -17,12 +17,12 @@ bootstrap over BOOTSTRAP_BLOCK_HOURS blocks of forecast origins.
 
 Usage examples:
     # Pre-trained WindFM on Hill of Towie 2020 (README, Reproducing the evaluation)
-    python3 scripts/evaluate.py --datasets hill_of_towie --n_samples 50 \
+    python3 scripts/benchmark_measured_history.py --datasets hill_of_towie --n_samples 50 \
         --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device mps \
-        --output_dir outputs/evaluation/baselines_hot2020
+        --output_dir outputs/benchmark/baselines_hot2020
 
     # Two datasets, one horizon
-    python3 scripts/evaluate.py --datasets kelmarsh,penmanshiel --pred_horizons 24
+    python3 scripts/benchmark_measured_history.py --datasets kelmarsh,penmanshiel --pred_horizons 24
 
 --datasets is a comma-separated list of DATASET_REGISTRY keys; the default
 is hill_of_towie.
@@ -79,9 +79,9 @@ from src.evaluation.baselines import (  # noqa: E402
 #   origin; climatology and blend baselines are fitted on it.
 # turbine_model, site_lat_lon: the turbine model in data/turbine_specs.json and
 #   the mean of the evaluated turbines' coordinates; used by the weather-driven
-#   backtests (scripts/evaluate_app.py, scripts/evaluate_nwp.py).
+#   backtests (scripts/benchmark_weather_history.py, scripts/benchmark_issued_forecast.py).
 # hub_heights_m: each turbine's hub height from the dataset's static file
-#   (scripts/evaluate_nwp.py).
+#   (scripts/benchmark_issued_forecast.py).
 DATASET_REGISTRY = {
     "kelmarsh": {
         "path": PROJECT_ROOT / "data" / "kelmarsh" / "processed" / "eval.parquet",
@@ -670,9 +670,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output_dir",
         type=str,
-        default="outputs/evaluation/latest",
+        default="outputs/benchmark/latest",
         help="Directory for saving result files (the default keeps runs away from "
-             "the committed results in outputs/evaluation/).",
+             "the committed results in outputs/benchmark/).",
     )
     parser.add_argument(
         "--temperature",
@@ -827,7 +827,7 @@ def main():
     results_file = output_dir / f"results_{model_name}.json"
 
     output_payload = {
-        "command": shlex.join(["python", "scripts/evaluate.py", *sys.argv[1:]]),
+        "command": shlex.join(["python", "scripts/benchmark_measured_history.py", *sys.argv[1:]]),
         "model_path": _relative_to_root(model_path),
         "tokenizer_path": _relative_to_root(tokenizer_path),
         "pred_horizons": pred_horizons,

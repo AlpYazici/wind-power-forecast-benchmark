@@ -14,8 +14,8 @@ grid point (FARMS site_lat_lon):
                 grids and of their dense grids (study.grid_origins), the newest
                 run initialised at least
                 7 h before the origin that has wind for all 168 forecast hours,
-                chosen by evaluate_nwp.issued_forecast, the rule of the
-                forecast baseline in docs/evaluation.md.
+                chosen by benchmark_issued_forecast.issued_forecast, the rule of the
+                forecast baseline in docs/benchmark.md.
 
 Every answer is cached as JSON in data/open_meteo/raw/ (a run Open-Meteo does
 not hold as its error answer), so a rerun sends no request. Requests go one at
@@ -46,12 +46,12 @@ for p in (PROJECT_ROOT / "scripts", PROJECT_ROOT):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import evaluate_nwp  # noqa: E402
+import benchmark_issued_forecast  # noqa: E402
 from src.weather import open_meteo as weather  # noqa: E402
 from src.data import study  # noqa: E402
 
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
-SINGLE_RUNS_URL = evaluate_nwp.SINGLE_RUNS_URL
+SINGLE_RUNS_URL = benchmark_issued_forecast.SINGLE_RUNS_URL
 REQUEST_PAUSE_SECONDS = 1.0
 ISSUED_SPLITS = study.ISSUED_SPLITS
 # One day of each source with a longer variable list, to record what it holds.
@@ -99,9 +99,9 @@ def fetch_analysis(farm: str, year: int) -> dict:
 
 
 def fetch_run(farm: str, init: pd.Timestamp) -> dict:
-    """The run initialised at *init*, evaluate_nwp.RUN_HOURS long."""
+    """The run initialised at *init*, benchmark_issued_forecast.RUN_HOURS long."""
     return get(SINGLE_RUNS_URL, {**base_params(farm, study.WEATHER_VARIABLES), "run": f"{init:%Y-%m-%dT%H:%M}",
-                                 "forecast_days": evaluate_nwp.RUN_HOURS // 24},
+                                 "forecast_days": benchmark_issued_forecast.RUN_HOURS // 24},
                study.run_path(farm, init), run_may_be_missing=True)
 
 
@@ -135,7 +135,7 @@ def select_runs(farm: str, split: str) -> tuple[pd.DataFrame, dict]:
 
     rows = []
     for turbine, origin in study.grid_origins(farm, split).itertuples(index=False):
-        found = evaluate_nwp.issued_forecast(origin, study.FARMS[farm]["hub_heights_m"][turbine], get_run)
+        found = benchmark_issued_forecast.issued_forecast(origin, study.FARMS[farm]["hub_heights_m"][turbine], get_run)
         rows.append((turbine, origin, found[0] if found else pd.NaT))
     return pd.DataFrame(rows, columns=["turbine", "origin", "init"]), runs
 
@@ -239,9 +239,10 @@ def main() -> None:
         "model": study.WEATHER_MODEL,
         "variables": study.WEATHER_VARIABLES,
         "sources": {"analysis": ARCHIVE_URL, "issued_runs": SINGLE_RUNS_URL,
-                    "run_rule": (f"newest run initialised at least {evaluate_nwp.PUBLICATION_DELAY_HOURS} h before the "
-                                 f"origin with wind for all {study.HORIZON_HOURS} forecast hours; runs tried every 6 h "
-                                 "back (evaluate_nwp.issued_forecast)"),
+                    "run_rule": (f"newest run initialised at least "
+                                 f"{benchmark_issued_forecast.PUBLICATION_DELAY_HOURS} h before the origin with wind "
+                                 f"for all {study.HORIZON_HOURS} forecast hours; runs tried every 6 h back "
+                                 "(benchmark_issued_forecast.issued_forecast)"),
                     "request_pause_seconds": REQUEST_PAUSE_SECONDS, "user_agent": "requests default"},
         "probe": probes,
         "farms": farms,

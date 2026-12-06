@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Coverage of the processed hourly SCADA tables and the windows evaluate.py can use.
+"""Coverage of the processed hourly SCADA tables and the windows benchmark_measured_history.py can use.
 
 For each farm, year (reference and test table) and turbine: the hours present
 out of the hours of the calendar year, the longest run of consecutive hours
 and the mean power. The hour labelled 00:00 on 1 January of the next year,
 which holds only the year's last 10-minute period, is not counted.
-For the test table: the forecast windows of scripts/evaluate.py's grid
+For the test table: the forecast windows of scripts/benchmark_measured_history.py's grid
 (240 h of context, 168 h ahead, an origin every 720 h, staggered over the
-turbines) that have every hour present, counted with evaluate.py's own
+turbines) that have every hour present, counted with benchmark_measured_history.py's own
 turbine_windows. Hill of Towie is included as a check: it must give the 216
-windows of 245 grid origins reported in docs/evaluation.md.
+windows of 245 grid origins reported in docs/benchmark.md.
 
 Usage (from the repository root):
-    python scripts/farm_data_coverage.py --out outputs/evaluation/farm_data/coverage.json
+    python scripts/farm_data_coverage.py --out outputs/benchmark/farm_data/coverage.json
 """
 
 import argparse
@@ -26,12 +26,13 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("evaluate", ROOT / "scripts" / "evaluate.py")
-evaluate = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(evaluate)
+_spec = importlib.util.spec_from_file_location("benchmark_measured_history",
+                                               ROOT / "scripts" / "benchmark_measured_history.py")
+ev = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ev)
 
 FARMS = ["hill_of_towie", "kelmarsh", "penmanshiel", "la_haute_borne"]
-LOOKBACK, HORIZON, STRIDE = evaluate.LOOKBACK_HOURS, max(evaluate.PRED_HORIZONS), evaluate.ORIGIN_STRIDE_HOURS
+LOOKBACK, HORIZON, STRIDE = ev.LOOKBACK_HOURS, max(ev.PRED_HORIZONS), ev.ORIGIN_STRIDE_HOURS
 
 
 def year_coverage(df: pd.DataFrame) -> dict:
@@ -55,11 +56,11 @@ def year_coverage(df: pd.DataFrame) -> dict:
 
 
 def windows(df: pd.DataFrame) -> dict:
-    """Valid windows per turbine on evaluate.py's grid, and their origins."""
+    """Valid windows per turbine on benchmark_measured_history.py's grid, and their origins."""
     t0 = df["time"].min()
     turbine_ids = sorted(df["TurbID"].unique())
     per_turbine, origins, n_grid_total = {}, [], 0
-    for turb_id, turb_df, offset, positions, n_grid in evaluate.turbine_windows(
+    for turb_id, turb_df, offset, positions, n_grid in ev.turbine_windows(
         df, turbine_ids, t0, LOOKBACK, HORIZON, STRIDE
     ):
         per_turbine[turb_id] = {"offset_hours": offset, "windows": len(positions), "grid_origins": n_grid}

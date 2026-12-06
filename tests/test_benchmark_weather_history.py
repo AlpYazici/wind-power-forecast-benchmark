@@ -1,6 +1,6 @@
-"""The app-pipeline backtest (scripts/evaluate_app.py) runs the app's own
+"""The app-pipeline backtest (scripts/benchmark_weather_history.py) runs the app's own
 weather-to-forecast steps for past forecast origins and scores them on the
-windows and baselines of scripts/evaluate.py. A tiny synthetic response in the
+windows and baselines of scripts/benchmark_measured_history.py. A tiny synthetic response in the
 Open-Meteo archive format (tests/fixtures/open_meteo_archive_tiny.json) stands
 in for the cached download, the network is blocked and WindFM is replaced by a
 fake, so neither the network nor the weights are used."""
@@ -18,13 +18,14 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("evaluate_app", ROOT / "scripts" / "evaluate_app.py")
+_spec = importlib.util.spec_from_file_location("benchmark_weather_history",
+                                               ROOT / "scripts" / "benchmark_weather_history.py")
 EA = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(EA)
 
 from src.data.turbine_db import get_turbine  # noqa: E402  (ROOT is on sys.path now)
 from src.evaluation.metrics import crps  # noqa: E402
-from src.pipeline.synthetic_power import generate_synthetic_power  # noqa: E402
+from src.data.power_curve import generate_synthetic_power  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "open_meteo_archive_tiny.json"
 TURBINE = EA.ev.DATASET_REGISTRY["hill_of_towie"]["turbine_model"]
@@ -86,7 +87,7 @@ def _run(measured=None):
 
 
 def _measured_payload(records):
-    """The windows and results of an evaluate.py run on the same windows."""
+    """The windows and results of a benchmark_measured_history.py run on the same windows."""
     windows = []
     for r in records:
         w = copy.deepcopy(r)

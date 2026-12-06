@@ -3,12 +3,12 @@
 This page lists the SCADA datasets behind the evaluation, how they are turned
 into hourly tables, how much of each year survives, and which archived
 weather forecasts Open-Meteo holds for each farm. The Hill of Towie data are
-described in [evaluation.md](evaluation.md#setup). No dataset is in the
+described in [benchmark.md](benchmark.md#setup). No dataset is in the
 repository: raw files go to `data/<farm>/raw/`, hourly tables to
 `data/<farm>/processed/` (both git-ignored). Where every downloaded and
 generated file lives, and what is in git, is under
 [Storage layout](#storage-layout).
-Raw numbers: [`outputs/evaluation/farm_data/`](../outputs/evaluation/farm_data/).
+Raw numbers: [`outputs/benchmark/farm_data/`](../outputs/benchmark/farm_data/).
 The data of the forecasting study (2017–2025, weather inputs, window index)
 are in [their own section](#the-forecasting-study).
 
@@ -21,7 +21,7 @@ are in [their own section](#the-forecasting-study).
 | Penmanshiel | 5 (T11–T15) | 2023 / 2024 | 45 (59) | As Kelmarsh |
 | La Haute Borne | 4 | 2016 / 2017 | **0** (47) | JMA GSM only: 10 m wind, lead days 1–2 |
 
-Windows are counted with `evaluate.py`'s own grid (240 h of history, 168 h
+Windows are counted with `benchmark_measured_history.py`'s own grid (240 h of history, 168 h
 ahead, an origin every 720 h per turbine, staggered over the turbines; every
 hour must be present). The count reproduces Hill of Towie's 216 of 245.
 **La Haute Borne cannot be scored with this protocol** (see
@@ -108,14 +108,14 @@ loaders. The output has the columns and units of Hill of Towie's
   power are dropped, power is clipped to [0, rated] and wind speeds outside
   0–40 m/s are dropped. An hour needs at least one valid record. Hours missing
   any feature are dropped and nothing is filled, so gaps stay gaps and
-  `evaluate.py` skips any window that touches one.
+  `benchmark_measured_history.py` skips any window that touches one.
 - **Curtailment and downtime are not filtered**, as for Hill of Towie: the
   tables are the measured output, stops and curtailment included. The
   Greenbyte files carry lost-production and availability columns; they are
   not read.
 - **Directions are averaged on the circle** (as unit vectors).
   `hot_loader.py` still averages Hill of Towie's yaw position as plain
-  numbers, a flaw already noted in [evaluation.md](evaluation.md). It was
+  numbers, a flaw already noted in [benchmark.md](benchmark.md). It was
   left alone so that the committed Hill of Towie results stay reproducible;
   the study's tables average it on the circle.
 - **Inputs per source.**
@@ -143,7 +143,7 @@ loaders. The output has the columns and units of Hill of Towie's
 
 Hours present out of the year's hours (8,760; 8,784 in 2016 and 2024), the
 longest run of consecutive hours in the test year, and the valid windows
-([`coverage.json`](../outputs/evaluation/farm_data/coverage.json)).
+([`coverage.json`](../outputs/benchmark/farm_data/coverage.json)).
 
 | Turbine | Reference year | Test year | Longest run, test year (h) | Windows / grid origins |
 |---|---|---|---|---|
@@ -193,13 +193,13 @@ three things follow from it:
   (0.892) and 2 h later in summer (0.717). Read as UTC, both seasons peak
   with no shift (0.892 and 0.717), as Kelmarsh's UTC data do (0.930 and
   0.859, the latter tied with +1 h)
-  ([`la_haute_borne_checks.json`](../outputs/evaluation/farm_data/la_haute_borne_checks.json)).
+  ([`la_haute_borne_checks.json`](../outputs/benchmark/farm_data/la_haute_borne_checks.json)).
   The pattern at the clock changes fits: each spring, 02:00–02:50 appears as
   a second copy of 03:00–03:50. The loader therefore reads the clock time as
   UTC and drops times that occur twice: those six per turbine and year, and
   two more at R80711 on 10 June 2017.
 
-`evaluate.py` does not list La Haute Borne. The loader and its tables exist
+`benchmark_measured_history.py` does not list La Haute Borne. The loader and its tables exist
 so that these limits can be checked.
 
 ## Archived weather forecasts on Open-Meteo
@@ -208,7 +208,7 @@ so that these limits can be checked.
 sends about 500 one-day requests. It finds by bisection the first day with
 data per model at the Kelmarsh centroid, then checks fixed days at all four
 farms
-([`open_meteo_forecast_archive.json`](../outputs/evaluation/farm_data/open_meteo_forecast_archive.json)).
+([`open_meteo_forecast_archive.json`](../outputs/benchmark/farm_data/open_meteo_forecast_archive.json)).
 The bisection assumes an archive has no gaps once it starts.
 
 What each endpoint is:
@@ -237,7 +237,7 @@ What each endpoint is:
   start on 2026-04-02 according to Open-Meteo. A separate request for the
   ECMWF IFS runs of 2020-01-01, 2020-06-01 and 2020-12-31 at Hill of Towie
   and of 2017-06-01 at La Haute Borne found none of them
-  ([`open_meteo_single_runs_2017_2020.json`](../outputs/evaluation/farm_data/open_meteo_single_runs_2017_2020.json)).
+  ([`open_meteo_single_runs_2017_2020.json`](../outputs/benchmark/farm_data/open_meteo_single_runs_2017_2020.json)).
 
 First day with data in the Previous Runs API, and lead days present on
 probed days in 2024 (10 m wind; 100 m behaves the same unless noted):
@@ -423,7 +423,7 @@ be built the same way from either source; the app's hub-height wind
   2024 and 2025 are fetched only for the comparison below.
 - **Issued runs**: for each test and confirmation origin, the newest run
   initialised at least 7 h before it that covers all 168 forecast hours
-  (`evaluate_nwp.issued_forecast`). The 06 and 18 UTC runs reach only 144 h
+  (`benchmark_issued_forecast.issued_forecast`). The 06 and 18 UTC runs reach only 144 h
   ahead, so every run chosen is a 00 or 12 UTC run. No run before 14 March
   2024 is held; after the first origin with a run, every origin has one.
   Lead at the origin is the time from the run's initialisation to the origin.
@@ -436,7 +436,7 @@ be built the same way from either source; the app's hub-height wind
 | Penmanshiel 2024 | 59 | 48 | 2024-03-17 00:00 | 12 h | 35 of 45 |
 
 The Kelmarsh and Penmanshiel windows and runs are exactly those of the
-issued-forecast baseline in [evaluation.md](evaluation.md); `build_windows.py`
+issued-forecast baseline in [benchmark.md](benchmark.md); `build_windows.py`
 checks this.
 
 Cached answers are the study's record. Open-Meteo stamps each answer with its
@@ -558,11 +558,11 @@ outputs/                        in git
 
 - **Hourly tables.** `eval.parquet` and `reference.parquet` are the test and
   reference years of the evaluation, written by the loaders
-  ([Reproduce](#reproduce) and [evaluation.md](evaluation.md#reproduce));
+  ([Reproduce](#reproduce) and [benchmark.md](benchmark.md#reproduce));
   `study_hourly.parquet` holds all the study's years of a farm
   ([Hourly tables](#hourly-tables)).
-- **Weather cache.** `scripts/fetch_weather.py`, `scripts/evaluate_app.py`
-  and `scripts/evaluate_nwp.py` save each answer there and read it back
+- **Weather cache.** `scripts/fetch_weather.py`, `scripts/benchmark_weather_history.py`
+  and `scripts/benchmark_issued_forecast.py` save each answer there and read it back
   instead of asking again. The cached answers are the study's record of the
   weather: Open-Meteo may revise its archives, and a re-fetch gives files
   with other MD5s ([Weather: sources and
@@ -576,7 +576,7 @@ outputs/                        in git
   `outputs/study/` record the MD5 of every file their step read and wrote,
   and each frozen configuration the MD5 of its model files and training
   inputs, so a rebuilt or downloaded file can be checked against the one the
-  study used. `scripts/evaluate.py` writes to `outputs/evaluation/latest/`
+  study used. `scripts/benchmark_measured_history.py` writes to `outputs/benchmark/latest/`
   unless given `--output_dir`; that directory is ignored too.
 
 ## Reproduce
@@ -590,10 +590,10 @@ python -m src.data.greenbyte_loader penmanshiel --year 2023 --zips data/penmansh
 python -m src.data.greenbyte_loader penmanshiel --year 2024 --zips data/penmanshiel/raw/Penmanshiel_SCADA_2024_WT_11-15_5966.zip --out eval.parquet
 python -m src.data.la_haute_borne_loader --year 2016 --out reference.parquet
 python -m src.data.la_haute_borne_loader --year 2017 --out eval.parquet
-python scripts/farm_data_coverage.py --out outputs/evaluation/farm_data/coverage.json
-python scripts/check_la_haute_borne.py --out outputs/evaluation/farm_data/la_haute_borne_checks.json
-python scripts/probe_forecast_archive.py --out outputs/evaluation/farm_data/open_meteo_forecast_archive.json
-python scripts/probe_forecast_archive.py --runs hill_of_towie,ecmwf_ifs,2020-01-01T00:00 hill_of_towie,ecmwf_ifs,2020-06-01T00:00 hill_of_towie,ecmwf_ifs,2020-12-31T00:00 la_haute_borne,ecmwf_ifs,2017-06-01T00:00 --out outputs/evaluation/farm_data/open_meteo_single_runs_2017_2020.json
+python scripts/farm_data_coverage.py --out outputs/benchmark/farm_data/coverage.json
+python scripts/check_la_haute_borne.py --out outputs/benchmark/farm_data/la_haute_borne_checks.json
+python scripts/probe_forecast_archive.py --out outputs/benchmark/farm_data/open_meteo_forecast_archive.json
+python scripts/probe_forecast_archive.py --runs hill_of_towie,ecmwf_ifs,2020-01-01T00:00 hill_of_towie,ecmwf_ifs,2020-06-01T00:00 hill_of_towie,ecmwf_ifs,2020-12-31T00:00 la_haute_borne,ecmwf_ifs,2017-06-01T00:00 --out outputs/benchmark/farm_data/open_meteo_single_runs_2017_2020.json
 ```
 
 Each loader run takes about 20 s.

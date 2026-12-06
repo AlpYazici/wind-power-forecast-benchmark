@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Score a physical weather-forecast baseline on the windows of an evaluate.py run.
+Score a physical weather-forecast baseline on the windows of a benchmark_measured_history.py run.
 
 The standard reference for day-ahead wind power is a numerical weather
 prediction (NWP) of hub-height wind put through the turbine's power curve.
 This script builds it from forecasts as they were issued and scores it, on the
-same windows and horizons, against WindFM on measured history (an evaluate.py
-result file) and, if given, the app pipeline (an evaluate_app.py result file).
+same windows and horizons, against WindFM on measured history (a benchmark_measured_history.py
+result file) and, if given, the app pipeline (a benchmark_weather_history.py result file).
 No model is run: the per-window error sums of WindFM, the app and the naive
 baselines are read from those files.
 
@@ -20,7 +20,7 @@ weather.
 
 Hub height. weather._hourly_to_windfm, as in the app: a power law through the
 10 m and 80 m wind, evaluated at each turbine's hub height (hub_heights_m in
-evaluate.py's DATASET_REGISTRY).
+benchmark_measured_history.py's DATASET_REGISTRY).
 
 Power curves.
   library    the turbine model's curve in data/turbine_specs.json, the one the
@@ -42,15 +42,15 @@ Methods (point forecasts for hours 1..h after the origin):
                       curve they are not a strict upper bound either (see
                       wind_vs_nacelle in the output).
   windfm, persistence, climatology, climatology_median, blend
-                      from the evaluate.py file
-  windfm_app_clip     from the evaluate_app.py file (clipping only)
+                      from the benchmark_measured_history.py file
+  windfm_app_clip     from the benchmark_weather_history.py file (clipping only)
 
 Usage (from the repository root; the archive weather is the cached file of
-evaluate_app.py, the runs are cached in the same folder):
-    python scripts/evaluate_nwp.py --dataset kelmarsh \\
-        --measured_results outputs/evaluation/kelmarsh_2024/results_windfm.json \\
-        --app_results outputs/evaluation/kelmarsh_2024/app_pipeline/results_app_pipeline.json \\
-        --output_dir outputs/evaluation/kelmarsh_2024/nwp_baseline
+benchmark_weather_history.py, the runs are cached in the same folder):
+    python scripts/benchmark_issued_forecast.py --dataset kelmarsh \\
+        --measured_results outputs/benchmark/kelmarsh_2024/results_windfm.json \\
+        --app_results outputs/benchmark/kelmarsh_2024/weather_history/results_weather_history.json \\
+        --output_dir outputs/benchmark/kelmarsh_2024/nwp_baseline
 """
 
 import argparse
@@ -71,15 +71,15 @@ for p in (PROJECT_ROOT / "scripts", PROJECT_ROOT):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import evaluate as ev  # noqa: E402
-import evaluate_app as ea  # noqa: E402
-import evaluation_tables as et  # noqa: E402
+import benchmark_measured_history as ev  # noqa: E402
+import benchmark_weather_history as ea  # noqa: E402
+import benchmark_tables as et  # noqa: E402
 import fit_power_curve as fpc  # noqa: E402
 from src.weather import open_meteo as weather  # noqa: E402
 from src.data.turbine_db import get_turbine  # noqa: E402
 from src.evaluation.baselines import reference_statistics  # noqa: E402
-from src.pipeline.predictor import FORECAST_HOURS  # noqa: E402
-from src.pipeline.synthetic_power import generate_synthetic_power  # noqa: E402
+from src.benchmark.weather_history import FORECAST_HOURS  # noqa: E402
+from src.data.power_curve import generate_synthetic_power  # noqa: E402
 
 SINGLE_RUNS_URL = "https://single-runs-api.open-meteo.com/v1/forecast"
 NWP_MODEL = "ecmwf_ifs"
@@ -188,8 +188,8 @@ def score(
     """Score every method on the windows of *measured* that have an issued forecast.
 
     *measured* holds ``windows``, ``pred_horizons`` and ``lookback`` of an
-    evaluate.py run for this dataset; *app_windows* the windows of an
-    evaluate_app.py run on the same windows, or None. *nwp_wind* and
+    benchmark_measured_history.py run for this dataset; *app_windows* the windows of an
+    benchmark_weather_history.py run on the same windows, or None. *nwp_wind* and
     *archive_wind* map (turbine, origin) to the hub-height wind of the
     forecast hours (issued forecast; archive); *curves* maps a curve name to a
     function from wind speed to MW. The naive baselines are recomputed from
@@ -308,11 +308,11 @@ def wind_check(df: pd.DataFrame, records: list[dict], nwp_wind: dict, archive_wi
 
 
 # ---------------------------------------------------------------------------
-# Tables for docs/evaluation.md
+# Tables for docs/benchmark.md
 # ---------------------------------------------------------------------------
 
 def markdown_tables(results: dict) -> list[str]:
-    """MAE and RMSE of every method, and the skill table, as in docs/evaluation.md."""
+    """MAE and RMSE of every method, and the skill table, as in docs/benchmark.md."""
     horizons = list(results)
     head = "| Method | " + " | ".join(f"{h} h" for h in horizons) + " |"
     rule = "|---" * (len(horizons) + 1) + "|"
@@ -346,13 +346,15 @@ def markdown_tables(results: dict) -> list[str]:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Score an issued weather forecast through the power curve on evaluate.py's windows.",
+        description=("Score an issued weather forecast through the power curve on "
+                     "benchmark_measured_history.py's windows."),
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument("--dataset", required=True,
                         choices=[k for k, v in ev.DATASET_REGISTRY.items() if "hub_heights_m" in v])
-    parser.add_argument("--measured_results", required=True, help="evaluate.py results (one dataset).")
-    parser.add_argument("--app_results", help="evaluate_app.py results on the same windows.")
+    parser.add_argument("--measured_results", required=True,
+                        help="benchmark_measured_history.py results (one dataset).")
+    parser.add_argument("--app_results", help="benchmark_weather_history.py results on the same windows.")
     parser.add_argument("--weather_cache", default=str(ea.WEATHER_CACHE_DIR.relative_to(PROJECT_ROOT)))
     parser.add_argument("--output_dir", required=True)
     return parser.parse_args()
@@ -415,7 +417,7 @@ def main():
     grid_cells = sorted({(runs[i]["latitude"], runs[i]["longitude"], runs[i]["elevation"]) for i in used})
     leads = np.array([r["lead_hours"][0] for r in issued])
     payload = {
-        "command": shlex.join(["python", "scripts/evaluate_nwp.py", *sys.argv[1:]]),
+        "command": shlex.join(["python", "scripts/benchmark_issued_forecast.py", *sys.argv[1:]]),
         "dataset": args.dataset,
         "turbine_model": info["turbine_model"],
         "site_lat_lon": [lat, lon],
@@ -444,7 +446,8 @@ def main():
                                    for f in (run_path(lat, lon, i, cache_dir) for i in used)},
         },
         "archive": {
-            "source": "Open-Meteo Historical Weather API (archive), the request of scripts/evaluate_app.py",
+            "source": ("Open-Meteo Historical Weather API (archive), the request of "
+                       "scripts/benchmark_weather_history.py"),
             "cache_file": str(archive_path.relative_to(PROJECT_ROOT)),
             "cache_sha256": ev.file_sha256(archive_path),
         },

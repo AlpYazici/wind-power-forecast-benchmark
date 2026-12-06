@@ -6,7 +6,7 @@ Turbines: 4 x Senvion MM82 (2.05 MW, 80 m hub), Meuse, France.
 
 The publisher cleaned the 10-minute data before upload, in two variants; the
 less filtered "_F99" files are read. Two things are missing, so this farm
-cannot be scored with the protocol of scripts/evaluate.py (docs/data.md):
+cannot be scored with the protocol of scripts/benchmark_measured_history.py (docs/data.md):
 - the files keep only records with power > 0 and wind speeds of about
   2.3-17.7 m/s, so calm hours are absent and gaps are frequent;
 - there is no wind direction, yaw or outdoor temperature column, so

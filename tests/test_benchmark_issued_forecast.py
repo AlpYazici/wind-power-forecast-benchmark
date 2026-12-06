@@ -1,7 +1,7 @@
-"""scripts/evaluate_nwp.py scores an issued weather forecast, put through a
-power curve, on the windows of an evaluate.py run. Synthetic runs in the
+"""scripts/benchmark_issued_forecast.py scores an issued weather forecast, put through a
+power curve, on the windows of a benchmark_measured_history.py run. Synthetic runs in the
 Open-Meteo format stand in for the downloads (the network is blocked) and
-synthetic windows for the result files of evaluate.py and evaluate_app.py."""
+synthetic windows for the result files of benchmark_measured_history.py and benchmark_weather_history.py."""
 
 import importlib.util
 import json
@@ -15,7 +15,8 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("evaluate_nwp", ROOT / "scripts" / "evaluate_nwp.py")
+_spec = importlib.util.spec_from_file_location("benchmark_issued_forecast",
+                                               ROOT / "scripts" / "benchmark_issued_forecast.py")
 EN = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(EN)
 
@@ -176,7 +177,7 @@ def _tables():
 
 
 def _measured(df, ref_df):
-    """evaluate.py-style windows whose baseline sums are computed from the tables
+    """benchmark_measured_history.py-style windows whose baseline sums are computed from the tables
     and whose WindFM sums are made up."""
     stats = reference_statistics(ref_df, H)
     power = {t: g.set_index("time")["power"] for t, g in df.groupby("TurbID")}
@@ -318,8 +319,8 @@ class TestScore:
 
 
 def test_docs_tables_match_the_stored_results():
-    doc = (ROOT / "docs" / "evaluation.md").read_text()
+    doc = (ROOT / "docs" / "benchmark.md").read_text()
     for farm in ("kelmarsh", "penmanshiel"):
-        path = ROOT / "outputs" / "evaluation" / f"{farm}_2024" / "nwp_baseline" / "results_nwp.json"
+        path = ROOT / "outputs" / "benchmark" / f"{farm}_2024" / "nwp_baseline" / "results_nwp.json"
         for table in EN.markdown_tables(json.loads(path.read_text())["results"]):
-            assert table in doc, f"{path.relative_to(ROOT)}: table not in docs/evaluation.md:\n{table}"
+            assert table in doc, f"{path.relative_to(ROOT)}: table not in docs/benchmark.md:\n{table}"

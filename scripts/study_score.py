@@ -8,7 +8,7 @@ pinball loss over the 19 quantile levels) over forecast hours 1..h, h = 24,
 the farms (farm_average, each farm weighted equally). The point forecast is
 the median. For every pair "X:Y" given, the skill of X against Y,
 1 - error(X) / error(Y), per farm and as a farm average, with 95% and 97.5%
-intervals from the protocol's block bootstrap (scripts/pooled_evaluation.py:
+intervals from the protocol's block bootstrap (scripts/benchmark_pooled.py:
 2,000 resamples of the 14-day blocks of origins, counted from the start of the
 split's period, drawn separately for each farm, seed 0); "beats" or "loses"
 when the whole interval lies above or below 0. And, for calibration, the share
@@ -34,8 +34,8 @@ raw. The result file then holds, per method, farm and lead day, the share of
 windows corrected and the mean a (% of rated power), b and s.
 
 --check_stored instead re-derives, from baseline predictions on the Kelmarsh
-and Penmanshiel 2024 test windows, numbers stored by scripts/evaluate_nwp.py
-in outputs/evaluation/<farm>_2024/nwp_baseline/results_nwp.json, and writes
+and Penmanshiel 2024 test windows, numbers stored by scripts/benchmark_issued_forecast.py
+in outputs/benchmark/<farm>_2024/nwp_baseline/results_nwp.json, and writes
 the differences.
 
 Usage (from the repository root):
@@ -58,8 +58,8 @@ for p in (PROJECT_ROOT / "scripts", PROJECT_ROOT):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import evaluation_tables as et  # noqa: E402
-import pooled_evaluation as pe  # noqa: E402
+import benchmark_tables as et  # noqa: E402
+import benchmark_pooled as pe  # noqa: E402
 from src.data import study  # noqa: E402
 from src.study import baselines, features, predictions, recalibration  # noqa: E402
 
@@ -243,17 +243,17 @@ def score(split: str, methods: list[str], pairs: list[tuple[str, str]], farms: l
 
 
 # ---------------------------------------------------------------------------
-# Check against stored evaluate_nwp.py results
+# Check against stored benchmark_issued_forecast.py results
 # ---------------------------------------------------------------------------
 
-STORED_NWP = "outputs/evaluation/{farm}_2024/nwp_baseline/results_nwp.json"
+STORED_NWP = "outputs/benchmark/{farm}_2024/nwp_baseline/results_nwp.json"
 CHECKED = {"persistence": "persistence", "climatology": "climatology", "blend": "blend",
            "nwp_library": "nwp_library", "climatological_distribution": "climatology_median"}
 
 
 def check_stored() -> dict:
     """Differences between scores of baseline predictions on the Kelmarsh and
-    Penmanshiel 2024 test windows and the numbers evaluate_nwp.py stored."""
+    Penmanshiel 2024 test windows and the numbers benchmark_issued_forecast.py stored."""
     farms = ["kelmarsh", "penmanshiel"]
     result = score("test", list(CHECKED), [("nwp_library", "persistence")], farms)
     out = {}
@@ -276,10 +276,10 @@ def check_stored() -> dict:
                      "max_abs_diff": {k: max(v.values()) for k, v in diffs.items()}}
     return {"what": ("Largest absolute difference over the four horizons between this scorer's numbers on the "
                      "baseline predictions of the Kelmarsh and Penmanshiel 2024 test windows with an issued run "
-                     "and those stored by evaluate_nwp.py. climatological_distribution's median is evaluate.py's "
-                     "climatology_median. Climatology and blend are fitted on the study's hourly table, whose hour "
-                     "of 00:00 on 1 January pools the records of two year files; the stored ones on the 2023 file "
-                     "alone."),
+                     "and those stored by benchmark_issued_forecast.py. climatological_distribution's median is "
+                     "benchmark_measured_history.py's climatology_median. Climatology and blend are fitted on the "
+                     "study's hourly table, whose hour of 00:00 on 1 January pools the records of two year files; "
+                     "the stored ones on the 2023 file alone."),
             "farms": out}
 
 

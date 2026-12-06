@@ -1,10 +1,10 @@
-"""The forecast steps of the WindSight app, as backtested by scripts/evaluate_app.py.
+"""The forecast steps of the WindSight app, as backtested by scripts/benchmark_weather_history.py.
 
 The app built a turbine's history from Open-Meteo weather (hub-height wind
 through the turbine's power curve), let WindFM sample continuations of it and
 clipped each sample to the turbine's limits. The app itself is no longer in
 the repository. Its steps stay because the earlier evaluation scores them
-(docs/evaluation.md, "The app's own pipeline against measured output") and the
+(docs/benchmark.md, "The app's own pipeline against measured output") and the
 study's protocol builds the history of its app-eligible variants as
 prepare_model_inputs does.
 """
@@ -19,7 +19,7 @@ import pandas as pd
 
 from src.data.scada import WINDFM_FEATURES
 from src.models.windfm_wrapper import MAX_CONTEXT
-from src.pipeline.synthetic_power import generate_synthetic_power, apply_physical_constraints
+from src.data.power_curve import generate_synthetic_power, apply_physical_constraints
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 # Constants
 # ---------------------------------------------------------------------------
 FORECAST_HOURS = 168  # 7 days
-# Sampled futures per forecast in the app; scripts/evaluate_app.py scores the
+# Sampled futures per forecast in the app; scripts/benchmark_weather_history.py scores the
 # first SAMPLE_COUNT of its samples as the app's forecast.
 SAMPLE_COUNT = 30
 TEMPERATURE = 1.0
@@ -91,7 +91,7 @@ def _generate_forecast_timestamps(
 
 
 # ---------------------------------------------------------------------------
-# Pipeline steps (scored by scripts/evaluate_app.py)
+# Pipeline steps (scored by scripts/benchmark_weather_history.py)
 # ---------------------------------------------------------------------------
 def prepare_model_inputs(
     weather_df: pd.DataFrame,

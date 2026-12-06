@@ -2,8 +2,8 @@
 """
 Pool the stored evaluation results of every wind farm.
 
-Reads the per-window error sums that evaluate.py, evaluate_app.py and
-evaluate_nwp.py stored for Hill of Towie 2020, Kelmarsh 2024 and
+Reads the per-window error sums that benchmark_measured_history.py, benchmark_weather_history.py and
+benchmark_issued_forecast.py stored for Hill of Towie 2020, Kelmarsh 2024 and
 Penmanshiel 2024 (no model is run; La Haute Borne has no scored window) and
 writes, for sampling seeds 0 and 1:
 
@@ -27,10 +27,10 @@ Two checks change one thing at a time: seed 1 instead of seed 0, and (seed 0)
 resampling the same 14-day blocks for Kelmarsh and Penmanshiel, which share
 the calendar year. The script stops if a stored per-farm figure cannot be
 recomputed from the per-window sums, or if the Hill of Towie tables it
-reads differ from those published in docs/evaluation.md.
+reads differ from those published in docs/benchmark.md.
 
 Usage (from the repository root):
-    python scripts/pooled_evaluation.py --output outputs/evaluation/pooled/results_pooled.json
+    python scripts/benchmark_pooled.py --output outputs/benchmark/pooled/results_pooled.json
 """
 
 import argparse
@@ -45,29 +45,29 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
-import evaluate as ev  # noqa: E402
-import evaluation_tables as et  # noqa: E402
+import benchmark_measured_history as ev  # noqa: E402
+import benchmark_tables as et  # noqa: E402
 
-OUT = "outputs/evaluation"
+OUT = "outputs/benchmark"
 FILES = {
     0: {
         "hill_of_towie": {"measured": f"{OUT}/baselines_hot2020/results_windfm.json",
-                          "app": f"{OUT}/app_pipeline_hot2020/results_app_pipeline.json"},
+                          "app": f"{OUT}/weather_history_hot2020/results_weather_history.json"},
         "kelmarsh": {"measured": f"{OUT}/kelmarsh_2024/results_windfm.json",
-                     "app": f"{OUT}/kelmarsh_2024/app_pipeline/results_app_pipeline.json",
+                     "app": f"{OUT}/kelmarsh_2024/weather_history/results_weather_history.json",
                      "nwp": f"{OUT}/kelmarsh_2024/nwp_baseline/results_nwp.json"},
         "penmanshiel": {"measured": f"{OUT}/penmanshiel_2024/results_windfm.json",
-                        "app": f"{OUT}/penmanshiel_2024/app_pipeline/results_app_pipeline.json",
+                        "app": f"{OUT}/penmanshiel_2024/weather_history/results_weather_history.json",
                         "nwp": f"{OUT}/penmanshiel_2024/nwp_baseline/results_nwp.json"},
     },
     1: {
         "hill_of_towie": {"measured": f"{OUT}/seed_check/measured_seed1/results_windfm.json",
-                          "app": f"{OUT}/seed_check/app_seed1/results_app_pipeline.json"},
+                          "app": f"{OUT}/seed_check/weather_history_seed1/results_weather_history.json"},
         "kelmarsh": {"measured": f"{OUT}/kelmarsh_2024/seed1/results_windfm.json",
-                     "app": f"{OUT}/kelmarsh_2024/app_pipeline/seed1/results_app_pipeline.json",
+                     "app": f"{OUT}/kelmarsh_2024/weather_history/seed1/results_weather_history.json",
                      "nwp": f"{OUT}/kelmarsh_2024/nwp_baseline/seed1/results_nwp.json"},
         "penmanshiel": {"measured": f"{OUT}/penmanshiel_2024/seed1/results_windfm.json",
-                        "app": f"{OUT}/penmanshiel_2024/app_pipeline/seed1/results_app_pipeline.json",
+                        "app": f"{OUT}/penmanshiel_2024/weather_history/seed1/results_weather_history.json",
                         "nwp": f"{OUT}/penmanshiel_2024/nwp_baseline/seed1/results_nwp.json"},
     },
 }
@@ -116,7 +116,9 @@ def load(seed: int) -> dict:
         }
         if "nwp" in paths:
             nwp = json.loads((PROJECT_ROOT / paths["nwp"]).read_text())
-            if nwp["measured_results"]["path"] != paths["measured"]:
+            # Paired by the command that wrote the measured-history file; the path stored in the
+            # file is where it was written, before outputs/evaluation/ became outputs/benchmark/.
+            if nwp["measured_results"]["command"] != measured["command"]:
                 raise ValueError(f"{paths['nwp']} pairs with {nwp['measured_results']['path']}")
             for w in nwp["windows"]:
                 same = windows[(w["turbine"], w["origin"])]
@@ -168,11 +170,11 @@ def check_stored(farms: dict, seed: int) -> None:
         published = [*et.tables(hot["results"], hot["rated_mw"]),
                      "| **App, no forecast-hour weather** | "
                      + " | ".join(f"**{a['mae']:.3f} ({a['mae_pct_rated']:.1f}%)**" for a in app) + " |"]
-        doc = (PROJECT_ROOT / "docs" / "evaluation.md").read_text()
+        doc = (PROJECT_ROOT / "docs" / "benchmark.md").read_text()
         for text in published:
             if text not in doc:
                 raise ValueError(f"Hill of Towie figures read from {hot['files']} differ from "
-                                 f"those published in docs/evaluation.md:\n{text}")
+                                 f"those published in docs/benchmark.md:\n{text}")
 
 
 def check_skill(windows, h, ref, metric, stored, seed, what) -> None:
@@ -324,14 +326,14 @@ def changed_verdicts(a: dict, b: dict) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# Tables for docs/evaluation.md
+# Tables for docs/benchmark.md
 # ---------------------------------------------------------------------------
 
 REFERENCE_NAMES = {**METHODS, "climatology_crps": "climatological distribution"}
 
 
 def markdown_tables(result: dict) -> list[str]:
-    """Errors and pooled skill, all windows and issued-forecast windows, as in docs/evaluation.md."""
+    """Errors and pooled skill, all windows and issued-forecast windows, as in docs/benchmark.md."""
     farms = result["farms"]
     seed0 = result["seeds"]["0"]
     tables = []
@@ -436,7 +438,7 @@ def main():
     p.add_argument("--output", required=True)
     args = p.parse_args()
 
-    payload = {"command": shlex.join(["python", "scripts/pooled_evaluation.py", *sys.argv[1:]]), **pooled()}
+    payload = {"command": shlex.join(["python", "scripts/benchmark_pooled.py", *sys.argv[1:]]), **pooled()}
     out_path = PROJECT_ROOT / args.output
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(payload, indent=2) + "\n")

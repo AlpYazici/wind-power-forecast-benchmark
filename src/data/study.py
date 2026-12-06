@@ -86,7 +86,7 @@ _PENMANSHIEL_ALL = ["T01", "T02", *(f"T{i:02d}" for i in range(4, 16))]
 _PENMANSHIEL_11_15 = [f"T{i}" for i in range(11, 16)]
 
 # rated_mw, the turbine model in data/turbine_specs.json, the grid point
-# weather is requested for (the centroid of the turbines evaluate.py scores, as
+# weather is requested for (the centroid of the turbines benchmark_measured_history.py scores, as
 # in its DATASET_REGISTRY) and each turbine's hub height (the farms' metadata
 # files). turbines: the turbines of each split.
 FARMS = {
@@ -126,7 +126,7 @@ SPLITS = {
     "confirmation": (pd.Timestamp("2025-01-01", tz="UTC"), pd.Timestamp("2026-01-01", tz="UTC")),
 }
 
-LOOKBACK_HOURS = 240  # measured history before each origin, as in evaluate.py
+LOOKBACK_HOURS = 240  # measured history before each origin, as in benchmark_measured_history.py
 HORIZON_HOURS = 168   # forecast hours from the origin on
 EMBARGO_HOURS = 168   # no origin closer than this to a split boundary
 # The dense grids of the secondary test set (docs/study_protocol.md, Changes):
@@ -137,8 +137,8 @@ DENSE_SPLITS = {"test_dense": "test", "confirmation_dense": "confirmation"}
 DENSE_FIRST_ORIGIN = pd.Timestamp("2024-03-15", tz="UTC")
 # Splits whose weather input is an issued run: 2024 and 2025
 ISSUED_SPLITS = ("test", "confirmation", *DENSE_SPLITS)
-# Hours between one turbine's origins. Test and confirmation use evaluate.py's
-# 720 h grid, so 2024 windows are those of docs/evaluation.md.
+# Hours between one turbine's origins. Test and confirmation use benchmark_measured_history.py's
+# 720 h grid, so 2024 windows are those of docs/benchmark.md.
 STRIDE_HOURS = {"train": 24, "validation": 24, "test": 720, "confirmation": 720,
                 "test_dense": 24, "confirmation_dense": 24}
 
@@ -157,7 +157,7 @@ def farm_splits(farm: str) -> list[str]:
 def grid_origins(farm: str, split: str) -> pd.DataFrame:
     """Forecast origins of *split* at *farm*, before any completeness check.
 
-    The rule of evaluate.py's grid, applied per split: turbine i of the
+    The rule of benchmark_measured_history.py's grid, applied per split: turbine i of the
     split's n turbines (sorted) has origins at the split's first hour +
     LOOKBACK_HOURS + round(i * stride / n) + k * stride hours, k = 0, 1, ...,
     so the turbines start on different hours or days. The last origin lies

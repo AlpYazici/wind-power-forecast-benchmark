@@ -41,5 +41,5 @@ Thumbs.db
 # HuggingFace cache
 .cache/
 
-# Default output directory of scripts/evaluate.py
-outputs/evaluation/latest/
+# Default output directory of scripts/benchmark_measured_history.py
+outputs/benchmark/latest/

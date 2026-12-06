@@ -25,11 +25,11 @@ check uses a 2026 day. Every record keeps its exact request URL.
 
 Usage (from the repository root):
     python scripts/probe_forecast_archive.py \
-        --out outputs/evaluation/farm_data/open_meteo_forecast_archive.json
+        --out outputs/benchmark/farm_data/open_meteo_forecast_archive.json
     # only the given single runs (site,model,run), nothing else
     python scripts/probe_forecast_archive.py \
         --runs hill_of_towie,ecmwf_ifs,2020-06-01T00:00 \
-        --out outputs/evaluation/farm_data/open_meteo_single_runs_2017_2020.json
+        --out outputs/benchmark/farm_data/open_meteo_single_runs_2017_2020.json
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ HOSTS = {
     "single_runs": "https://single-runs-api.open-meteo.com/v1/forecast",
 }
 # Farm centroids: mean of the turbine coordinates in each dataset's static file
-# (Hill of Towie: the centroid scripts/evaluate_app.py uses).
+# (Hill of Towie: the centroid scripts/benchmark_weather_history.py uses).
 SITES = {
     "kelmarsh": (52.4015, -0.9431),
     "penmanshiel": (55.9037, -2.2920),

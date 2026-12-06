@@ -2,18 +2,18 @@
 """Published WindFM on measured history, on the study's test and confirmation
 windows: the baseline "Published WindFM" of docs/study_protocol.md.
 
-The procedure of scripts/evaluate.py, run on the study's hourly tables: the
+The procedure of scripts/benchmark_measured_history.py, run on the study's hourly tables: the
 240 h of SCADA before each origin, 50 samples, temperature 1, top-p 1. For each
 farm and split, torch is seeded with --seed, the model is loaded, and every
 complete window of the split (with or without an issued run) is forecast in
-evaluate.py's order (turbines sorted, then origins), so the sampling sequence is
-that of an evaluate.py run on the same windows. The scorer uses the windows
+benchmark_measured_history.py's order (turbines sorted, then origins), so the sampling sequence is
+that of a benchmark_measured_history.py run on the same windows. The scorer uses the windows
 with a run.
 
-Kelmarsh and Penmanshiel 2024: their stored evaluate.py runs
-(outputs/evaluation/<farm>_2024/results_windfm.json) are the same procedure on
+Kelmarsh and Penmanshiel 2024: their stored benchmark_measured_history.py runs
+(outputs/benchmark/<farm>_2024/results_windfm.json) are the same procedure on
 the same windows but kept only per-window error sums, no quantiles. They are
-rerun first, on the table evaluate.py read (data/<farm>/processed/eval.parquet,
+rerun first, on the table benchmark_measured_history.py read (data/<farm>/processed/eval.parquet,
 which differs from the study's table only in the hour of 00:00 on 1 January,
 an hour of their first windows' history), and the script stops unless the
 absolute error sum of every new median equals the stored one within 1e-9 MW:
@@ -42,7 +42,7 @@ for p in (PROJECT_ROOT / "scripts", PROJECT_ROOT):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import evaluate as ev  # noqa: E402
+import benchmark_measured_history as ev  # noqa: E402
 from model.windfm import WindFMPredictor  # noqa: E402
 from src.data import study  # noqa: E402
 from src.models.windfm_wrapper import CLIP, MAX_CONTEXT  # noqa: E402
@@ -51,12 +51,12 @@ from src.study import predictions  # noqa: E402
 METHOD = "published_windfm"
 RUNS = [("kelmarsh", "test"), ("penmanshiel", "test"), ("hill_of_towie", "test"), ("hill_of_towie", "confirmation")]
 N_SAMPLES, TEMPERATURE, TOP_P = 50, 1.0, 1.0
-STORED = {farm: f"outputs/evaluation/{farm}_2024/results_windfm.json" for farm in ("kelmarsh", "penmanshiel")}
+STORED = {farm: f"outputs/benchmark/{farm}_2024/results_windfm.json" for farm in ("kelmarsh", "penmanshiel")}
 TOLERANCE_MW = 1e-9
 
 
 def table_path(farm: str) -> Path:
-    """The hourly table WindFM reads: evaluate.py's for the stored farms, else the study's."""
+    """The hourly table WindFM reads: benchmark_measured_history.py's for the stored farms, else the study's."""
     return ev.DATASET_REGISTRY[farm]["path"] if farm in STORED else study.hourly_path(farm)
 
 
@@ -85,7 +85,7 @@ def forecast_run(farm: str, split: str, windows: pd.DataFrame, args) -> tuple[np
 
 def reproduction_check(farm: str, windows: pd.DataFrame, values: np.ndarray) -> dict:
     """Largest difference between the absolute error sums (MW, hours 1..h) of
-    these medians and those stored by evaluate.py, per horizon."""
+    these medians and those stored by benchmark_measured_history.py, per horizon."""
     stored = {(w["turbine"], pd.Timestamp(w["origin"])): w
               for w in json.loads((PROJECT_ROOT / STORED[farm]).read_text())["windows"][farm]}
     power = {t: g.set_index("time")["power"] for t, g in study.read_hourly(farm).groupby("TurbID")}
@@ -96,7 +96,7 @@ def reproduction_check(farm: str, windows: pd.DataFrame, values: np.ndarray) -> 
             new = float(np.abs(y[:int(h)] - v[:int(h), 9]).sum())
             diff[h] = max(diff.get(h, 0.0), abs(new - stored[(turbine, origin)][h]["abs_err_sum"]["windfm"]))
     if max(diff.values()) > TOLERANCE_MW:
-        raise ValueError(f"{farm}: the stored evaluate.py forecasts are not reproduced: {diff}")
+        raise ValueError(f"{farm}: the stored benchmark_measured_history.py forecasts are not reproduced: {diff}")
     return {"stored": STORED[farm], "n_windows": len(windows), "max_abs_diff_of_abs_err_sum_mw": diff}
 
 

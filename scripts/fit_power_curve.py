@@ -23,7 +23,7 @@ curve ends before the first sparser bin. The curve point of a bin is (mean wind
 speed, mean power) of its records.
 
 The fit year (default 2019) is disjoint from the 2020 evaluation year in
-outputs/evaluation. A second zip (--check_zip) is binned the same way to show
+outputs/benchmark. A second zip (--check_zip) is binned the same way to show
 how stable the curve is from year to year, and every curve, including an
 optional published reference curve used for comparison only, is applied to the
 check year's filtered records.
@@ -32,7 +32,7 @@ Usage (from the repository root):
     python scripts/fit_power_curve.py \
         --fit_zip data/hill_of_towie/raw/2019.zip \
         --check_zip data/hill_of_towie/raw/2020.zip \
-        --out outputs/evaluation/power_curve_hot/fit_swt23vs82.json
+        --out outputs/benchmark/power_curve_hot/fit_swt23vs82.json
 
 The fitted curve is written to the output JSON as ``fit.app_curve``; that list is
 what data/turbine_specs.json carries for the Siemens SWT-2.3-VS-82.

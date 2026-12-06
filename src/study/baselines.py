@@ -6,7 +6,7 @@ format. A point forecast fills all 19 quantiles.
   climatology    the turbine's mean power over the year before the window's year
   climatological_distribution
                  the 19 quantiles of that year's hourly power (its median is
-                 the climatology_median of docs/evaluation.md)
+                 the climatology_median of docs/benchmark.md)
   blend          climatology + rho(k) x (last power - climatology), rho the
                  lag-k autocorrelation of the same year
   nwp_library    the window's forecast hub-height wind through the library curve
@@ -14,7 +14,7 @@ format. A point forecast fills all 19 quantiles.
 
 "The year before" is the hourly table's hours from 00:00 on 1 January to
 00:00 on 1 January of the next year, the span of the reference files of
-docs/evaluation.md; the statistics are those of
+docs/benchmark.md; the statistics are those of
 src/evaluation/baselines.py. The forecast wind is that of
 src/study/features.py: the analysis for training and validation windows, the
 issued run for 2024 and 2025.

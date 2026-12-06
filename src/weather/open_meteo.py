@@ -4,7 +4,7 @@ Open-Meteo Weather API Client — hub-height weather in WindFM's format.
 Converts Open-Meteo hourly answers (archive, analysis or issued runs) to the
 WindFM 6-feature format, with hub-height wind extrapolation and air density
 calculation (_hourly_to_windfm), and fetches the historical archive that the
-app-pipeline backtest (scripts/evaluate_app.py) reads.
+app-pipeline backtest (scripts/benchmark_weather_history.py) reads.
 
 Endpoint (no API key required):
 - Historical: https://archive-api.open-meteo.com/v1/archive
@@ -39,7 +39,7 @@ H_REF_HIGH = 80.0
 URL_HISTORICAL = "https://archive-api.open-meteo.com/v1/archive"
 
 # Cache: LRU with max 64 entries. The _bucket argument of
-# _fetch_historical_cached is part of the cache key; scripts/evaluate_app.py
+# _fetch_historical_cached is part of the cache key; scripts/benchmark_weather_history.py
 # passes 0.
 _CACHE_MAXSIZE = 64
 
@@ -125,7 +125,7 @@ def _fetch_historical_cached(
     _bucket: int,
 ) -> dict:
     """Cached wrapper around the Open-Meteo Historical API (the archive weather
-    of the app-pipeline backtest, scripts/evaluate_app.py)."""
+    of the app-pipeline backtest, scripts/benchmark_weather_history.py)."""
     params = {
         "latitude": latitude,
         "longitude": longitude,

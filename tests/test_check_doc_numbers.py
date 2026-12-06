@@ -16,13 +16,13 @@ def test_every_number_in_the_checked_parts_is_traced():
 
 
 def _check_with(passage: str, replacement: str) -> list[str]:
-    """check() on copies of the two files, with *passage* of docs/evaluation.md replaced."""
+    """check() on copies of the two files, with *passage* of docs/benchmark.md replaced."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         (root / "docs").mkdir()
         for file in cdn.FILES:
             shutil.copy(ROOT / file, root / file)
-        doc = root / "docs" / "evaluation.md"
+        doc = root / "docs" / "benchmark.md"
         text = doc.read_text()
         assert text.count(passage) == 1
         doc.write_text(text.replace(passage, replacement))

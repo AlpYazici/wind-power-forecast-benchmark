@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-How much do the skill results of evaluate.py (and of evaluate_app.py) depend
+How much do the skill results of benchmark_measured_history.py (and of benchmark_weather_history.py) depend
 on WindFM's sampling seed and on the bootstrap block length?
 
-The 95% intervals of evaluate.py and evaluate_app.py resample forecast windows
+The 95% intervals of benchmark_measured_history.py and benchmark_weather_history.py resample forecast windows
 only; WindFM's own Monte-Carlo noise is not in them, because each run uses one
 sampling seed. This script reads the per-window error sums that those runs
 store (no model is run) for several seeds and
@@ -20,17 +20,17 @@ must hold one dataset. Without --app only WindFM on measured history is
 compared with the baselines.
 
 Usage (from the repository root):
-    python scripts/skill_robustness.py \\
-        --measured outputs/evaluation/baselines_hot2020/results_windfm.json \\
-                   outputs/evaluation/seed_check/measured_seed1/results_windfm.json \\
-        --app outputs/evaluation/app_pipeline_hot2020/results_app_pipeline.json \\
-              outputs/evaluation/seed_check/app_seed1/results_app_pipeline.json \\
-        --output outputs/evaluation/seed_check/skill_robustness.json
+    python scripts/benchmark_robustness.py \\
+        --measured outputs/benchmark/baselines_hot2020/results_windfm.json \\
+                   outputs/benchmark/seed_check/measured_seed1/results_windfm.json \\
+        --app outputs/benchmark/weather_history_hot2020/results_weather_history.json \\
+              outputs/benchmark/seed_check/weather_history_seed1/results_weather_history.json \\
+        --output outputs/benchmark/seed_check/skill_robustness.json
 
-    python scripts/skill_robustness.py \\
-        --measured outputs/evaluation/kelmarsh_2024/results_windfm.json \\
-                   outputs/evaluation/kelmarsh_2024/seed1/results_windfm.json \\
-        --output outputs/evaluation/kelmarsh_2024/skill_robustness.json
+    python scripts/benchmark_robustness.py \\
+        --measured outputs/benchmark/kelmarsh_2024/results_windfm.json \\
+                   outputs/benchmark/kelmarsh_2024/seed1/results_windfm.json \\
+        --output outputs/benchmark/kelmarsh_2024/skill_robustness.json
 """
 
 import argparse
@@ -46,13 +46,13 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
-import evaluate as ev  # noqa: E402
+import benchmark_measured_history as ev  # noqa: E402
 
 BLOCK_DAYS = [14, 28, 42]
 
 # (label, model source, model key, reference source, reference key, kinds)
-# source "measured": evaluate.py file (WindFM on measured history);
-# source "app": evaluate_app.py file (the app's weather-driven pipeline).
+# source "measured": benchmark_measured_history.py file (WindFM on measured history);
+# source "app": benchmark_weather_history.py file (the app's weather-driven pipeline).
 POINT = (("mae", "abs_err_sum", False), ("rmse", "sq_err_sum", True))
 CRPS = (("crps", "crps_sum", False),)
 COMPARISONS = (
@@ -65,8 +65,8 @@ COMPARISONS = (
 
 
 def load(path: str, source: str) -> dict:
-    """One result file (*source* "measured": evaluate.py, "app":
-    evaluate_app.py) with its windows keyed by (turbine, origin), its dataset,
+    """One result file (*source* "measured": benchmark_measured_history.py, "app":
+    benchmark_weather_history.py) with its windows keyed by (turbine, origin), its dataset,
     sampling seed and block-grid start t0."""
     d = json.loads((PROJECT_ROOT / path).read_text())
     if source == "measured":
@@ -94,7 +94,7 @@ def stored_skill(run: dict, source: str, label_model: str, ref: str, h: str, met
 def robustness(measured: list[str], app: list[str]) -> dict:
     """Per-seed and pooled skills for the result files of one dataset.
 
-    *measured* are evaluate.py files and *app* evaluate_app.py files (may be
+    *measured* are benchmark_measured_history.py files and *app* benchmark_weather_history.py files (may be
     empty), one per seed in the same order. Returns the content of the output
     file without its command.
     """
@@ -208,7 +208,7 @@ def main():
     args = p.parse_args()
 
     payload = {
-        "command": shlex.join(["python", "scripts/skill_robustness.py", *sys.argv[1:]]),
+        "command": shlex.join(["python", "scripts/benchmark_robustness.py", *sys.argv[1:]]),
         **robustness(args.measured, args.app),
     }
     out_path = PROJECT_ROOT / args.output

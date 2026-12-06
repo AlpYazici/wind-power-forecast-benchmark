@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Trace the numbers that README.md and docs/evaluation.md quote for the new
+Trace the numbers that README.md and docs/benchmark.md quote for the new
 farms (Kelmarsh, Penmanshiel, La Haute Borne) and for the pooled evaluation
-to the stored result files under outputs/evaluation/, and those of
+to the stored result files under outputs/benchmark/, and those of
 docs/study.md to the forecasting study's files under outputs/study/.
 
 The checked parts of the files lie between the lines
@@ -40,16 +40,16 @@ if str(PROJECT_ROOT / "scripts") not in sys.path:
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-import evaluate_nwp as en  # noqa: E402
-import evaluation_tables as et  # noqa: E402
+import benchmark_issued_forecast as en  # noqa: E402
+import benchmark_tables as et  # noqa: E402
 import fit_power_curve as fpc  # noqa: E402
-import pooled_evaluation as pe  # noqa: E402
+import benchmark_pooled as pe  # noqa: E402
 import study_tables as stt  # noqa: E402
 from src.data import hot_loader  # noqa: E402
 from src.data.turbine_db import get_turbine  # noqa: E402
-from src.pipeline.synthetic_power import generate_synthetic_power  # noqa: E402
+from src.data.power_curve import generate_synthetic_power  # noqa: E402
 
-FILES = ["README.md", "docs/evaluation.md", "docs/study.md"]
+FILES = ["README.md", "docs/benchmark.md", "docs/study.md"]
 START, END = "<!-- check_doc_numbers: start -->", "<!-- check_doc_numbers: end -->"
 NUMBER = re.compile(r"(?<![\w.\-])[+−]?\d+(?:[.,]\d+)*%?")
 NOT_CHECKED = re.compile(r"`[^`\n]*`|\]\([^)\s]*\)")
@@ -60,27 +60,27 @@ FARMS = {"hill_of_towie": "Hill of Towie", **NEW_FARMS}
 
 @cache
 def j(path: str) -> dict:
-    """A stored result file, by its path under outputs/evaluation/ (read once)."""
-    return json.loads((PROJECT_ROOT / "outputs" / "evaluation" / path).read_text())
+    """A stored result file, by its path under outputs/benchmark/ (read once)."""
+    return json.loads((PROJECT_ROOT / "outputs" / "benchmark" / path).read_text())
 
 
 def measured(farm: str, seed: int = 0) -> dict:
-    """evaluate.py results by horizon."""
-    return j(pe.FILES[seed][farm]["measured"].removeprefix("outputs/evaluation/"))["results"][farm]
+    """benchmark_measured_history.py results by horizon."""
+    return j(pe.FILES[seed][farm]["measured"].removeprefix("outputs/benchmark/"))["results"][farm]
 
 
 def app(farm: str, seed: int = 0) -> dict:
-    """The farm's evaluate_app.py result file for sampling seed *seed*."""
-    return j(pe.FILES[seed][farm]["app"].removeprefix("outputs/evaluation/"))
+    """The farm's benchmark_weather_history.py result file for sampling seed *seed*."""
+    return j(pe.FILES[seed][farm]["app"].removeprefix("outputs/benchmark/"))
 
 
 def nwp(farm: str, seed: int = 0) -> dict:
-    """The farm's evaluate_nwp.py result file for sampling seed *seed*."""
-    return j(pe.FILES[seed][farm]["nwp"].removeprefix("outputs/evaluation/"))
+    """The farm's benchmark_issued_forecast.py result file for sampling seed *seed*."""
+    return j(pe.FILES[seed][farm]["nwp"].removeprefix("outputs/benchmark/"))
 
 
 def pooled() -> dict:
-    """The pooled_evaluation.py result file."""
+    """The benchmark_pooled.py result file."""
     return j("pooled/results_pooled.json")
 
 
@@ -122,7 +122,7 @@ def span(values, fmt) -> str:
 # Table lines rebuilt from the stored JSON
 # ---------------------------------------------------------------------------
 
-APP_METHODS = {  # key in evaluate_app.py results -> row name in docs/evaluation.md
+APP_METHODS = {  # key in benchmark_weather_history.py results -> row name in docs/benchmark.md
     "windfm_measured": "WindFM, measured history",
     "windfm_app_clip": "**App, no forecast-hour weather**",
     "windfm_app_n30": "App as coded, first 30 samples (optimistic)",
@@ -241,7 +241,7 @@ def table_lines() -> set[str]:
     lines = []
     for farm in FARMS:
         r = measured(farm)
-        lines += "\n".join(et.tables(r, j(pe.FILES[0][farm]["measured"].removeprefix("outputs/evaluation/"))
+        lines += "\n".join(et.tables(r, j(pe.FILES[0][farm]["measured"].removeprefix("outputs/benchmark/"))
                                      ["protocol"][farm]["rated_mw"])).splitlines()
     for farm in NEW_FARMS:
         lines += "\n".join(en.markdown_tables(nwp(farm)["results"])).splitlines()
@@ -282,15 +282,15 @@ SETTINGS = [
 
 def claims() -> list[tuple[str, str]]:
     """(file, passage) pairs; each passage must appear in the file as written."""
-    D, R = "docs/evaluation.md", "README.md"
+    D, R = "docs/benchmark.md", "README.md"
     H, K, P = measured("hill_of_towie"), measured("kelmarsh"), measured("penmanshiel")
     M = {"hill_of_towie": H, "kelmarsh": K, "penmanshiel": P}
     KN, PN = nwp("kelmarsh")["results"], nwp("penmanshiel")["results"]
     KA, PA = app("kelmarsh")["results"], app("penmanshiel")["results"]
     KR, PR = j("kelmarsh_2024/skill_robustness.json"), j("penmanshiel_2024/skill_robustness.json")
     HR = j("seed_check/skill_robustness.json")
-    KAR = j("kelmarsh_2024/app_pipeline/skill_robustness.json")
-    PAR = j("penmanshiel_2024/app_pipeline/skill_robustness.json")
+    KAR = j("kelmarsh_2024/weather_history/skill_robustness.json")
+    PAR = j("penmanshiel_2024/weather_history/skill_robustness.json")
     POOL = pooled()
     PO = POOL["seeds"]["0"]
     cov = j("farm_data/coverage.json")["farms"]
@@ -332,10 +332,10 @@ def claims() -> list[tuple[str, str]]:
         return PO["all_windows"]["skill"][ref][metric][h]["farms"][verdict]
 
     def protocol(farm):
-        return j(pe.FILES[0][farm]["measured"].removeprefix("outputs/evaluation/"))["protocol"][farm]
+        return j(pe.FILES[0][farm]["measured"].removeprefix("outputs/benchmark/"))["protocol"][farm]
 
     def minutes(seed, farm, kind="measured"):
-        return j(pe.FILES[seed][farm][kind].removeprefix("outputs/evaluation/"))["wall_time_seconds"] / 60
+        return j(pe.FILES[seed][farm][kind].removeprefix("outputs/benchmark/"))["wall_time_seconds"] / 60
 
     def seed_moves(r, metric="mae", prefix="windfm_measured"):
         return max(e["seed_max"] - e["seed_min"] for label, by_h in r["skill"].items() if label.startswith(prefix)
@@ -416,7 +416,7 @@ def claims() -> list[tuple[str, str]]:
     pooled_24 = ps("all_windows", "persistence", "mae", "24", "farm_average")
     hot_share = f"{100 * n['hill_of_towie'] / PO['n_windows']['total']:.0f}%"
 
-    # docs/evaluation.md, summary at the top
+    # docs/benchmark.md, summary at the top
     add(D,
         f"(Kelmarsh {n['kelmarsh']} windows, Penmanshiel {n['penmanshiel']} windows, 2024)",
         f"({pct_range(cov90(K) + cov90(P))}\ncoverage)",

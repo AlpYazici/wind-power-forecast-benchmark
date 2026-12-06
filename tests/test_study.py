@@ -13,16 +13,17 @@ import pytest
 from src.data import study
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("evaluate", ROOT / "scripts" / "evaluate.py")
-evaluate = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(evaluate)
+_spec = importlib.util.spec_from_file_location("benchmark_measured_history",
+                                               ROOT / "scripts" / "benchmark_measured_history.py")
+ev = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ev)
 
 H = pd.Timedelta(hours=1)
 
 
 def test_farm_settings_match_evaluate_registry():
     for farm in ("kelmarsh", "penmanshiel", "hill_of_towie"):
-        reg = evaluate.DATASET_REGISTRY[farm]
+        reg = ev.DATASET_REGISTRY[farm]
         assert study.FARMS[farm]["rated_mw"] == reg["rated_mw"]
         assert study.FARMS[farm]["site_lat_lon"] == reg["site_lat_lon"]
         assert study.FARMS[farm]["turbine_model"] == reg["turbine_model"]
@@ -65,13 +66,13 @@ def test_dense_grid_staggers_the_hour_of_day():
 
 @pytest.mark.parametrize("farm", ["kelmarsh", "penmanshiel", "hill_of_towie"])
 def test_test_grid_is_evaluate_py_grid(farm):
-    """On a complete 2024 table, the test windows are exactly evaluate.py's windows."""
+    """On a complete 2024 table, the test windows are exactly benchmark_measured_history.py's windows."""
     ids = study.FARMS[farm]["turbines"]["test"]
     times = pd.date_range("2024-01-01", "2025-01-01", freq="h", tz="UTC")[:-1]  # the 2024 hours
     df = pd.DataFrame([(t, x) for t in ids for x in times], columns=["TurbID", "time"])
     t0 = df["time"].min()
     expected = []
-    for turb, turb_df, _, positions, _ in evaluate.turbine_windows(df, sorted(ids), t0, 240, 168, 720):
+    for turb, turb_df, _, positions, _ in ev.turbine_windows(df, sorted(ids), t0, 240, 168, 720):
         expected += [(turb, turb_df["time"].iloc[p + 240]) for p in positions]
     grid = study.grid_origins(farm, "test")
     assert sorted(expected) == sorted(zip(grid["turbine"], grid["origin"]))
@@ -102,7 +103,7 @@ def test_kelmarsh_test_origins_are_those_of_docs_evaluation():
     first = grid.groupby("turbine")["origin"].min()
     assert first["KWF1"] == pd.Timestamp("2024-01-11", tz="UTC")
     assert first["KWF2"] == pd.Timestamp("2024-01-16", tz="UTC")  # offset 120 h
-    assert len(grid) == 70  # grid origins of outputs/evaluation/kelmarsh_2024
+    assert len(grid) == 70  # grid origins of outputs/benchmark/kelmarsh_2024
 
 
 def _answer(times, **values):

@@ -3,7 +3,7 @@
 This page scores WindFM's zero-shot forecasts and four naive forecasts on the
 same forecast windows. The first and largest dataset is the Hill of Towie
 wind farm (Scotland): all 21 turbines, 216 windows, 2020.
-Raw numbers: [`outputs/evaluation/baselines_hot2020/`](../outputs/evaluation/baselines_hot2020/).
+Raw numbers: [`outputs/benchmark/baselines_hot2020/`](../outputs/benchmark/baselines_hot2020/).
 The same comparison on two more farms, Kelmarsh and Penmanshiel in 2024, is
 in [Two more farms](#two-more-farms-kelmarsh-and-penmanshiel-2024); it does
 not confirm WindFM's advantage over persistence. On those two farms an
@@ -16,7 +16,7 @@ La Haute Borne, could not be scored.
 *The app* on this page is WindSight's former web app, which forecast a
 turbine's power at any location from Open-Meteo weather. It has since been
 removed from the repository; its forecast steps stay in
-`src/pipeline/predictor.py`, so the backtest of
+`src/benchmark/weather_history.py`, so the backtest of
 [The app's own pipeline](#the-apps-own-pipeline-against-measured-output) can
 be rerun.
 
@@ -91,7 +91,7 @@ It has 21 Siemens SWT-2.3-VS-82 turbines rated at 2.3 MW.
 `src/data/hot_loader.py` turns the 10-minute SCADA into hourly means. The
 evaluation year is `2020.zip`. The baselines are fitted on `2019.zip`, whose
 last hour (2020-01-01 00:00) comes before the first forecast origin
-(2020-01-11). `evaluate.py` refuses to run if they overlap.
+(2020-01-11). `benchmark_measured_history.py` refuses to run if they overlap.
 
 **What WindFM sees.** WindFM gets the turbine's own measured history: 240 h of
 wind speed, yaw position (used as a wind-direction proxy), power, air density,
@@ -241,10 +241,10 @@ percentile of the turbine's 2019 hours.
 Everything above gives WindFM the turbine's measured history. The app never
 has measured power. It takes 10 days of Open-Meteo weather, turns hub-height
 wind into power with the turbine's power curve and lets WindFM continue that
-synthetic series. [`scripts/evaluate_app.py`](../scripts/evaluate_app.py) runs
+synthetic series. [`scripts/benchmark_weather_history.py`](../scripts/benchmark_weather_history.py) runs
 that pipeline for past forecast origins on the same 216 windows and scores it
 against the measured output.
-Raw numbers: [`outputs/evaluation/app_pipeline_hot2020/`](../outputs/evaluation/app_pipeline_hot2020/).
+Raw numbers: [`outputs/benchmark/weather_history_hot2020/`](../outputs/benchmark/weather_history_hot2020/).
 
 ### Result
 
@@ -346,14 +346,14 @@ here, has 10 m wind forecasts at lead days 1 to 4 on every probed day of
 2019 and 2020, but no hub-height wind ([data.md](data.md#archived-weather-forecasts-on-open-meteo)).
 
 The requests and answers are in
-[`open_meteo_coverage.json`](../outputs/evaluation/app_pipeline_hot2020/open_meteo_coverage.json).
+[`open_meteo_coverage.json`](../outputs/benchmark/weather_history_hot2020/open_meteo_coverage.json).
 This is why the weather-driven baseline below uses archive wind. It was
 meant as an upper bound, but that bound is only approximate
 ([below](#an-issued-weather-forecast-and-the-app-pipeline-at-kelmarsh-and-penmanshiel)).
 
 **Turbine and windows.** All 21 turbines are modelled as SWT-2.3-VS-82 at one
 grid cell, so they all get the same weather. The windows, origins, reference
-year, baselines and block bootstrap are those of `evaluate.py`. The script
+year, baselines and block bootstrap are those of `benchmark_measured_history.py`. The script
 checks that the 216 windows match the measured-history run and that the
 baselines' per-window errors agree (largest difference 3 × 10⁻¹³ MW).
 
@@ -455,7 +455,7 @@ so single turbines can do much worse.
   measured nacelle wind: the 2020 means are 6.80 and 6.84 m/s, and the hourly
   correlation is 0.91. The power curve was also fitted on these turbines. So
   the synthetic history is close to the measured one in level and shape
-  ([`weather_vs_measured.json`](../outputs/evaluation/app_pipeline_hot2020/weather_vs_measured.json)).
+  ([`weather_vs_measured.json`](../outputs/benchmark/weather_history_hot2020/weather_vs_measured.json)).
 - **Bands.** What weather history loses is spread: the bands are too narrow.
   A likely reason, not tested here: the synthetic history is smoother than
   measured power, because it is model wind through a fixed curve, without
@@ -480,7 +480,7 @@ so single turbines can do much worse.
   generic curve. Applied to the nacelle wind of the 2020 normal-operation
   10-minute records, the generic cubic curve this repository used before
   gave a mean power 28% below the measured mean
-  ([`power_curve_hot/`](../outputs/evaluation/power_curve_hot/)).
+  ([`power_curve_hot/`](../outputs/benchmark/power_curve_hot/)).
 - **The measured-history input has a direction flaw.** `hot_loader.py`
   averages the 10-minute yaw position (the wind-direction proxy) into hours
   as plain numbers, so an hour that straddles north (say 350° and 10°)
@@ -490,7 +490,7 @@ so single turbines can do much worse.
 - **The archive history is slightly better than what was known in real
   time.** The last hours before each origin come from an analysis, which can
   include observations made shortly after those hours.
-- **History length.** The backtest uses 240 h, as `evaluate.py` does. The live
+- **History length.** The backtest uses 240 h, as `benchmark_measured_history.py` does. The live
   app uses 240 to 263 h, depending on the time of day.
 - **The measured-history numbers come from a different environment**:
   torch 2.13 and pandas 3.0.5 there, torch 2.15 and pandas 3.1.2 here. Their
@@ -509,8 +509,8 @@ so single turbines can do much worse.
 The 95% intervals above resample forecast windows only. They leave out the
 Monte-Carlo noise of WindFM's own sampling, because each run used one seed.
 Both evaluations were therefore re-run with sampling seed 1 on the same 216
-windows ([`seed_check/`](../outputs/evaluation/seed_check/)).
-[`scripts/skill_robustness.py`](../scripts/skill_robustness.py) recomputes
+windows ([`seed_check/`](../outputs/benchmark/seed_check/)).
+[`scripts/benchmark_robustness.py`](../scripts/benchmark_robustness.py) recomputes
 every skill for each seed from the stored per-window error sums, then pools
 the two seeds (each window's error sums averaged over the seeds) and
 recomputes the 95% intervals with 14-, 28- and 42-day blocks of origins. It
@@ -558,7 +558,7 @@ verdict of each run. Pooled: both seeds; intervals for three block lengths.
 | Weather history (raw) vs measured history | MAE | 168 h | +0.022 tie | +0.018 tie | +0.020 | [−0.006, +0.044] tie | [−0.004, +0.040] tie | [−0.006, +0.044] tie |
 
 The full set of comparisons and horizons is in
-[`skill_robustness.json`](../outputs/evaluation/seed_check/skill_robustness.json).
+[`skill_robustness.json`](../outputs/benchmark/seed_check/skill_robustness.json).
 The seed-1 runs used torch 2.15 and pandas 3.1.2 (seed 0 of the
 measured-history run used torch 2.13 and pandas 3.0.5) and took 93 and
 94 min, run in parallel. The seed-1 app file's own `windfm_measured` rows
@@ -575,8 +575,8 @@ Kelmarsh (England, 6 Senvion MM92) and Penmanshiel (Scotland, Senvion MM82,
 turbines T11–T15). Their data, years and loaders are described in
 [data.md](data.md). The years were fixed there before any model run and were
 not changed afterwards.
-Raw numbers: [`kelmarsh_2024/`](../outputs/evaluation/kelmarsh_2024/) and
-[`penmanshiel_2024/`](../outputs/evaluation/penmanshiel_2024/).
+Raw numbers: [`kelmarsh_2024/`](../outputs/benchmark/kelmarsh_2024/) and
+[`penmanshiel_2024/`](../outputs/benchmark/penmanshiel_2024/).
 La Haute Borne, the third new dataset, could not be scored
 ([below](#la-haute-borne-is-not-scored)).
 
@@ -632,7 +632,7 @@ too narrow at all three.*
 
 ### What differs from the Hill of Towie run
 
-The protocol is unchanged: `scripts/evaluate.py` with 240 h of measured
+The protocol is unchanged: `scripts/benchmark_measured_history.py` with 240 h of measured
 history, an origin every 720 h per turbine staggered over the turbines,
 windows with every hour present, 50 samples (temperature 1, top-p 1, seed 0,
 Apple MPS), horizons 24/48/72/168 h from one 168 h forecast, the same four
@@ -656,7 +656,7 @@ baselines fitted on the year before, and 95% block-bootstrap intervals
 | Environment, seed 0 | torch 2.13.0, pandas 3.0.5 | torch 2.15.0, pandas 3.1.2 | as Kelmarsh |
 
 The mean-power changes are from
-[`coverage.json`](../outputs/evaluation/farm_data/coverage.json) (mean of
+[`coverage.json`](../outputs/benchmark/farm_data/coverage.json) (mean of
 the turbines' mean hourly power) and, for Hill of Towie, from the caveats
 above. The
 input differences come from the loaders
@@ -787,9 +787,9 @@ WindFM as a probabilistic forecast (the climatological 90% band is the 5th to
 
 Both farms were run again with sampling seed 1 on the same windows
 (`seed1/` in each folder) and summarised with
-[`scripts/skill_robustness.py`](../scripts/skill_robustness.py) as for Hill
-of Towie: [`kelmarsh_2024/skill_robustness.json`](../outputs/evaluation/kelmarsh_2024/skill_robustness.json),
-[`penmanshiel_2024/skill_robustness.json`](../outputs/evaluation/penmanshiel_2024/skill_robustness.json).
+[`scripts/benchmark_robustness.py`](../scripts/benchmark_robustness.py) as for Hill
+of Towie: [`kelmarsh_2024/skill_robustness.json`](../outputs/benchmark/kelmarsh_2024/skill_robustness.json),
+[`penmanshiel_2024/skill_robustness.json`](../outputs/benchmark/penmanshiel_2024/skill_robustness.json).
 Its per-seed 14-day intervals equal the stored ones (largest difference 0).
 
 - **Seeds matter more here than at Hill of Towie**, as expected with about a
@@ -856,7 +856,7 @@ protocol was run:
   are missing, mostly calm ones. The longest run of consecutive hours is
   196–231 h, shorter than the 240 h of history alone, and none of the 47 grid
   origins has a complete window
-  ([`coverage.json`](../outputs/evaluation/farm_data/coverage.json)).
+  ([`coverage.json`](../outputs/benchmark/farm_data/coverage.json)).
 - **Two of WindFM's six inputs are missing.** The files have no wind
   direction and no outdoor temperature.
 - **A looser protocol would not be comparable.** Shorter histories, allowed
@@ -895,14 +895,14 @@ The details are in [data.md](data.md#la-haute-borne).
 
 The usual reference for wind power one to seven days ahead is physical: a
 numerical weather prediction (NWP) of hub-height wind put through the
-turbine's power curve. [`scripts/evaluate_nwp.py`](../scripts/evaluate_nwp.py)
+turbine's power curve. [`scripts/benchmark_issued_forecast.py`](../scripts/benchmark_issued_forecast.py)
 builds that forecast from ECMWF runs issued before each window's origin and
 scores it on the windows of the measured-history runs above. The app's own
 weather-driven pipeline was also run on both farms
-(`scripts/evaluate_app.py --dataset kelmarsh` or `penmanshiel`).
+(`scripts/benchmark_weather_history.py --dataset kelmarsh` or `penmanshiel`).
 Raw numbers: `nwp_baseline/` and `app_pipeline/` in
-[`kelmarsh_2024/`](../outputs/evaluation/kelmarsh_2024/) and
-[`penmanshiel_2024/`](../outputs/evaluation/penmanshiel_2024/).
+[`kelmarsh_2024/`](../outputs/benchmark/kelmarsh_2024/) and
+[`penmanshiel_2024/`](../outputs/benchmark/penmanshiel_2024/).
 The run selection rule, the curves and the windows were fixed before the
 first score was seen. Two things were added after it: the comparison of
 forecast and archive wind with the nacelle wind, and the archive rows' new
@@ -1003,7 +1003,7 @@ their numbers here differ from the all-window tables above.
 v_hub = v_80 · (h / 80)^α with α = ln(v_80 / v_10) / ln 8 for each hour
 (1/7 where that is undefined). h is each turbine's hub height from the
 dataset's static file: 78.5 m for KWF1, 2, 4 and 5, 68.5 m for KWF3 and 6,
-and 59 m at Penmanshiel (`hub_heights_m` in `evaluate.py`'s registry).
+and 59 m at Penmanshiel (`hub_heights_m` in `benchmark_measured_history.py`'s registry).
 
 **Power curves.** Both are reported.
 - *Library*: the curve the app uses for the model. For the MM92 it is the
@@ -1029,7 +1029,7 @@ Power in MW of each curve:
 | MM82, Penmanshiel 2023 SCADA | 0.050 | 0.320 | 0.794 | 1.367 | 1.791 | 1.950 |
 
 **Archive rows.** The same curves applied to the archive (analysed) wind
-of the forecast hours, from the request `evaluate_app.py` makes, at each
+of the forecast hours, from the request `benchmark_weather_history.py` makes, at each
 turbine's hub height. They use weather of the forecast hours, so they are
 not forecasts.
 
@@ -1038,7 +1038,7 @@ forecast-hour weather (clip only) are read from their result files, not
 re-run. The script recomputes the naive baselines from the hourly tables
 and stops if their per-window errors differ from the stored ones by more
 than 10⁻⁹ MW. The CRPS of the forecast and archive rows is their absolute
-error. Skills and intervals are `evaluate.py`'s (14-day blocks, 2,000
+error. Skills and intervals are `benchmark_measured_history.py`'s (14-day blocks, 2,000
 resamples, bootstrap seed = the run's sampling seed).
 
 **App pipeline.** As at Hill of Towie (240 h of archive-weather history,
@@ -1276,8 +1276,8 @@ Skill of the app without forecast-hour weather. The JSON has more pairs.
   tie with seed 0 and a loss with seed 1 (upper bound −0.002). Pooled over
   both seeds, Penmanshiel's 72 h MAE against the blend becomes a loss with
   an upper bound of −0.000; each seed alone gives a tie
-  ([`kelmarsh_2024/app_pipeline/skill_robustness.json`](../outputs/evaluation/kelmarsh_2024/app_pipeline/skill_robustness.json),
-  [`penmanshiel_2024/app_pipeline/skill_robustness.json`](../outputs/evaluation/penmanshiel_2024/app_pipeline/skill_robustness.json)).
+  ([`kelmarsh_2024/weather_history/skill_robustness.json`](../outputs/benchmark/kelmarsh_2024/weather_history/skill_robustness.json),
+  [`penmanshiel_2024/weather_history/skill_robustness.json`](../outputs/benchmark/penmanshiel_2024/weather_history/skill_robustness.json)).
 - **Against the forecast.** `nwp_baseline/seed1/` repeats the comparison
   against the seed-1 runs. The forecast and archive rows do not depend on
   WindFM's seed. Every MAE and RMSE verdict of WindFM and of the app
@@ -1291,7 +1291,7 @@ Skill of the app without forecast-hour weather. The JSON has more pairs.
 - **Hill of Towie 2020.** Open-Meteo's single-run archive does not have
   the ECMWF IFS runs of 1 January, 1 June and 31 December 2020 at Hill of
   Towie
-  ([`open_meteo_single_runs_2017_2020.json`](../outputs/evaluation/farm_data/open_meteo_single_runs_2017_2020.json));
+  ([`open_meteo_single_runs_2017_2020.json`](../outputs/benchmark/farm_data/open_meteo_single_runs_2017_2020.json));
   in 2024 the first run it has is that of 14 March. The only archived
   forecast found for 2020 is JMA GSM's 10 m wind at lead
   days 1–4 (Previous Runs API). It has no 80 m wind, so hub height would
@@ -1335,13 +1335,13 @@ Skill of the app without forecast-hour weather. The JSON has more pairs.
 ## All farms pooled
 
 The sections above score each farm on its own.
-[`scripts/pooled_evaluation.py`](../scripts/pooled_evaluation.py) reads the
+[`scripts/benchmark_pooled.py`](../scripts/benchmark_pooled.py) reads the
 per-window error sums that those runs stored (no model is run) and pools
 Hill of Towie 2020, Kelmarsh 2024 and Penmanshiel 2024. La Haute Borne, the
 fourth farm, has no scored window
 ([above](#la-haute-borne-is-not-scored)), so the farm counts below are out
 of four with one not scored. Raw numbers:
-[`pooled/results_pooled.json`](../outputs/evaluation/pooled/results_pooled.json).
+[`pooled/results_pooled.json`](../outputs/benchmark/pooled/results_pooled.json).
 The weightings, the bootstrap and the two checks were fixed in the script
 before its first run.
 
@@ -1593,70 +1593,70 @@ The forecast's CRPS is its absolute error.
 # The Zenodo files in data/<farm>/raw/ (python scripts/download_data.py)
 python -m src.data.hot_loader --zips data/hill_of_towie/raw/2020.zip
 python -m src.data.hot_loader --zips data/hill_of_towie/raw/2019.zip --out reference.parquet
-python scripts/evaluate.py --datasets hill_of_towie --n_samples 50 \
+python scripts/benchmark_measured_history.py --datasets hill_of_towie --n_samples 50 \
     --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device mps \
-    --output_dir outputs/evaluation/baselines_hot2020
+    --output_dir outputs/benchmark/baselines_hot2020
 
 # The app's pipeline on the same windows. Needs the results above (default
 # --measured_results); makes one Open-Meteo archive request, cached in
 # data/open_meteo/raw/.
-python scripts/evaluate_app.py --output_dir outputs/evaluation/app_pipeline_hot2020
+python scripts/benchmark_weather_history.py --output_dir outputs/benchmark/weather_history_hot2020
 
 # Second sampling seed for both, and the seed / block-length summary
-python scripts/evaluate.py --datasets hill_of_towie --n_samples 50 \
+python scripts/benchmark_measured_history.py --datasets hill_of_towie --n_samples 50 \
     --pred_horizons 24,48,72,168 --origin_stride 720 --seed 1 --device mps \
-    --output_dir outputs/evaluation/seed_check/measured_seed1
-python scripts/evaluate_app.py --seed 1 --device mps \
-    --output_dir outputs/evaluation/seed_check/app_seed1
-python scripts/skill_robustness.py \
-    --measured outputs/evaluation/baselines_hot2020/results_windfm.json \
-               outputs/evaluation/seed_check/measured_seed1/results_windfm.json \
-    --app outputs/evaluation/app_pipeline_hot2020/results_app_pipeline.json \
-          outputs/evaluation/seed_check/app_seed1/results_app_pipeline.json \
-    --output outputs/evaluation/seed_check/skill_robustness.json
+    --output_dir outputs/benchmark/seed_check/measured_seed1
+python scripts/benchmark_weather_history.py --seed 1 --device mps \
+    --output_dir outputs/benchmark/seed_check/weather_history_seed1
+python scripts/benchmark_robustness.py \
+    --measured outputs/benchmark/baselines_hot2020/results_windfm.json \
+               outputs/benchmark/seed_check/measured_seed1/results_windfm.json \
+    --app outputs/benchmark/weather_history_hot2020/results_weather_history.json \
+          outputs/benchmark/seed_check/weather_history_seed1/results_weather_history.json \
+    --output outputs/benchmark/seed_check/skill_robustness.json
 
 # Kelmarsh and Penmanshiel 2024 (hourly tables: data.md#reproduce), about
 # 10 min per run; then the same four commands with penmanshiel and
-# outputs/evaluation/penmanshiel_2024
-python scripts/evaluate.py --datasets kelmarsh --n_samples 50 \
+# outputs/benchmark/penmanshiel_2024
+python scripts/benchmark_measured_history.py --datasets kelmarsh --n_samples 50 \
     --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device mps \
-    --output_dir outputs/evaluation/kelmarsh_2024
-python scripts/evaluate.py --datasets kelmarsh --n_samples 50 \
+    --output_dir outputs/benchmark/kelmarsh_2024
+python scripts/benchmark_measured_history.py --datasets kelmarsh --n_samples 50 \
     --pred_horizons 24,48,72,168 --origin_stride 720 --seed 1 --device mps \
-    --output_dir outputs/evaluation/kelmarsh_2024/seed1
-python scripts/skill_robustness.py \
-    --measured outputs/evaluation/kelmarsh_2024/results_windfm.json \
-               outputs/evaluation/kelmarsh_2024/seed1/results_windfm.json \
-    --output outputs/evaluation/kelmarsh_2024/skill_robustness.json
-python scripts/evaluation_tables.py outputs/evaluation/kelmarsh_2024/results_windfm.json
+    --output_dir outputs/benchmark/kelmarsh_2024/seed1
+python scripts/benchmark_robustness.py \
+    --measured outputs/benchmark/kelmarsh_2024/results_windfm.json \
+               outputs/benchmark/kelmarsh_2024/seed1/results_windfm.json \
+    --output outputs/benchmark/kelmarsh_2024/skill_robustness.json
+python scripts/benchmark_tables.py outputs/benchmark/kelmarsh_2024/results_windfm.json
 
 # The app pipeline at Kelmarsh (about 11 min per run; Penmanshiel likewise),
 # then the issued-forecast baseline (Open-Meteo Single Runs, cached in
 # data/open_meteo/raw/; 171 and 145 requests on a cold cache, one per
 # second) and the seed summary
-python scripts/evaluate_app.py --dataset kelmarsh \
-    --measured_results outputs/evaluation/kelmarsh_2024/results_windfm.json \
-    --device mps --output_dir outputs/evaluation/kelmarsh_2024/app_pipeline
-python scripts/evaluate_app.py --dataset kelmarsh \
-    --measured_results outputs/evaluation/kelmarsh_2024/seed1/results_windfm.json \
-    --seed 1 --device mps --output_dir outputs/evaluation/kelmarsh_2024/app_pipeline/seed1
-python scripts/evaluate_nwp.py --dataset kelmarsh \
-    --measured_results outputs/evaluation/kelmarsh_2024/results_windfm.json \
-    --app_results outputs/evaluation/kelmarsh_2024/app_pipeline/results_app_pipeline.json \
-    --output_dir outputs/evaluation/kelmarsh_2024/nwp_baseline
-python scripts/evaluate_nwp.py --dataset kelmarsh \
-    --measured_results outputs/evaluation/kelmarsh_2024/seed1/results_windfm.json \
-    --app_results outputs/evaluation/kelmarsh_2024/app_pipeline/seed1/results_app_pipeline.json \
-    --output_dir outputs/evaluation/kelmarsh_2024/nwp_baseline/seed1
-python scripts/skill_robustness.py \
-    --measured outputs/evaluation/kelmarsh_2024/results_windfm.json \
-               outputs/evaluation/kelmarsh_2024/seed1/results_windfm.json \
-    --app outputs/evaluation/kelmarsh_2024/app_pipeline/results_app_pipeline.json \
-          outputs/evaluation/kelmarsh_2024/app_pipeline/seed1/results_app_pipeline.json \
-    --output outputs/evaluation/kelmarsh_2024/app_pipeline/skill_robustness.json
+python scripts/benchmark_weather_history.py --dataset kelmarsh \
+    --measured_results outputs/benchmark/kelmarsh_2024/results_windfm.json \
+    --device mps --output_dir outputs/benchmark/kelmarsh_2024/weather_history
+python scripts/benchmark_weather_history.py --dataset kelmarsh \
+    --measured_results outputs/benchmark/kelmarsh_2024/seed1/results_windfm.json \
+    --seed 1 --device mps --output_dir outputs/benchmark/kelmarsh_2024/weather_history/seed1
+python scripts/benchmark_issued_forecast.py --dataset kelmarsh \
+    --measured_results outputs/benchmark/kelmarsh_2024/results_windfm.json \
+    --app_results outputs/benchmark/kelmarsh_2024/weather_history/results_weather_history.json \
+    --output_dir outputs/benchmark/kelmarsh_2024/nwp_baseline
+python scripts/benchmark_issued_forecast.py --dataset kelmarsh \
+    --measured_results outputs/benchmark/kelmarsh_2024/seed1/results_windfm.json \
+    --app_results outputs/benchmark/kelmarsh_2024/weather_history/seed1/results_weather_history.json \
+    --output_dir outputs/benchmark/kelmarsh_2024/nwp_baseline/seed1
+python scripts/benchmark_robustness.py \
+    --measured outputs/benchmark/kelmarsh_2024/results_windfm.json \
+               outputs/benchmark/kelmarsh_2024/seed1/results_windfm.json \
+    --app outputs/benchmark/kelmarsh_2024/weather_history/results_weather_history.json \
+          outputs/benchmark/kelmarsh_2024/weather_history/seed1/results_weather_history.json \
+    --output outputs/benchmark/kelmarsh_2024/weather_history/skill_robustness.json
 
 # All farms pooled, from the result files above (seeds 0 and 1; no model run)
-python scripts/pooled_evaluation.py --output outputs/evaluation/pooled/results_pooled.json
+python scripts/benchmark_pooled.py --output outputs/benchmark/pooled/results_pooled.json
 ```
 
 `kelmarsh_2024/provenance.json` and `penmanshiel_2024/provenance.json`
@@ -1668,12 +1668,12 @@ result files they describe each record the command that wrote them.
 The three tables per farm of WindFM against the baselines (Hill of Towie
 under [Results](#results), Kelmarsh and Penmanshiel under
 [Two more farms](#two-more-farms-kelmarsh-and-penmanshiel-2024)) are the
-output of `scripts/evaluation_tables.py`; `tests/test_evaluation_tables.py`
+output of `scripts/benchmark_tables.py`; `tests/test_benchmark_tables.py`
 checks that they still match the stored result files. The three tables per
-farm against the issued forecast are printed by `scripts/evaluate_nwp.py`,
-and `tests/test_evaluate_nwp.py` checks them the same way. The pooled tables
-are printed by `scripts/pooled_evaluation.py` and checked by
-`tests/test_pooled_evaluation.py`. `scripts/check_doc_numbers.py` (run by
+farm against the issued forecast are printed by `scripts/benchmark_issued_forecast.py`,
+and `tests/test_benchmark_issued_forecast.py` checks them the same way. The pooled tables
+are printed by `scripts/benchmark_pooled.py` and checked by
+`tests/test_benchmark_pooled.py`. `scripts/check_doc_numbers.py` (run by
 `tests/test_check_doc_numbers.py`) traces every number in the parts of this
 file and of README.md about Kelmarsh, Penmanshiel, La Haute Borne and the
 pooled evaluation to a stored result file, or to a setting of the protocol

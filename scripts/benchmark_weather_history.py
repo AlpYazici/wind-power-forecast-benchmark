@@ -2,15 +2,15 @@
 """
 Backtest the app's own forecast pipeline against measured turbine output.
 
-scripts/evaluate.py gives WindFM the turbine's measured SCADA history. The app
-never sees measured power: src/pipeline/predictor.py builds the history from
+scripts/benchmark_measured_history.py gives WindFM the turbine's measured SCADA history. The app
+never sees measured power: src/benchmark/weather_history.py builds the history from
 Open-Meteo weather, turns hub-height wind into power with the turbine's power
 curve and lets WindFM continue that series. This script runs the app's own
 steps (weather._hourly_to_windfm, predictor.prepare_model_inputs,
 predictor.sample_power, predictor.constrain_samples) for past forecast origins
-on the windows of evaluate.py for one dataset, and scores them against the
+on the windows of benchmark_measured_history.py for one dataset, and scores them against the
 measured output with the same metrics and baselines. The dataset's turbine
-model and site come from evaluate.py's DATASET_REGISTRY; every turbine is
+model and site come from benchmark_measured_history.py's DATASET_REGISTRY; every turbine is
 modelled as that model, with its hub height and power curve from
 data/turbine_specs.json, at the one archive grid cell of the site. Two things
 differ from the live app: the weather comes from the Open-Meteo historical
@@ -26,26 +26,26 @@ Methods (the WindFM point forecast is the median of its samples):
                       weather of the forecast hours.
   windfm_app_n<k>     windfm_app from the first k samples (k = the app's
                       default sample count).
-  windfm_weather      The raw samples, scored as evaluate.py scores WindFM (no
+  windfm_weather      The raw samples, scored as benchmark_measured_history.py scores WindFM (no
                       clipping): like for like with windfm_measured.
   windfm_measured     WindFM on measured history, from the per-window errors of
-                      an evaluate.py run on the same windows (--measured_results).
+                      a benchmark_measured_history.py run on the same windows (--measured_results).
   persistence, climatology, climatology_median, blend
-                      As in evaluate.py (from measured power).
+                      As in benchmark_measured_history.py (from measured power).
   archive_wind_curve  The archive wind of the forecast hours through the power
                       curve, no neural network. NOT A FORECAST: it uses the
                       analysed weather of the forecast hours. It was meant as an
                       upper bound for a forecast driven by weather, but issued
                       forecasts through the same curve, scored by
-                      scripts/evaluate_nwp.py, did better at Kelmarsh and
+                      scripts/benchmark_issued_forecast.py, did better at Kelmarsh and
                       Penmanshiel from 24 to 72 h, so the bound is approximate.
 
-Usage (from the repository root; needs the parquet files of evaluate.py and
+Usage (from the repository root; needs the parquet files of benchmark_measured_history.py and
 its results on the same windows):
-    python scripts/evaluate_app.py --output_dir outputs/evaluation/app_pipeline_hot2020
-    python scripts/evaluate_app.py --dataset kelmarsh \\
-        --measured_results outputs/evaluation/kelmarsh_2024/results_windfm.json \\
-        --output_dir outputs/evaluation/kelmarsh_2024/app_pipeline
+    python scripts/benchmark_weather_history.py --output_dir outputs/benchmark/weather_history_hot2020
+    python scripts/benchmark_weather_history.py --dataset kelmarsh \\
+        --measured_results outputs/benchmark/kelmarsh_2024/results_windfm.json \\
+        --output_dir outputs/benchmark/kelmarsh_2024/weather_history
 """
 
 import argparse
@@ -65,7 +65,7 @@ for p in (PROJECT_ROOT / "scripts", PROJECT_ROOT):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-import evaluate as ev  # noqa: E402  (also puts WindFM/ on sys.path)
+import benchmark_measured_history as ev  # noqa: E402  (also puts WindFM/ on sys.path)
 from src.weather import open_meteo as weather  # noqa: E402
 from src.data.turbine_db import get_turbine  # noqa: E402
 from src.evaluation.baselines import climatology_crps, reference_statistics  # noqa: E402
@@ -73,7 +73,7 @@ from src.evaluation.metrics import (  # noqa: E402
     compute_all_metrics, coverage, crps, mae, pi_width, r_squared, rmse,
 )
 from src.models.windfm_wrapper import WindFMWrapper, select_device  # noqa: E402
-from src.pipeline import predictor as P  # noqa: E402
+from src.benchmark import weather_history as P  # noqa: E402
 
 WEATHER_CACHE_DIR = PROJECT_ROOT / "data" / "open_meteo" / "raw"
 
@@ -174,11 +174,11 @@ def evaluate_app(
     seed: int,
     measured: dict | None = None,
 ) -> tuple[dict, list[dict], dict]:
-    """Score the app pipeline and the baselines on evaluate.py's windows.
+    """Score the app pipeline and the baselines on benchmark_measured_history.py's windows.
 
     *df* and *ref_df* are measured hourly data (evaluation and reference
-    period) as read by evaluate.py. *measured* holds the ``windows`` and
-    ``results`` of an evaluate.py run on the same dataset and windows; its
+    period) as read by benchmark_measured_history.py. *measured* holds the ``windows`` and
+    ``results`` of a benchmark_measured_history.py run on the same dataset and windows; its
     WindFM errors become the ``windfm_measured`` method.
 
     Returns (results by horizon, one record per window, protocol details).
@@ -337,7 +337,7 @@ def evaluate_app(
 
 
 def _attach_measured(records: list[dict], measured: dict, pred_horizons: list[int]) -> dict:
-    """Add the WindFM errors of an evaluate.py run (measured history) to
+    """Add the WindFM errors of a benchmark_measured_history.py run (measured history) to
     *records* as ``windfm_measured``, after checking that the run used the same
     windows and gave the same baseline errors."""
     stored = {(r["turbine"], r["origin"]): r for r in measured["windows"]}
@@ -369,8 +369,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--dataset", type=str, default="hill_of_towie",
                         choices=[k for k, v in ev.DATASET_REGISTRY.items() if "turbine_model" in v])
     parser.add_argument("--measured_results", type=str,
-                        default="outputs/evaluation/baselines_hot2020/results_windfm.json",
-                        help="evaluate.py results on the same windows (WindFM with measured history).")
+                        default="outputs/benchmark/baselines_hot2020/results_windfm.json",
+                        help=("benchmark_measured_history.py results on the same windows "
+                              "(WindFM with measured history)."))
     parser.add_argument("--pred_horizons", type=str, default=",".join(map(str, ev.PRED_HORIZONS)))
     parser.add_argument("--n_samples", type=int, default=50,
                         help="WindFM samples per forecast (as in the measured-history run).")
@@ -423,7 +424,7 @@ def main():
     wall = time.time() - wall_start
 
     payload = {
-        "command": shlex.join(["python", "scripts/evaluate_app.py", *sys.argv[1:]]),
+        "command": shlex.join(["python", "scripts/benchmark_weather_history.py", *sys.argv[1:]]),
         "settings": {
             "dataset": args.dataset,
             "turbine_model": turbine_model,
@@ -468,7 +469,7 @@ def main():
         "protocol": protocol,
         "windows": records,
     }
-    out = output_dir / "results_app_pipeline.json"
+    out = output_dir / "results_weather_history.json"
     out.write_text(json.dumps(payload, indent=2))
     print(f"\nResults saved to {out}  ({wall / 60:.1f} min)")
 
