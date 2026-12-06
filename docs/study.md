@@ -95,6 +95,19 @@ Three more runs use B's chosen configuration:
   derives from it (the wind through the library curve), and the library
   curve replaces the fitted one. Leave one farm out, as for A.
 
+**A finding about the published WindFM code.** Building B showed that the
+published code computes the fine token one way when it samples and another
+way when it trains. When it samples (`decode_s2`), the layer that conditions
+the fine token on the coarse one attends over every position so far through
+a cross-attention whose rotary position embedding is built for a single
+query, so nothing is rotated. In the published training path
+(`WindFM.forward` in training mode) the same layer rotates queries and keys
+by position and masks causally. Unless the published weights were trained
+with other code, their fine-token head is sampled with a computation it was
+not trained with. B is fine-tuned through the computation its sampler uses
+(`src/study/windfm_b.py`); published WindFM is run as published. What the
+mismatch costs the published model was not measured.
+
 **Design C** is a small transformer trained from scratch: the control that
 shows whether what B gains comes from WindFM's pretraining or from using a
 transformer at all. An encoder reads the 240 h of measured SCADA before the
