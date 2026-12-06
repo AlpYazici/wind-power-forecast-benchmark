@@ -6,9 +6,10 @@ The standard reference for day-ahead wind power is a numerical weather
 prediction (NWP) of hub-height wind put through the turbine's power curve.
 This script builds it from forecasts as they were issued and scores it, on the
 same windows and horizons, against WindFM on measured history (a benchmark_measured_history.py
-result file) and, if given, the app pipeline (a benchmark_weather_history.py result file).
-No model is run: the per-window error sums of WindFM, the app and the naive
-baselines are read from those files.
+result file) and, if given, WindFM on a history built from weather (a
+benchmark_weather_history.py result file). No model is run: the per-window
+error sums of WindFM, of WindFM on weather history and of the naive baselines
+are read from those files.
 
 Forecast. For a window whose first forecast hour is O, the newest ECMWF IFS
 HRES run (Open-Meteo Single Runs API, models=ecmwf_ifs) that was initialised
@@ -18,13 +19,13 @@ and covers the window. Windows without such a run are left out of every
 comparison here; no hour is taken from a run issued later or from analysed
 weather.
 
-Hub height. weather._hourly_to_windfm, as in the app: a power law through the
+Hub height. weather._hourly_to_windfm, as in benchmark_weather_history.py: a power law through the
 10 m and 80 m wind, evaluated at each turbine's hub height (hub_heights_m in
 benchmark_measured_history.py's DATASET_REGISTRY).
 
 Power curves.
-  library    the turbine model's curve in data/turbine_specs.json, the one the
-             app uses (src/data/turbine_db.py).
+  library    the turbine model's curve in data/turbine_specs.json, the one
+             benchmark_weather_history.py uses (src/data/turbine_db.py).
   empirical  the method of bins of scripts/fit_power_curve.py (0.5 m/s bins of
              at least 30 records, curve ends before the first sparser bin, last
              point held to cut-out, records below 0.75 m/s left out) applied to
@@ -112,7 +113,7 @@ def run_path(lat: float, lon: float, init: pd.Timestamp, cache_dir: Path) -> Pat
 
 def fetch_run(lat: float, lon: float, init: pd.Timestamp, cache_dir: Path) -> dict:
     """One ECMWF IFS HRES run at (lat, lon) from the Single Runs API with the
-    app's hourly variables, cached as JSON in *cache_dir*.
+    weather client's hourly variables, cached as JSON in *cache_dir*.
 
     A run the archive does not hold is cached as Open-Meteo's error answer.
     Any other failure, the rate limit (HTTP 429) included, raises without

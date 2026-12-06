@@ -52,7 +52,8 @@ BLOCK_DAYS = [14, 28, 42]
 
 # (label, model source, model key, reference source, reference key, kinds)
 # source "measured": benchmark_measured_history.py file (WindFM on measured history);
-# source "app": benchmark_weather_history.py file (the app's weather-driven pipeline).
+# source "app": benchmark_weather_history.py file (WindFM on a history built from weather;
+# "app" is the name its files record, from the removed web app that made this forecast).
 POINT = (("mae", "abs_err_sum", False), ("rmse", "sq_err_sum", True))
 CRPS = (("crps", "crps_sum", False),)
 COMPARISONS = (

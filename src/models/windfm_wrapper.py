@@ -27,7 +27,7 @@ from model.windfm import WindFM, WindFMTokenizer, WindFMPredictor  # noqa: E402
 _DEFAULT_MODEL_PATH = _PROJECT_ROOT / "models" / "windfm"
 _DEFAULT_TOKENIZER_PATH = _PROJECT_ROOT / "models" / "windfm-tokenizer"
 
-# WindFMPredictor settings of the app and the evaluation: WindFM reads at most
+# WindFMPredictor settings of the benchmark and the study: WindFM reads at most
 # MAX_CONTEXT hours (its context window), and every input feature, after
 # normalisation by its own context mean and standard deviation, is clipped to
 # +/- CLIP standard deviations.
@@ -66,10 +66,7 @@ class WindFMWrapper:
     # ------------------------------------------------------------------
     # Inference (batched sampling to avoid OOM)
     # ------------------------------------------------------------------
-    # Max samples per forward pass. For a 168-hour forecast with ~250 hours of
-    # context on an M5 Pro (MPS), 50 samples took ~21 s in passes of 10 and
-    # ~14 s in one pass of 50 (~2.1 GB MPS driver memory); passes of 100 were
-    # no faster per sample and used ~4.2 GB.
+    # Max samples per forward pass (see predict).
     _SAMPLES_PER_BATCH = 50
 
     def predict(

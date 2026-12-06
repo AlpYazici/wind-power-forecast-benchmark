@@ -61,7 +61,7 @@ STOP_FLAGS = [
     "wtc_ScTurSto_timeon", "wtc_ScGrdSto_timeon",
     "wtc_ScEnvSto_timeon", "wtc_ScComSto_timeon",
 ]
-# Curve the app used for this turbine before this script existed:
+# Generic curve this repository used for this turbine before this script existed:
 # P = rated * ((v - 4) / (12 - 4))^3 between 4 and 12 m/s, rated to 25 m/s.
 GENERIC = {"cut_in": 4.0, "rated_speed": 12.0, "cut_out": 25.0}
 
@@ -118,7 +118,8 @@ def bin_curve(rec: pd.DataFrame) -> list[dict]:
 
 
 def app_curve(bins: list[dict]) -> tuple[np.ndarray, np.ndarray]:
-    """Curve as stored for the app: (bin mean speed, bin mean power), negatives set to 0."""
+    """Curve as stored in data/turbine_specs.json: (bin mean speed, bin mean power), negatives
+    set to 0. The name is the key of the stored fit, from the removed web app."""
     ws = np.array([b["ws_mean"] for b in bins])
     pw = np.clip([b["power_mean_kw"] for b in bins], 0.0, None)
     return np.round(ws, 2), np.round(pw, 1)

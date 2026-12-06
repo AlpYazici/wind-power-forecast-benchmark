@@ -4,7 +4,7 @@ validation years only (2017-2023; no test or confirmation hour is read).
 
 1. Power against analysed wind, per turbine and year. Each turbine's
    reference curve is its mean power in 0.5 m/s bins of the analysis
-   hub-height wind (the app's power law, weather._hourly_to_windfm) over its
+   hub-height wind (the power law of weather._hourly_to_windfm) over its
    operating hours of 2017-2021; at Hill of Towie only hours before the
    turbine's AeroUp works. For every year, ratio = sum of measured power /
    sum of the reference curve at the analysed wind, over operating hours;
@@ -55,8 +55,8 @@ HOT_RATED_KW = 2300
 
 
 def hub_weather(analysis: pd.DataFrame, hub: float) -> pd.DataFrame:
-    """Analysis wind speed and direction at *hub* m, by the app's method
-    (weather._hourly_to_windfm: power law through 10 and 80 m)."""
+    """Analysis wind speed and direction at *hub* m, by
+    weather._hourly_to_windfm (power law through 10 and 80 m)."""
     hub_df = weather._hourly_to_windfm({"hourly": analysis}, hub)
     return hub_df[["time", "wind_speed", "wind_direction"]].rename(
         columns={"wind_speed": "wind_hub", "wind_direction": "direction_hub"})

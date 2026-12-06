@@ -8,7 +8,8 @@ Penmanshiel 2024 (no model is run; La Haute Borne has no scored window) and
 writes, for sampling seeds 0 and 1:
 
   - MAE and RMSE as a share of rated power per farm and pooled, for WindFM on
-    measured history, the app pipeline (clip only) and the naive baselines;
+    measured history, WindFM on a history built from weather (clipped only)
+    and the naive baselines;
   - WindFM's skill against each baseline per farm (as stored) and pooled,
     with 95% intervals from a block bootstrap that resamples the 14-day
     blocks of each farm separately;

@@ -1,12 +1,13 @@
-"""The forecast steps of the WindSight app, as backtested by scripts/benchmark_weather_history.py.
+"""WindFM on a history built from weather, the forecast scored by
+scripts/benchmark_weather_history.py.
 
-The app built a turbine's history from Open-Meteo weather (hub-height wind
-through the turbine's power curve), let WindFM sample continuations of it and
-clipped each sample to the turbine's limits. The app itself is no longer in
-the repository. Its steps stay because the earlier evaluation scores them
-(docs/benchmark.md, "The app's own pipeline against measured output") and the
-study's protocol builds the history of its app-eligible variants as
-prepare_model_inputs does.
+The history of a turbine is Open-Meteo weather with power from the turbine's
+power curve at the hub-height wind; WindFM samples continuations of it, and
+each sample is clipped to the turbine's limits. This was the forecast of
+WindSight's web app, since removed. The benchmark scores it
+(docs/benchmark.md, "WindFM on a history built from weather"), and the
+study's protocol builds the history of its variants without site
+measurements as prepare_model_inputs does.
 """
 
 from __future__ import annotations
@@ -27,8 +28,8 @@ logger = logging.getLogger(__name__)
 # Constants
 # ---------------------------------------------------------------------------
 FORECAST_HOURS = 168  # 7 days
-# Sampled futures per forecast in the app; scripts/benchmark_weather_history.py scores the
-# first SAMPLE_COUNT of its samples as the app's forecast.
+# Samples per forecast of the removed web app; scripts/benchmark_weather_history.py
+# also scores the first SAMPLE_COUNT samples of each window.
 SAMPLE_COUNT = 30
 TEMPERATURE = 1.0
 TOP_P = 1.0
@@ -91,7 +92,7 @@ def _generate_forecast_timestamps(
 
 
 # ---------------------------------------------------------------------------
-# Pipeline steps (scored by scripts/benchmark_weather_history.py)
+# Model inputs, sampling, constraints (scored by scripts/benchmark_weather_history.py)
 # ---------------------------------------------------------------------------
 def prepare_model_inputs(
     weather_df: pd.DataFrame,
@@ -106,7 +107,6 @@ def prepare_model_inputs(
     applied to the forecast-hour wind. Missing weather is forward- and then
     back-filled.
     """
-    # ---- 3. Split into history / forecast -----------------------------------
     history, forecast = _split_history_forecast(weather_df, now)
 
     if history.empty:
@@ -136,11 +136,10 @@ def prepare_model_inputs(
     # Trim forecast to exactly FORECAST_HOURS
     forecast = forecast.iloc[:FORECAST_HOURS].copy()
 
-    # ---- 4 & 5. Synthetic power for history ---------------------------------
     history = _fill_synthetic_power(history, turbine_model)
 
-    # ---- 6. Synthetic power for forecast (initial estimate) -----------------
-    # For any NaN weather columns in the forecast, forward-fill from history
+    # Missing forecast-hour weather is filled forward from the history, then
+    # the forecast hours get power from the power curve too
     full_df = pd.concat([history, forecast], ignore_index=True)
     full_df[WINDFM_FEATURES] = full_df[WINDFM_FEATURES].ffill()
     full_df[WINDFM_FEATURES] = full_df[WINDFM_FEATURES].bfill()
@@ -179,7 +178,7 @@ def sample_power(
         len(context_df), len(y_timestamps), sample_count,
     )
 
-    # The predictor expects a DataFrame with the 6 feature columns (no NaNs)
+    # WindFM expects the 6 feature columns without NaNs
     input_df = context_df[WINDFM_FEATURES].copy()
 
     # Verify no NaNs remain

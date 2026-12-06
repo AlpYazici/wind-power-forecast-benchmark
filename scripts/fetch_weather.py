@@ -164,7 +164,7 @@ def run_summary(selected: pd.DataFrame, runs: dict) -> dict:
 def comparison_rows(farm: str, selected: pd.DataFrame, runs: dict, analysis: dict) -> pd.DataFrame:
     """Issued forecast and analysis at the same valid times: the forecast hours
     of every origin with a run, with the lead day and the hub-height wind of
-    weather._hourly_to_windfm (the app's method) as an extra variable."""
+    weather._hourly_to_windfm as an extra variable."""
     a_frame = study.weather_frame(analysis).set_index("time")
     a_hub = {}
     frames = []

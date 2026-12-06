@@ -1,6 +1,7 @@
-"""The app-pipeline backtest (scripts/benchmark_weather_history.py) runs the app's own
-weather-to-forecast steps for past forecast origins and scores them on the
-windows and baselines of scripts/benchmark_measured_history.py. A tiny synthetic response in the
+"""The benchmark of WindFM on a history built from weather
+(scripts/benchmark_weather_history.py) runs the weather-to-forecast steps for
+past forecast origins and scores them on the windows and baselines of
+scripts/benchmark_measured_history.py. A tiny synthetic response in the
 Open-Meteo archive format (tests/fixtures/open_meteo_archive_tiny.json) stands
 in for the cached download, the network is blocked and WindFM is replaced by a
 fake, so neither the network nor the weights are used."""
@@ -79,7 +80,7 @@ def _run(measured=None):
     with tempfile.TemporaryDirectory() as tmp:
         weather_df, _, _ = _cached_weather(Path(tmp))
     fake = FakeWrapper()
-    results, records, protocol = EA.evaluate_app(
+    results, records, protocol = EA.evaluate_weather_history(
         df, ref, weather_df, fake, TURBINE, HORIZONS, N_SAMPLES, APP_SAMPLES,
         LOOKBACK, STRIDE, 0, measured,
     )
@@ -110,15 +111,15 @@ class TestWeatherCache:
     def test_missing_cache_is_downloaded_once_and_saved(self):
         data = json.loads(FIXTURE.read_text())
         with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(EA.weather, "_fetch_historical_cached", return_value=data) as fetch:
+                mock.patch.object(EA.weather, "fetch_archive", return_value=data) as fetch:
             first, _, path = EA.load_archive_weather(LAT, LON, START, END, 59.0, Path(tmp))
             second, _, _ = EA.load_archive_weather(LAT, LON, START, END, 59.0, Path(tmp))
             assert path.exists()
-        fetch.assert_called_once_with(LAT, LON, START, END, 0)
+        fetch.assert_called_once_with(LAT, LON, START, END)
         pd.testing.assert_frame_equal(first, second)
 
 
-class TestAppBacktest:
+class TestWeatherHistoryBenchmark:
     def test_windows_are_those_of_evaluate(self):
         df, _, _, _, records, protocol = _run()
         t0 = df["time"].min()
@@ -207,7 +208,7 @@ class TestMeasuredHistoryResults:
         m = results["24"]["methods"]["windfm_measured"]
         assert m["mae"] == 0.123
         skill = results["24"]["skill"]["windfm_weather"]["windfm_measured"]
-        # the fake measured errors are half the app's, so the app's MAE skill is -1
+        # the fake measured errors are half windfm_app's, so its MAE skill is -1
         np.testing.assert_allclose(results["24"]["skill"]["windfm_app"]["windfm_measured"]["mae"]["skill"], -1.0)
         assert set(skill) == {"mae", "rmse", "crps"}
 

@@ -1,35 +1,41 @@
 #!/usr/bin/env python3
 """
-Backtest the app's own forecast pipeline against measured turbine output.
+Benchmark WindFM on a history built from weather against measured turbine output.
 
-scripts/benchmark_measured_history.py gives WindFM the turbine's measured SCADA history. The app
-never sees measured power: src/benchmark/weather_history.py builds the history from
-Open-Meteo weather, turns hub-height wind into power with the turbine's power
-curve and lets WindFM continue that series. This script runs the app's own
-steps (weather._hourly_to_windfm, predictor.prepare_model_inputs,
-predictor.sample_power, predictor.constrain_samples) for past forecast origins
-on the windows of benchmark_measured_history.py for one dataset, and scores them against the
-measured output with the same metrics and baselines. The dataset's turbine
-model and site come from benchmark_measured_history.py's DATASET_REGISTRY; every turbine is
-modelled as that model, with its hub height and power curve from
-data/turbine_specs.json, at the one archive grid cell of the site. Two things
-differ from the live app: the weather comes from the Open-Meteo historical
-archive instead of the forecast API, and the history is exactly --lookback
-hours (the live app uses 240-263 h).
+scripts/benchmark_measured_history.py gives WindFM the turbine's measured SCADA
+history. Here WindFM never sees measured power: src/benchmark/weather_history.py
+builds the history from Open-Meteo weather, turns hub-height wind into power
+with the turbine's power curve and lets WindFM continue that series (the
+forecast of WindSight's removed web app). This script runs those steps
+(weather._hourly_to_windfm, weather_history.prepare_model_inputs,
+weather_history.sample_power, weather_history.constrain_samples) for past
+forecast origins on the windows of benchmark_measured_history.py for one
+dataset, and scores them against the measured output with the same metrics and
+baselines. The dataset's turbine model and site come from
+benchmark_measured_history.py's DATASET_REGISTRY; every turbine is modelled as
+that model, with its hub height and power curve from data/turbine_specs.json,
+at the one archive grid cell of the site. The weather is the Open-Meteo
+historical archive (an analysis, not a forecast), and the history is exactly
+--lookback hours.
+
+The method keys windfm_app* and the option --app_samples keep the "app" of
+that web app; they are the names recorded in the stored result files.
 
 Methods (the WindFM point forecast is the median of its samples):
-  windfm_app          The app as coded: every sample clipped to [0, rated] and
-                      set to 0 where the forecast-hour wind is below cut-in or
-                      above cut-out. Here that wind is the archive wind, which
-                      the live app only has as a forecast.
+  windfm_app          Every sample clipped to [0, rated] and set to 0 where the
+                      forecast-hour wind is below cut-in or above cut-out. Here
+                      that wind is the archive wind, which a real forecast only
+                      has as a forecast, so this method is optimistic.
   windfm_app_clip     The same samples, only clipped to [0, rated]: uses no
                       weather of the forecast hours.
-  windfm_app_n<k>     windfm_app from the first k samples (k = the app's
-                      default sample count).
-  windfm_weather      The raw samples, scored as benchmark_measured_history.py scores WindFM (no
-                      clipping): like for like with windfm_measured.
+  windfm_app_n<k>     windfm_app from the first k samples (k = SAMPLE_COUNT,
+                      the web app's sample count).
+  windfm_weather      The raw samples, scored as benchmark_measured_history.py
+                      scores WindFM (no clipping): like for like with
+                      windfm_measured.
   windfm_measured     WindFM on measured history, from the per-window errors of
-                      a benchmark_measured_history.py run on the same windows (--measured_results).
+                      a benchmark_measured_history.py run on the same windows
+                      (--measured_results).
   persistence, climatology, climatology_median, blend
                       As in benchmark_measured_history.py (from measured power).
   archive_wind_curve  The archive wind of the forecast hours through the power
@@ -40,8 +46,8 @@ Methods (the WindFM point forecast is the median of its samples):
                       scripts/benchmark_issued_forecast.py, did better at Kelmarsh and
                       Penmanshiel from 24 to 72 h, so the bound is approximate.
 
-Usage (from the repository root; needs the parquet files of benchmark_measured_history.py and
-its results on the same windows):
+Usage (from the repository root; needs the parquet files of
+benchmark_measured_history.py and its results on the same windows):
     python scripts/benchmark_weather_history.py --output_dir outputs/benchmark/weather_history_hot2020
     python scripts/benchmark_weather_history.py --dataset kelmarsh \\
         --measured_results outputs/benchmark/kelmarsh_2024/results_windfm.json \\
@@ -107,17 +113,17 @@ def load_archive_weather(
     cache_dir: Path,
 ) -> tuple[pd.DataFrame, dict, Path]:
     """Hourly Open-Meteo archive weather for start_date..end_date (UTC,
-    inclusive) in the app's WindFM format (weather._hourly_to_windfm).
+    inclusive) in WindFM's format (weather._hourly_to_windfm).
 
-    The raw response is cached as JSON in *cache_dir*. The request is the app's
-    own (weather._fetch_historical_cached), one call for the whole period, and
-    is made only when the cache file is missing.
+    The raw response is cached as JSON in *cache_dir*. The request
+    (weather.fetch_archive) is one call for the whole period, made only when
+    the cache file is missing.
 
     Returns (weather rows, raw response, cache file path).
     """
     path = Path(cache_dir) / f"archive_{lat}_{lon}_{start_date}_{end_date}.json"
     if not path.exists():
-        data = weather._fetch_historical_cached(lat, lon, start_date, end_date, 0)
+        data = weather.fetch_archive(lat, lon, start_date, end_date)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data))
     data = json.loads(path.read_text())
@@ -125,10 +131,10 @@ def load_archive_weather(
 
 
 # ---------------------------------------------------------------------------
-# One forecast of the app
+# One forecast
 # ---------------------------------------------------------------------------
 
-def app_window(
+def weather_history_window(
     weather_df: pd.DataFrame,
     origin: pd.Timestamp,
     lookback: int,
@@ -136,8 +142,8 @@ def app_window(
     n_samples: int,
     turbine_model: str,
 ) -> tuple[pd.DataFrame, np.ndarray]:
-    """The app's forecast for the first forecast hour *origin*, made from the
-    *lookback* weather hours before it.
+    """WindFM's forecast from a weather history for the first forecast hour
+    *origin*, made from the *lookback* weather hours before it.
 
     Returns (the FORECAST_HOURS weather rows from *origin*, whose ``power`` is
     the power curve of their wind; raw WindFM samples in MW, shape
@@ -160,7 +166,7 @@ def app_window(
 # Evaluation
 # ---------------------------------------------------------------------------
 
-def evaluate_app(
+def evaluate_weather_history(
     df: pd.DataFrame,
     ref_df: pd.DataFrame,
     weather_df: pd.DataFrame,
@@ -174,7 +180,8 @@ def evaluate_app(
     seed: int,
     measured: dict | None = None,
 ) -> tuple[dict, list[dict], dict]:
-    """Score the app pipeline and the baselines on benchmark_measured_history.py's windows.
+    """Score WindFM on a weather history and the baselines on
+    benchmark_measured_history.py's windows.
 
     *df* and *ref_df* are measured hourly data (evaluation and reference
     period) as read by benchmark_measured_history.py. *measured* holds the ``windows`` and
@@ -183,7 +190,7 @@ def evaluate_app(
 
     Returns (results by horizon, one record per window, protocol details).
     """
-    max_h = P.FORECAST_HOURS  # the app always forecasts this far
+    max_h = P.FORECAST_HOURS  # every window is forecast this far
     if max(pred_horizons) > max_h or app_samples > n_samples:
         raise ValueError("horizons must be <= FORECAST_HOURS and app_samples <= n_samples")
     rated_mw = get_turbine(turbine_model).rated_power_kw / 1000.0
@@ -210,7 +217,8 @@ def evaluate_app(
             if origin <= ref_end:
                 raise ValueError(f"Reference data reaches {ref_end}, not before forecast origin {origin}")
 
-            forecast, raw = app_window(weather_df, origin, lookback, wrapper, n_samples, turbine_model)
+            forecast, raw = weather_history_window(weather_df, origin, lookback, wrapper, n_samples,
+                                                   turbine_model)
             app = P.constrain_samples(
                 raw * 1000.0, forecast["wind_speed"].to_numpy(), turbine_model
             ) / 1000.0
@@ -363,7 +371,7 @@ def _attach_measured(records: list[dict], measured: dict, pred_horizons: list[in
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Backtest the app's weather-driven WindFM pipeline on one wind farm.",
+        description="Benchmark WindFM on a history built from weather at one wind farm.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument("--dataset", type=str, default="hill_of_towie",
@@ -376,7 +384,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--n_samples", type=int, default=50,
                         help="WindFM samples per forecast (as in the measured-history run).")
     parser.add_argument("--app_samples", type=int, default=P.SAMPLE_COUNT,
-                        help="Also score the first this many samples (the app's default count).")
+                        help="Also score the first this many samples (the web app's count).")
     parser.add_argument("--lookback", type=int, default=ev.LOOKBACK_HOURS)
     parser.add_argument("--origin_stride", type=int, default=ev.ORIGIN_STRIDE_HOURS)
     parser.add_argument("--seed", type=int, default=0)
@@ -417,7 +425,7 @@ def main():
 
     wrapper = WindFMWrapper(device=device)
     wall_start = time.time()
-    results, records, protocol = evaluate_app(
+    results, records, protocol = evaluate_weather_history(
         df, ref_df, weather_df, wrapper, turbine_model, pred_horizons, args.n_samples,
         args.app_samples, args.lookback, args.origin_stride, args.seed, measured,
     )

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Evaluation runner for the WindSight project.
+Benchmark of the published WindFM on measured history.
 
 Evaluates the pre-trained WindFM model across multiple datasets
 and prediction horizons, producing deterministic + probabilistic metrics, and
@@ -16,7 +16,7 @@ these hours have the same distribution as an h-hour run). Skill confidence inter
 bootstrap over BOOTSTRAP_BLOCK_HOURS blocks of forecast origins.
 
 Usage examples:
-    # Pre-trained WindFM on Hill of Towie 2020 (README, Reproducing the evaluation)
+    # Pre-trained WindFM on Hill of Towie 2020 (README, Reproduce the benchmark)
     python3 scripts/benchmark_measured_history.py --datasets hill_of_towie --n_samples 50 \
         --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device mps \
         --output_dir outputs/benchmark/baselines_hot2020
@@ -79,7 +79,7 @@ from src.evaluation.baselines import (  # noqa: E402
 #   origin; climatology and blend baselines are fitted on it.
 # turbine_model, site_lat_lon: the turbine model in data/turbine_specs.json and
 #   the mean of the evaluated turbines' coordinates; used by the weather-driven
-#   backtests (scripts/benchmark_weather_history.py, scripts/benchmark_issued_forecast.py).
+#   benchmarks (scripts/benchmark_weather_history.py, scripts/benchmark_issued_forecast.py).
 # hub_heights_m: each turbine's hub height from the dataset's static file
 #   (scripts/benchmark_issued_forecast.py).
 DATASET_REGISTRY = {

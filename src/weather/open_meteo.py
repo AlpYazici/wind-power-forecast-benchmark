@@ -1,26 +1,22 @@
 """
-Open-Meteo Weather API Client — hub-height weather in WindFM's format.
+Open-Meteo weather client: hub-height weather in WindFM's format.
 
 Converts Open-Meteo hourly answers (archive, analysis or issued runs) to the
 WindFM 6-feature format, with hub-height wind extrapolation and air density
-calculation (_hourly_to_windfm), and fetches the historical archive that the
-app-pipeline backtest (scripts/benchmark_weather_history.py) reads.
+calculation (_hourly_to_windfm), and fetches the archive weather that
+scripts/benchmark_weather_history.py reads (fetch_archive).
 
 Endpoint (no API key required):
 - Historical: https://archive-api.open-meteo.com/v1/archive
 """
 
 import math
-import logging
-from functools import lru_cache
 
 import numpy as np
 import pandas as pd
 import requests
 
 from src.data.scada import R_D
-
-logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -37,11 +33,6 @@ H_REF_HIGH = 80.0
 
 # API base URLs
 URL_HISTORICAL = "https://archive-api.open-meteo.com/v1/archive"
-
-# Cache: LRU with max 64 entries. The _bucket argument of
-# _fetch_historical_cached is part of the cache key; scripts/benchmark_weather_history.py
-# passes 0.
-_CACHE_MAXSIZE = 64
 
 
 # ---------------------------------------------------------------------------
@@ -116,16 +107,15 @@ def air_density(pressure_hpa: np.ndarray, temperature_c: np.ndarray) -> np.ndarr
 # ---------------------------------------------------------------------------
 # Historical weather
 # ---------------------------------------------------------------------------
-@lru_cache(maxsize=_CACHE_MAXSIZE)
-def _fetch_historical_cached(
+def fetch_archive(
     latitude: float,
     longitude: float,
     start_date: str,
     end_date: str,
-    _bucket: int,
 ) -> dict:
-    """Cached wrapper around the Open-Meteo Historical API (the archive weather
-    of the app-pipeline backtest, scripts/benchmark_weather_history.py)."""
+    """The Open-Meteo Historical API's hourly answer for start_date..end_date
+    (the archive weather of scripts/benchmark_weather_history.py, which caches
+    it on disk)."""
     params = {
         "latitude": latitude,
         "longitude": longitude,

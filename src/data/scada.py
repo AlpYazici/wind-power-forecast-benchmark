@@ -6,7 +6,7 @@ power (MW), density (kg/m3), temperature (K) and pressure (Pa).
 
 This module is also the one home of WINDFM_FEATURES (WindFM's input column
 order), R_D and pressure_from_elevation, which the other loaders, the
-weather client and the app pipeline import from here.
+weather client and src/benchmark/weather_history.py import from here.
 """
 
 import numpy as np

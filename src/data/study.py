@@ -208,7 +208,7 @@ def read_windows() -> pd.DataFrame:
 WEATHER_MODEL = "ecmwf_ifs"  # ECMWF IFS HRES 9 km, pinned: best_match switches models
 # Hourly variables of both sources; ten, so each request counts once against
 # Open-Meteo's limits. The 10 and 80 m pairs are what weather._hourly_to_windfm
-# uses for the app's hub-height wind.
+# uses for the hub-height wind.
 WEATHER_VARIABLES = [
     "wind_speed_10m", "wind_speed_80m", "wind_speed_100m", "wind_speed_120m",
     "wind_direction_10m", "wind_direction_80m", "wind_direction_120m",
