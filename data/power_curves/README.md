@@ -67,8 +67,8 @@ GW121/2500 or Sinovel SL1500/82.
   anemometer read at least 0.75 m/s. Negative bin means are set to 0.
 - Limits: wind speed is the nacelle anemometer behind the rotor, with no
   transfer function and no air-density normalisation, so the curve is specific
-  to this site and sensor. The app feeds it Open-Meteo hub-height wind, which is
-  a different quantity. The bin-averaged power peaks at 2295 kW, so
+  to this site and sensor. The app pipeline and the study's weather-driven
+  baselines feed it Open-Meteo hub-height wind, which is a different quantity. The bin-averaged power peaks at 2295 kW, so
   `rated_speed_ms` (first point with at least 99% of rated) is 14.99 m/s. Above
   22 m/s there are too few records; the last point (2111 kW at 21.97 m/s) is
   held to the 25 m/s cut-out.

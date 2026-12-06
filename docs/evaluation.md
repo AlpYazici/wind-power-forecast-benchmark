@@ -13,6 +13,13 @@ and RMSE at every horizon
 [All farms pooled](#all-farms-pooled) combines the three farms; a fourth,
 La Haute Borne, could not be scored.
 
+*The app* on this page is WindSight's former web app, which forecast a
+turbine's power at any location from Open-Meteo weather. It has since been
+removed from the repository; its forecast steps stay in
+`src/pipeline/predictor.py`, so the backtest of
+[The app's own pipeline](#the-apps-own-pipeline-against-measured-output) can
+be rerun.
+
 ## Result
 
 - **Persistence:** WindFM beats it at every horizon. At 24 h WindFM's MAE is
