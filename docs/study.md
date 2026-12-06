@@ -95,11 +95,37 @@ Three more runs use B's chosen configuration:
   derives from it (the wind through the library curve), and the library
   curve replaces the fitted one. Leave one farm out, as for A.
 
+**Design C** is a small transformer trained from scratch: the control that
+shows whether what B gains comes from WindFM's pretraining or from using a
+transformer at all. An encoder reads the 240 h of measured SCADA before the
+origin in patches of six hours (power, wind speed, direction, density,
+temperature, pressure and the hour of day). Each of the 168 forecast hours
+is one query carrying the weather of that hour (A's weather inputs: the
+weather through the fitted curve, hub-height wind, direction, shear and
+density, plus the hour of day and the time of year); the queries attend to
+each other and to the encoded history. Like B, C does not know which
+turbine it is. It forecasts a correction to the weather through the fitted
+curve: 19 quantiles of measured power minus the curve, added to the curve,
+sorted where they cross and clipped to [0, rated power]. It is trained with
+the pinball loss for a fixed number of epochs from a random start, in three
+sizes. Three more runs use C's chosen configuration:
+
+- **C with shuffled history** gets, for every window, the measured history
+  of another window of the same farm, with its own weather: what the trained
+  model loses when its history is wrong. There is no C trained without
+  history, so this is not the same question as A without history.
+- **C with shuffled forecast** gets the weather of another window of the
+  same farm (and with it the curve it corrects), with its own history.
+- **C app-eligible** is C without SCADA, built like B's: its history is the
+  weather of the 240 h before the origin with the library curve's power, and
+  it corrects the library curve instead of the fitted one. Leave one farm
+  out.
+
 ## Validation results (2023)
 
 **Read these as optimistic.** The models and the two curves were given the
 analysed weather of every forecast hour, which no forecaster has in advance.
-The validation year was used only to choose among A's and among B's three
+The validation year was used only to choose among each design's three
 configurations.
 
 <!-- check_doc_numbers: start -->
@@ -180,6 +206,47 @@ configurations.
   and ties at Penmanshiel. Its probabilistic score,
   13.5%, beats the library curve's 14.9%. It loses to A's app-eligible
   variant (−0.250, −0.295 to −0.209).
+- **C against the fitted curve and A.** C's day-ahead MAE was 9.1% of rated
+  power (farm average), against 10.8% for the weather through the fitted
+  curve and 8.8% for A: it beats the curve (+0.157, +0.137 to +0.178) and
+  loses to A (−0.038, −0.057 to −0.018). By farm it loses to A at Penmanshiel
+  (−0.065) and ties at Hill of Towie (−0.029) and Kelmarsh (−0.016). Its
+  probabilistic score, 6.9%, beats the curve's 10.8% and loses to A's 6.6%
+  (−0.036, −0.051 to −0.020).
+- **C beats B.** B's day-ahead MAE skill against C is −0.213 (−0.265 to
+  −0.161), and B loses to C at every horizon, on MAE and on the
+  probabilistic score. On these windows the pretrained WindFM, fine-tuned,
+  did worse than a transformer of 52,275 parameters trained from scratch on
+  much the same information.
+- **C's error does not grow with lead time**: 9.1% at 24 h and 9.2% at
+  168 h, flat like A's.
+- **C follows the forecast, and its history helps a little.** Given the
+  weather of another window, C's day-ahead MAE rose to 30.3%; given the
+  history of another window, to 9.4%, a skill of +0.032 (+0.019 to +0.047)
+  for C with its own history.
+- **The largest C overfits.** C3's loss on the validation windows was lowest
+  after its first epoch and rose over the next nine while its training loss
+  kept falling (table below). C1's and C2's validation losses moved little
+  after the first epochs. Every configuration was trained for its fixed 10
+  epochs; 2023 chose only among the three.
+- **C's bands are close to their levels at the top, narrower than A's, and
+  do not widen with lead.** On day 1, 93.8% of the measured hours lay at or
+  below C's 95% quantile and 72.9% at or below its 75% quantile. Its 5–95%
+  band was 32.5% of rated power wide on day 1 and 32.7% on day 7, against
+  A's 43.2%.
+- **Curtailment at Hill of Towie.** In the first quarter of 2023 C's
+  day-ahead MAE there was 14.7%, close to A's 14.5%, and its median was on
+  average 3.4 points too high, against A's 5.9. Given the history of another
+  window it was 5.0 points too high: C's own history corrects part of the
+  curtailment's bias.
+- **The app-eligible variant**, leave one farm out, had a day-ahead MAE of
+  15.3% against 14.9% for the weather through the library curve: a tie
+  (−0.024, −0.055 to +0.006). It beats the library curve at Kelmarsh
+  (+0.080) and Penmanshiel (+0.031) and loses at Hill of Towie (−0.246),
+  whose library curve is a fit to that farm's SCADA. Its probabilistic
+  score, 12.1%, beats the library curve's 14.9%. It loses to A's
+  app-eligible variant (−0.212, −0.257 to −0.169) and ties with B's (B's
+  against C's: −0.031, −0.066 to +0.004).
 
 ### Windows
 
@@ -225,6 +292,34 @@ the lowest, B3's, did not give the lowest validation error.
 | B2 | 0.0001 | 4 | 4,068 | 26 min | 3.17 | 11.02% |
 | B3 | 0.0003 | 4 | 4,068 | 28 min | 2.84 | 11.41% |
 
+### Design C's configurations
+
+Listed in `scripts/study_design_c.py` before any was validated; the other
+settings are in the script. Each was trained from a random start for 10
+epochs on all the training windows, on the CPU. C1 was chosen: its
+farm-averaged day-ahead MAE was 9.082%, against 9.084% for C2 and 9.206%
+for C3. C1 and C2 are as good as equal there; the rule picks the lower value.
+
+| Configuration | Width | Heads | Encoder layers | Decoder layers | Feed-forward width | Parameters | Steps | Training time | MAE 24 h |
+|---|---|---|---|---|---|---|---|---|---|
+| C1 | 32 | 4 | 2 | 2 | 64 | 52,275 | 10,170 | 15 min | 9.08% |
+| C2 | 64 | 4 | 2 | 2 | 128 | 186,451 | 10,170 | 18 min | 9.08% |
+| C3 | 128 | 8 | 3 | 3 | 256 | 1,031,827 | 10,170 | 62 min | 9.21% |
+
+C's loss after each epoch: the mean pinball loss over the 19 levels, % of
+rated power, on the validation windows and on as many training windows drawn
+with seed 0. It is the loss C is trained with, before the quantiles are
+sorted and clipped.
+
+| Configuration | Windows | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| C1 | training | 3.45 | 3.34 | 3.28 | 3.21 | 3.17 | 3.15 | 3.12 | 3.11 | 3.10 | 3.10 |
+| C1 | validation | 3.76 | 3.78 | 3.75 | 3.70 | 3.67 | 3.65 | 3.69 | 3.68 | 3.68 | 3.68 |
+| C2 | training | 3.39 | 3.20 | 3.12 | 3.00 | 2.95 | 2.89 | 2.85 | 2.82 | 2.81 | 2.80 |
+| C2 | validation | 3.71 | 3.66 | 3.75 | 3.69 | 3.70 | 3.69 | 3.72 | 3.70 | 3.72 | 3.72 |
+| C3 | training | 3.29 | 3.04 | 2.83 | 2.64 | 2.55 | 2.41 | 2.34 | 2.28 | 2.26 | 2.25 |
+| C3 | validation | 3.69 | 3.73 | 3.78 | 3.79 | 3.85 | 3.87 | 3.87 | 3.86 | 3.87 | 3.87 |
+
 ### Every method, farm average
 
 MAE and probabilistic score, % of rated power. For the single-valued
@@ -250,6 +345,12 @@ equal.
 | B3 | 11.4% | 12.3% | 8.9% | 9.6% |
 | B with shuffled forecast | 25.5% | 27.1% | 21.3% | 22.9% |
 | B app-eligible (leave one farm out) | 15.8% | 15.8% | 13.5% | 13.3% |
+| C1 | 9.1% | 9.2% | 6.9% | 6.9% |
+| C2 | 9.1% | 9.1% | 7.0% | 7.0% |
+| C3 | 9.2% | 9.3% | 7.2% | 7.2% |
+| C with shuffled history | 9.4% | 9.4% | 7.1% | 7.2% |
+| C with shuffled forecast | 30.3% | 30.0% | 26.3% | 25.9% |
+| C app-eligible (leave one farm out) | 15.3% | 15.4% | 12.1% | 12.3% |
 
 ### Per farm
 
@@ -325,6 +426,30 @@ MAE / probabilistic score, % of rated power, over the first h forecast hours.
 | B app-eligible (leave one farm out) | Kelmarsh | 15.9 / 12.7 | 15.4 / 12.2 | 15.2 / 12.0 | 15.2 / 11.9 |
 | B app-eligible (leave one farm out) | Penmanshiel | 18.5 / 16.7 | 18.6 / 16.8 | 18.7 / 16.8 | 19.0 / 17.0 |
 | B app-eligible (leave one farm out) | farm average | 15.8 / 13.5 | 15.7 / 13.3 | 15.7 / 13.3 | 15.8 / 13.3 |
+| C1 | Hill of Towie | 9.9 / 7.6 | 9.9 / 7.7 | 9.9 / 7.7 | 10.0 / 7.7 |
+| C1 | Kelmarsh | 7.8 / 5.9 | 7.8 / 5.9 | 7.8 / 5.9 | 7.9 / 5.9 |
+| C1 | Penmanshiel | 9.6 / 7.2 | 9.6 / 7.2 | 9.5 / 7.2 | 9.6 / 7.2 |
+| C1 | farm average | 9.1 / 6.9 | 9.1 / 6.9 | 9.1 / 6.9 | 9.2 / 6.9 |
+| C2 | Hill of Towie | 9.9 / 7.8 | 9.9 / 7.8 | 9.9 / 7.8 | 10.0 / 7.9 |
+| C2 | Kelmarsh | 7.6 / 5.7 | 7.6 / 5.7 | 7.6 / 5.7 | 7.7 / 5.8 |
+| C2 | Penmanshiel | 9.7 / 7.4 | 9.7 / 7.3 | 9.7 / 7.3 | 9.6 / 7.3 |
+| C2 | farm average | 9.1 / 7.0 | 9.1 / 6.9 | 9.1 / 6.9 | 9.1 / 7.0 |
+| C3 | Hill of Towie | 10.2 / 8.2 | 10.2 / 8.2 | 10.2 / 8.2 | 10.2 / 8.2 |
+| C3 | Kelmarsh | 7.6 / 5.8 | 7.6 / 5.7 | 7.6 / 5.8 | 7.7 / 5.8 |
+| C3 | Penmanshiel | 9.8 / 7.6 | 9.8 / 7.6 | 9.9 / 7.7 | 9.9 / 7.7 |
+| C3 | farm average | 9.2 / 7.2 | 9.2 / 7.2 | 9.2 / 7.2 | 9.3 / 7.2 |
+| C with shuffled history | Hill of Towie | 10.4 / 8.1 | 10.4 / 8.1 | 10.4 / 8.1 | 10.4 / 8.1 |
+| C with shuffled history | Kelmarsh | 8.1 / 6.1 | 8.1 / 6.1 | 8.1 / 6.1 | 8.1 / 6.1 |
+| C with shuffled history | Penmanshiel | 9.6 / 7.2 | 9.6 / 7.2 | 9.6 / 7.2 | 9.7 / 7.3 |
+| C with shuffled history | farm average | 9.4 / 7.1 | 9.4 / 7.1 | 9.4 / 7.1 | 9.4 / 7.2 |
+| C with shuffled forecast | Hill of Towie | 28.3 / 24.3 | 28.2 / 24.3 | 28.2 / 24.3 | 28.3 / 24.4 |
+| C with shuffled forecast | Kelmarsh | 28.8 / 24.8 | 28.3 / 24.4 | 28.2 / 24.2 | 28.0 / 24.0 |
+| C with shuffled forecast | Penmanshiel | 33.9 / 29.6 | 34.0 / 29.7 | 33.9 / 29.6 | 33.7 / 29.4 |
+| C with shuffled forecast | farm average | 30.3 / 26.3 | 30.2 / 26.1 | 30.1 / 26.0 | 30.0 / 25.9 |
+| C app-eligible (leave one farm out) | Hill of Towie | 14.3 / 11.4 | 14.3 / 11.4 | 14.3 / 11.5 | 14.5 / 11.6 |
+| C app-eligible (leave one farm out) | Kelmarsh | 13.5 / 10.3 | 13.5 / 10.3 | 13.6 / 10.4 | 13.7 / 10.5 |
+| C app-eligible (leave one farm out) | Penmanshiel | 18.0 / 14.6 | 18.0 / 14.6 | 18.0 / 14.6 | 18.0 / 14.7 |
+| C app-eligible (leave one farm out) | farm average | 15.3 / 12.1 | 15.3 / 12.1 | 15.3 / 12.1 | 15.4 / 12.3 |
 
 ### Skills with 95% intervals
 
@@ -418,6 +543,70 @@ MAE / probabilistic score, % of rated power, over the first h forecast hours.
 | B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Kelmarsh | −0.510 [−0.613, −0.421] loses | −0.452 [−0.549, −0.364] loses | −0.424 [−0.517, −0.336] loses | −0.408 [−0.510, −0.311] loses |
 | B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Penmanshiel | −0.457 [−0.547, −0.384] loses | −0.465 [−0.561, −0.386] loses | −0.470 [−0.568, −0.392] loses | −0.487 [−0.597, −0.407] loses |
 | B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | farm average | −0.393 [−0.447, −0.346] loses | −0.379 [−0.435, −0.331] loses | −0.374 [−0.430, −0.325] loses | −0.373 [−0.427, −0.323] loses |
+| C1 vs weather → fitted curve | MAE | Hill of Towie | +0.157 [+0.131, +0.188] beats | +0.154 [+0.127, +0.185] beats | +0.151 [+0.123, +0.184] beats | +0.147 [+0.118, +0.180] beats |
+| C1 vs weather → fitted curve | MAE | Kelmarsh | +0.141 [+0.119, +0.167] beats | +0.139 [+0.118, +0.164] beats | +0.136 [+0.116, +0.161] beats | +0.131 [+0.111, +0.156] beats |
+| C1 vs weather → fitted curve | MAE | Penmanshiel | +0.170 [+0.124, +0.213] beats | +0.170 [+0.127, +0.211] beats | +0.171 [+0.128, +0.210] beats | +0.170 [+0.122, +0.214] beats |
+| C1 vs weather → fitted curve | MAE | farm average | +0.157 [+0.137, +0.178] beats | +0.155 [+0.136, +0.176] beats | +0.154 [+0.134, +0.175] beats | +0.151 [+0.129, +0.172] beats |
+| C1 vs weather → fitted curve | probabilistic score | Hill of Towie | +0.350 [+0.318, +0.382] beats | +0.346 [+0.315, +0.379] beats | +0.344 [+0.312, +0.379] beats | +0.340 [+0.308, +0.375] beats |
+| C1 vs weather → fitted curve | probabilistic score | Kelmarsh | +0.355 [+0.339, +0.376] beats | +0.354 [+0.338, +0.373] beats | +0.352 [+0.337, +0.371] beats | +0.348 [+0.333, +0.366] beats |
+| C1 vs weather → fitted curve | probabilistic score | Penmanshiel | +0.376 [+0.342, +0.409] beats | +0.377 [+0.344, +0.409] beats | +0.377 [+0.345, +0.408] beats | +0.376 [+0.340, +0.409] beats |
+| C1 vs weather → fitted curve | probabilistic score | farm average | +0.361 [+0.342, +0.379] beats | +0.359 [+0.341, +0.378] beats | +0.358 [+0.340, +0.377] beats | +0.355 [+0.337, +0.373] beats |
+| C1 vs A2 | MAE | Hill of Towie | −0.029 [−0.068, +0.008] tie | −0.029 [−0.064, +0.004] tie | −0.028 [−0.065, +0.007] tie | −0.025 [−0.061, +0.008] tie |
+| C1 vs A2 | MAE | Kelmarsh | −0.016 [−0.041, +0.005] tie | −0.013 [−0.038, +0.009] tie | −0.012 [−0.036, +0.010] tie | −0.008 [−0.028, +0.014] tie |
+| C1 vs A2 | MAE | Penmanshiel | −0.065 [−0.098, −0.031] loses | −0.061 [−0.093, −0.027] loses | −0.059 [−0.091, −0.027] loses | −0.060 [−0.091, −0.028] loses |
+| C1 vs A2 | MAE | farm average | −0.038 [−0.057, −0.018] loses | −0.035 [−0.053, −0.017] loses | −0.034 [−0.052, −0.015] loses | −0.032 [−0.050, −0.014] loses |
+| C1 vs A2 | probabilistic score | Hill of Towie | −0.058 [−0.078, −0.037] loses | −0.057 [−0.077, −0.036] loses | −0.054 [−0.075, −0.033] loses | −0.050 [−0.073, −0.029] loses |
+| C1 vs A2 | probabilistic score | Kelmarsh | +0.001 [−0.025, +0.024] tie | +0.004 [−0.023, +0.028] tie | +0.005 [−0.023, +0.029] tie | +0.008 [−0.017, +0.031] tie |
+| C1 vs A2 | probabilistic score | Penmanshiel | −0.045 [−0.077, −0.013] loses | −0.041 [−0.073, −0.010] loses | −0.040 [−0.071, −0.009] loses | −0.040 [−0.071, −0.008] loses |
+| C1 vs A2 | probabilistic score | farm average | −0.036 [−0.051, −0.020] loses | −0.034 [−0.049, −0.018] loses | −0.032 [−0.047, −0.016] loses | −0.030 [−0.045, −0.014] loses |
+| C1 vs C with shuffled history | MAE | Hill of Towie | +0.049 [+0.019, +0.080] beats | +0.048 [+0.018, +0.076] beats | +0.046 [+0.017, +0.074] beats | +0.041 [+0.015, +0.068] beats |
+| C1 vs C with shuffled history | MAE | Kelmarsh | +0.037 [+0.024, +0.053] beats | +0.032 [+0.020, +0.047] beats | +0.030 [+0.020, +0.043] beats | +0.025 [+0.016, +0.034] beats |
+| C1 vs C with shuffled history | MAE | Penmanshiel | +0.009 [+0.002, +0.015] beats | +0.009 [+0.004, +0.014] beats | +0.011 [+0.005, +0.016] beats | +0.013 [+0.004, +0.021] beats |
+| C1 vs C with shuffled history | MAE | farm average | +0.032 [+0.019, +0.047] beats | +0.030 [+0.018, +0.044] beats | +0.029 [+0.018, +0.042] beats | +0.027 [+0.016, +0.037] beats |
+| C1 vs C with shuffled history | probabilistic score | Hill of Towie | +0.057 [+0.019, +0.098] beats | +0.055 [+0.019, +0.093] beats | +0.052 [+0.016, +0.088] beats | +0.045 [+0.014, +0.079] beats |
+| C1 vs C with shuffled history | probabilistic score | Kelmarsh | +0.038 [+0.023, +0.058] beats | +0.034 [+0.020, +0.053] beats | +0.032 [+0.020, +0.048] beats | +0.027 [+0.016, +0.038] beats |
+| C1 vs C with shuffled history | probabilistic score | Penmanshiel | +0.009 [+0.002, +0.016] beats | +0.010 [+0.004, +0.016] beats | +0.011 [+0.005, +0.017] beats | +0.013 [+0.004, +0.021] beats |
+| C1 vs C with shuffled history | probabilistic score | farm average | +0.035 [+0.019, +0.056] beats | +0.034 [+0.019, +0.053] beats | +0.033 [+0.018, +0.050] beats | +0.029 [+0.016, +0.044] beats |
+| C1 vs C with shuffled forecast | MAE | Hill of Towie | +0.650 [+0.556, +0.718] beats | +0.648 [+0.556, +0.715] beats | +0.647 [+0.558, +0.713] beats | +0.647 [+0.570, +0.710] beats |
+| C1 vs C with shuffled forecast | MAE | Kelmarsh | +0.729 [+0.707, +0.755] beats | +0.724 [+0.701, +0.750] beats | +0.722 [+0.699, +0.746] beats | +0.718 [+0.696, +0.741] beats |
+| C1 vs C with shuffled forecast | MAE | Penmanshiel | +0.718 [+0.693, +0.744] beats | +0.719 [+0.694, +0.744] beats | +0.719 [+0.694, +0.744] beats | +0.717 [+0.695, +0.742] beats |
+| C1 vs C with shuffled forecast | MAE | farm average | +0.701 [+0.670, +0.727] beats | +0.699 [+0.669, +0.723] beats | +0.697 [+0.669, +0.722] beats | +0.695 [+0.668, +0.719] beats |
+| C1 vs C with shuffled forecast | probabilistic score | Hill of Towie | +0.687 [+0.594, +0.751] beats | +0.684 [+0.595, +0.748] beats | +0.683 [+0.596, +0.746] beats | +0.683 [+0.609, +0.743] beats |
+| C1 vs C with shuffled forecast | probabilistic score | Kelmarsh | +0.764 [+0.745, +0.786] beats | +0.760 [+0.738, +0.782] beats | +0.758 [+0.737, +0.778] beats | +0.753 [+0.733, +0.773] beats |
+| C1 vs C with shuffled forecast | probabilistic score | Penmanshiel | +0.757 [+0.736, +0.780] beats | +0.758 [+0.737, +0.780] beats | +0.758 [+0.737, +0.780] beats | +0.756 [+0.737, +0.777] beats |
+| C1 vs C with shuffled forecast | probabilistic score | farm average | +0.738 [+0.709, +0.761] beats | +0.736 [+0.707, +0.759] beats | +0.735 [+0.707, +0.758] beats | +0.732 [+0.707, +0.754] beats |
+| B2 vs C1 | MAE | Hill of Towie | −0.169 [−0.279, −0.057] loses | −0.217 [−0.342, −0.089] loses | −0.243 [−0.372, −0.112] loses | −0.286 [−0.425, −0.167] loses |
+| B2 vs C1 | MAE | Kelmarsh | −0.266 [−0.341, −0.195] loses | −0.269 [−0.343, −0.196] loses | −0.275 [−0.355, −0.196] loses | −0.307 [−0.402, −0.215] loses |
+| B2 vs C1 | MAE | Penmanshiel | −0.215 [−0.265, −0.163] loses | −0.269 [−0.324, −0.212] loses | −0.296 [−0.359, −0.233] loses | −0.344 [−0.446, −0.259] loses |
+| B2 vs C1 | MAE | farm average | −0.213 [−0.265, −0.161] loses | −0.250 [−0.307, −0.193] loses | −0.271 [−0.331, −0.212] loses | −0.312 [−0.379, −0.251] loses |
+| B2 vs C1 | probabilistic score | Hill of Towie | −0.165 [−0.293, −0.039] loses | −0.210 [−0.353, −0.067] loses | −0.233 [−0.380, −0.086] loses | −0.270 [−0.425, −0.141] loses |
+| B2 vs C1 | probabilistic score | Kelmarsh | −0.282 [−0.363, −0.206] loses | −0.285 [−0.367, −0.205] loses | −0.291 [−0.379, −0.206] loses | −0.325 [−0.430, −0.222] loses |
+| B2 vs C1 | probabilistic score | Penmanshiel | −0.237 [−0.289, −0.183] loses | −0.288 [−0.342, −0.233] loses | −0.315 [−0.376, −0.252] loses | −0.365 [−0.470, −0.275] loses |
+| B2 vs C1 | probabilistic score | farm average | −0.223 [−0.282, −0.161] loses | −0.258 [−0.324, −0.192] loses | −0.278 [−0.347, −0.210] loses | −0.318 [−0.394, −0.252] loses |
+| C app-eligible (leave one farm out) vs weather → library curve | MAE | Hill of Towie | −0.246 [−0.374, −0.151] loses | −0.248 [−0.372, −0.156] loses | −0.251 [−0.367, −0.161] loses | −0.268 [−0.378, −0.178] loses |
+| C app-eligible (leave one farm out) vs weather → library curve | MAE | Kelmarsh | +0.080 [+0.024, +0.136] beats | +0.081 [+0.024, +0.137] beats | +0.081 [+0.024, +0.138] beats | +0.082 [+0.021, +0.138] beats |
+| C app-eligible (leave one farm out) vs weather → library curve | MAE | Penmanshiel | +0.031 [+0.003, +0.060] beats | +0.031 [+0.003, +0.060] beats | +0.031 [+0.004, +0.058] beats | +0.030 [+0.008, +0.052] beats |
+| C app-eligible (leave one farm out) vs weather → library curve | MAE | farm average | −0.024 [−0.055, +0.006] tie | −0.024 [−0.055, +0.005] tie | −0.025 [−0.055, +0.004] tie | −0.029 [−0.057, −0.002] loses |
+| C app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Hill of Towie | +0.005 [−0.097, +0.078] tie | +0.003 [−0.092, +0.073] tie | +0.001 [−0.090, +0.068] tie | −0.014 [−0.099, +0.054] tie |
+| C app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Kelmarsh | +0.298 [+0.252, +0.343] beats | +0.297 [+0.250, +0.344] beats | +0.298 [+0.250, +0.344] beats | +0.298 [+0.248, +0.344] beats |
+| C app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Penmanshiel | +0.213 [+0.184, +0.245] beats | +0.212 [+0.184, +0.244] beats | +0.212 [+0.184, +0.242] beats | +0.210 [+0.185, +0.235] beats |
+| C app-eligible (leave one farm out) vs weather → library curve | probabilistic score | farm average | +0.188 [+0.161, +0.213] beats | +0.187 [+0.161, +0.212] beats | +0.186 [+0.161, +0.210] beats | +0.182 [+0.158, +0.204] beats |
+| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | Hill of Towie | −0.228 [−0.358, −0.134] loses | −0.230 [−0.354, −0.139] loses | −0.232 [−0.350, −0.144] loses | −0.247 [−0.356, −0.158] loses |
+| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | Kelmarsh | −0.184 [−0.235, −0.132] loses | −0.184 [−0.236, −0.133] loses | −0.185 [−0.238, −0.137] loses | −0.189 [−0.242, −0.143] loses |
+| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | Penmanshiel | −0.221 [−0.284, −0.159] loses | −0.221 [−0.282, −0.158] loses | −0.221 [−0.281, −0.159] loses | −0.223 [−0.280, −0.162] loses |
+| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | farm average | −0.212 [−0.257, −0.169] loses | −0.213 [−0.258, −0.171] loses | −0.214 [−0.258, −0.172] loses | −0.220 [−0.262, −0.181] loses |
+| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Hill of Towie | −0.254 [−0.391, −0.154] loses | −0.256 [−0.389, −0.159] loses | −0.258 [−0.384, −0.162] loses | −0.275 [−0.391, −0.182] loses |
+| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Kelmarsh | −0.228 [−0.288, −0.168] loses | −0.230 [−0.291, −0.171] loses | −0.232 [−0.293, −0.174] loses | −0.237 [−0.301, −0.185] loses |
+| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Penmanshiel | −0.278 [−0.333, −0.220] loses | −0.279 [−0.332, −0.221] loses | −0.279 [−0.332, −0.223] loses | −0.282 [−0.333, −0.229] loses |
+| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | farm average | −0.256 [−0.304, −0.212] loses | −0.257 [−0.304, −0.214] loses | −0.259 [−0.305, −0.217] loses | −0.267 [−0.310, −0.227] loses |
+| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | MAE | Hill of Towie | +0.095 [+0.034, +0.165] beats | +0.087 [+0.022, +0.156] beats | +0.085 [+0.019, +0.154] beats | +0.096 [+0.038, +0.162] beats |
+| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | MAE | Kelmarsh | −0.170 [−0.270, −0.085] loses | −0.136 [−0.230, −0.054] loses | −0.119 [−0.209, −0.041] loses | −0.111 [−0.206, −0.030] loses |
+| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | MAE | Penmanshiel | −0.027 [−0.068, +0.009] tie | −0.036 [−0.081, +0.001] tie | −0.041 [−0.086, −0.003] loses | −0.054 [−0.103, −0.012] loses |
+| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | MAE | farm average | −0.031 [−0.066, +0.004] tie | −0.027 [−0.064, +0.008] tie | −0.025 [−0.060, +0.009] tie | −0.024 [−0.060, +0.011] tie |
+| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | probabilistic score | Hill of Towie | +0.040 [−0.029, +0.118] tie | +0.040 [−0.031, +0.117] tie | +0.041 [−0.030, +0.118] tie | +0.061 [−0.002, +0.134] tie |
+| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | probabilistic score | Kelmarsh | −0.230 [−0.341, −0.134] loses | −0.180 [−0.285, −0.089] loses | −0.156 [−0.256, −0.069] loses | −0.139 [−0.241, −0.050] loses |
+| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | probabilistic score | Penmanshiel | −0.140 [−0.209, −0.085] loses | −0.146 [−0.219, −0.086] loses | −0.149 [−0.223, −0.088] loses | −0.159 [−0.233, −0.096] loses |
+| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | probabilistic score | farm average | −0.109 [−0.153, −0.067] loses | −0.097 [−0.140, −0.054] loses | −0.091 [−0.133, −0.051] loses | −0.084 [−0.127, −0.043] loses |
 
 ### Calibration of A's quantiles
 
@@ -472,6 +661,22 @@ B's quantiles are those of its 50 samples.
 | 6 | 19.2% | 31.9% | 47.8% | 66.3% | 87.0% | 34.8% |
 | 7 | 19.3% | 31.9% | 47.6% | 65.6% | 86.5% | 34.5% |
 
+### Calibration of C's quantiles
+
+As for A: the share of the measured hours at or below C's quantile, by lead
+day, farm average, and the mean width of C's 5–95% band, % of rated power.
+The lower quantiles cannot be judged this way, for the reason given for A.
+
+| Lead day | at or below 5% | at or below 25% | at or below 50% | at or below 75% | at or below 95% | 5–95% width |
+|---|---|---|---|---|---|---|
+| 1 | 16.2% | 30.6% | 50.8% | 72.9% | 93.8% | 32.5% |
+| 2 | 16.2% | 30.6% | 50.7% | 72.8% | 93.7% | 32.4% |
+| 3 | 16.3% | 30.8% | 50.7% | 72.8% | 93.7% | 32.4% |
+| 4 | 16.4% | 30.7% | 50.6% | 72.6% | 93.7% | 32.4% |
+| 5 | 16.3% | 30.5% | 50.5% | 72.7% | 93.8% | 32.4% |
+| 6 | 16.3% | 30.6% | 50.7% | 72.9% | 93.8% | 32.6% |
+| 7 | 16.4% | 30.7% | 50.8% | 73.1% | 93.8% | 32.7% |
+
 ### Hill of Towie by quarter
 
 Validation windows at Hill of Towie by the quarter of their origin (number
@@ -495,6 +700,16 @@ The same for B, next to the untouched published WindFM:
 | persistence | 20.9 / +0.6 | 12.4 / +0.4 | 17.3 / +0.9 | 21.8 / +0.3 |
 | weather → fitted curve | 16.5 / −6.4 | 8.8 / −2.0 | 10.2 / −1.3 | 11.7 / +1.4 |
 
+The same for C, next to C with the history of another window:
+
+| Method | Q1 (1582) | Q2 (1785) | Q3 (1526) | Q4 (1661) |
+|---|---|---|---|---|
+| C1 | 14.7 / −3.4 | 6.9 / −0.6 | 8.8 / +0.8 | 9.6 / +0.4 |
+| C with shuffled history | 15.7 / −5.0 | 7.0 / −0.1 | 8.9 / +0.6 | 10.4 / +1.9 |
+| A2 | 14.5 / −5.9 | 7.0 / −0.5 | 8.4 / −0.5 | 8.8 / +0.2 |
+| persistence | 20.9 / +0.6 | 12.4 / +0.4 | 17.3 / +0.9 | 21.8 / +0.3 |
+| weather → fitted curve | 16.5 / −6.4 | 8.8 / −2.0 | 10.2 / −1.3 | 11.7 / +1.4 |
+
 ### B's app-eligible models
 
 Each was trained with B2's settings on the training windows of the other two
@@ -506,6 +721,17 @@ than measured SCADA, so its training loss is not comparable with B's.
 | B app-eligible, trained without Hill of Towie | 30,527 | 1,908 | 13 min | 2.51 |
 | B app-eligible, trained without Kelmarsh | 55,446 | 3,468 | 22 min | 2.20 |
 | B app-eligible, trained without Penmanshiel | 44,099 | 2,760 | 18 min | 2.24 |
+
+### C's app-eligible models
+
+Each was trained with C1's settings on the training windows of the other two
+farms, with its own input scaling.
+
+| Model | Training windows | Steps | Training time |
+|---|---|---|---|
+| C app-eligible, trained without Hill of Towie | 30,527 | 4,770 | 7 min |
+| C app-eligible, trained without Kelmarsh | 55,446 | 8,670 | 13 min |
+| C app-eligible, trained without Penmanshiel | 44,099 | 6,900 | 10 min |
 
 ### B's sampler
 
@@ -532,9 +758,9 @@ differs from the analysis by 0.6–0.8 m/s on day 1 and 2.4–3.0 m/s on day 7
 (mean absolute difference), where the correlation between the two falls to
 0.43–0.52 ([data.md](data.md#weather-issued-forecast-against-the-analysis)).
 The models were trained and validated on the analysis, so they have never
-seen a forecast error and treat the lead time as uninformative: A's band
-width and calibration are the same on every lead day above, and B's band
-widens only a little. In the test they
+seen a forecast error and treat the lead time as uninformative: A's and
+C's band width and calibration are the same on every lead day above, and
+B's band widens only a little. In the test they
 are likely to be too confident, most at long leads. The protocol answers
 this before any test score: every result is reported raw and also
 recalibrated, with a rolling correction fitted on the dense windows that
@@ -559,6 +785,14 @@ ended before each origin (the protocol's third amendment).
   windows are stored and have not been scored; the app-eligible variant's
   for the 2024 test and dense windows from 24 March 2024 12:00 UTC on, the
   first whose 240 h of history the held runs cover.
+- **Design C is frozen** in
+  [`outputs/study/frozen/C.json`](../outputs/study/frozen/C.json), the same
+  way: the chosen configuration C1, the model files of C and of the
+  app-eligible variant with their MD5s, the training commands and commit,
+  and the MD5 of every training input. Its predictions for the test,
+  confirmation and dense windows are stored and have not been scored; the
+  app-eligible variant's, like B's, for the 2024 test and dense windows from
+  24 March 2024 12:00 UTC on.
 - **Published WindFM** has been run on the 2024 test and 2025 confirmation
   windows (seed 0, 50 samples) and its forecasts stored as quantiles; on
   Kelmarsh and Penmanshiel they reproduce the stored forecasts. They have not
@@ -567,6 +801,6 @@ ended before each origin (the protocol's third amendment).
 - **The dense grids** are built: one window a day per turbine at 00 UTC, each
   with the issued run of 12 UTC the day before
   ([study_protocol.md, Changes](study_protocol.md#changes)).
-- **Next**: design C, frozen the same way; then one run scores every
-  design and baseline on the 2024 and 2025 windows.
+- **Next**: one run scores every design and baseline on the 2024 and 2025
+  windows.
 <!-- check_doc_numbers: end -->

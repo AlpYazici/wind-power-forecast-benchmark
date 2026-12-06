@@ -863,6 +863,74 @@ def design_b_claims() -> list[tuple[str, str]]:
         f"mean rank {dist['mean_rank']:.1f}, against\n{dist['expected_mean_rank']:.1f} expected",
         f"samples {frozen['sampling']['windows_per_batch']} windows at once",
         f"from {pd_day_month(first)} on",
+    )] + design_c_claims()
+
+
+def design_c_claims() -> list[tuple[str, str]]:
+    """(file, passage) pairs of docs/study.md about design C, rendered from outputs/study/."""
+    S = "docs/study.md"
+    scores, d = stt.load("scores_validation.json"), stt.load("design_c.json")
+    e, sk = scores["errors_pct_rated"], scores["skill"]
+    a, b, c = stt.chosen(), stt.chosen_b(), stt.chosen_c()
+    cal = scores["calibration"][c]["farm_average"]["1"]
+    width = d["validate"]["band_width_5_95_pct_rated_by_lead_day"][c]
+    width_a = stt.load("design_a.json")["band_width_5_95_pct_rated_by_lead_day"][a]
+    hot = d["validate"]["curtailment_hill_of_towie_2023"]
+    mae = d["validate"]["choice"]["mae_24h_farm_average_pct_rated"]
+    others = sorted((x for x in mae if x != c), key=mae.get)
+    epochs = d["train"]["train"]["epochs"]
+
+    def err(m, h="24", metric="mae"):
+        return f"{e[metric][h][m]['farm_average']:.1f}%"
+
+    def skill(pair, h="24", farm="farm_average", metric="mae"):
+        return sk[pair][metric][h][farm]
+
+    def tie(x):
+        return f"{et.signed(x['skill'])}, {et.signed(x['ci95'][0])} to {et.signed(x['ci95'][1])}"
+
+    def sign(pair, farm):
+        return et.signed(skill(pair, farm=farm)["skill"])
+
+    curve, vs_a, b_c = f"{c} vs nwp_fitted", f"{c} vs {a}", f"{b} vs {c}"
+    hist = skill(f"{c} vs C_shuffled_history")
+    return [(S, p) for p in (
+        f"C's day-ahead MAE was {err(c)} of rated\n  power (farm average), against {err('nwp_fitted')} for the weather "
+        f"through the fitted\n  curve and {err(a)} for A: it beats the curve ({tie(skill(curve))}) and\n  loses to A "
+        f"({tie(skill(vs_a))})",
+        f"By farm it loses to A at Penmanshiel\n  ({sign(vs_a, 'penmanshiel')}) and ties at Hill of Towie "
+        f"({sign(vs_a, 'hill_of_towie')}) and Kelmarsh ({sign(vs_a, 'kelmarsh')})",
+        f"Its\n  probabilistic score, {err(c, metric='prob')}, beats the curve's {err('nwp_fitted', metric='prob')} and "
+        f"loses to A's {err(a, metric='prob')}\n  ({tie(skill(vs_a, metric='prob'))})",
+        f"B's day-ahead MAE skill against C is {et.signed(skill(b_c)['skill'])} ({et.signed(skill(b_c)['ci95'][0])} "
+        f"to\n  {et.signed(skill(b_c)['ci95'][1])})",
+        f"a transformer of {d['train']['fits'][c]['parameters']:,} parameters",
+        f"{err(c)} at 24 h and {err(c, '168')} at\n  168 h, flat like A's",
+        f"C's day-ahead MAE rose to {err('C_shuffled_forecast')}; given the\n  history of another window, to "
+        f"{err('C_shuffled_history')}, a skill of {et.signed(hist['skill'])} ({et.signed(hist['ci95'][0])} to "
+        f"{et.signed(hist['ci95'][1])})",
+        f"trained for its fixed {epochs}\n  epochs",
+        f"On day 1, {100 * cal[18]:.1f}% of the measured hours lay at or\n  below C's 95% quantile and "
+        f"{100 * cal[14]:.1f}% at or below its 75% quantile",
+        f"Its 5–95%\n  band was {width['1']:.1f}% of rated power wide on day 1 and {width['7']:.1f}% on day 7, against\n"
+        f"  A's {width_a['1']:.1f}%",
+        f"C's\n  day-ahead MAE there was {hot[c]['Q1']['mae']:.1f}%, close to A's {hot[a]['Q1']['mae']:.1f}%, and its "
+        f"median was on\n  average {-hot[c]['Q1']['mean_error']:.1f} points too high, against A's "
+        f"{-hot[a]['Q1']['mean_error']:.1f}. Given the history of another\n  window it was "
+        f"{-hot['C_shuffled_history']['Q1']['mean_error']:.1f} points too high",
+        f"had a day-ahead MAE of\n  {err('C_app')} against {err('nwp_library')} for the weather through the library "
+        f"curve: a tie\n  ({tie(skill('C_app vs nwp_library'))})",
+        f"It beats the library curve at Kelmarsh\n  ({sign('C_app vs nwp_library', 'kelmarsh')}) and Penmanshiel "
+        f"({sign('C_app vs nwp_library', 'penmanshiel')}) and loses at Hill of Towie "
+        f"({sign('C_app vs nwp_library', 'hill_of_towie')})",
+        f"Its probabilistic\n  score, {err('C_app', metric='prob')}, beats the library curve's "
+        f"{err('nwp_library', metric='prob')}",
+        f"It loses to A's\n  app-eligible variant ({tie(skill('C_app vs A_app'))}) and ties with B's (B's\n  against "
+        f"C's: {tie(skill('B_app vs C_app'))})",
+        f"from a random start for {epochs}\nepochs",
+        f"{c} was chosen: its\nfarm-averaged day-ahead MAE was {mae[c]:.3f}%, against {mae[others[0]]:.3f}% for "
+        f"{others[0]} and {mae[others[1]]:.3f}%\nfor {others[1]}",
+        f"the mean pinball loss over the {len(cal)} levels",
     )]
 
 
