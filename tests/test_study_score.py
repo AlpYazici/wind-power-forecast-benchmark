@@ -89,6 +89,14 @@ def test_every_method_must_cover_the_scored_windows():
             sc.load(["persistence"], "test", predictions.scored_windows("test"))
 
 
+def test_a_method_may_cover_more_windows_than_the_scored_subset():
+    w = index()[predictions.KEYS]
+    values = np.arange(4.0)[:, None, None] * np.ones((4, 168, 19))
+    with mock.patch.object(predictions, "read", lambda m, split: (w, values, {"design": None})):
+        out = sc.load(["persistence"], "test", w.iloc[2:].reset_index(drop=True))
+    assert out["persistence"][0][:, 0, 0].tolist() == [2.0, 3.0]
+
+
 def test_baselines_follow_src_evaluation_baselines():
     times = pd.date_range("2022-01-01", "2023-12-31 23:00", freq="h", tz="UTC")
     rng = np.random.default_rng(5)

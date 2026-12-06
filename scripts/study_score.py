@@ -15,9 +15,11 @@ when the whole interval lies above or below 0. And, for calibration, the share
 of measured hours at or below each quantile, by lead day (hours 1-24 are day 1).
 
 Windows: predictions.scored_windows of the split (with --farms, of those farms
-only). Every method must cover exactly these windows. Predictions of a trained
-design on 2024 or 2025 windows are scored only if the design's frozen
-configuration is committed and lists the model files they came from
+only; with --first_origin, of the origins at or after it, as the app test of
+the protocol's Changes, amendment 4, which starts at 2024-03-24 12:00). Every
+method must cover at least these windows; only these are scored. Predictions
+of a trained design on 2024 or 2025 windows are scored only if the design's
+frozen configuration is committed and lists the model files they came from
 (predictions.require_frozen).
 
 --check_stored instead re-derives, from baseline predictions on the Kelmarsh
@@ -81,7 +83,7 @@ def load(methods: list[str], split: str, windows: pd.DataFrame) -> dict[str, tup
         w, values, meta = predictions.read(m, split)
         if meta["design"] is not None and split in predictions.SCORE_ONCE_SPLITS:
             predictions.require_frozen(meta["design"], meta["model_files_md5"])
-        keep = w["farm"].isin(windows["farm"].unique()).to_numpy()
+        keep = pd.MultiIndex.from_frame(w[predictions.KEYS]).isin(pd.MultiIndex.from_frame(windows[predictions.KEYS]))
         w = w[keep].reset_index(drop=True)
         if not w.equals(windows[predictions.KEYS]):
             raise ValueError(f"{m}: its {split} windows are not the scored windows")
@@ -112,18 +114,21 @@ def skill(sums: dict, block: dict, farms: list[str], x: str, y: str, kind: str, 
     return out
 
 
-def score(split: str, methods: list[str], pairs: list[tuple[str, str]], farms: list[str] | None = None) -> dict:
+def score(split: str, methods: list[str], pairs: list[tuple[str, str]], farms: list[str] | None = None,
+          first_origin: pd.Timestamp | None = None) -> dict:
     """The result file's content (without provenance)."""
     windows = predictions.scored_windows(split)
     if farms:
         windows = windows[windows["farm"].isin(farms)].reset_index(drop=True)
+    if first_origin is not None:
+        windows = windows[windows["origin"] >= first_origin].reset_index(drop=True)
     farms = [f for f in study.FARMS if f in set(windows["farm"])]
     loaded = load(methods, split, windows)
     target = features.window_scada(windows, "target")["power"]
     rated = {f: study.FARMS[f]["rated_mw"] for f in farms}
     rows = {f: (windows["farm"] == f).to_numpy() for f in farms}
     block = {f: blocks(windows[rows[f]], split) for f in farms}
-    result = {"split": split, "farms": farms,
+    result = {"split": split, "farms": farms, "first_origin": None if first_origin is None else str(first_origin),
               "n_windows": {f: int(rows[f].sum()) for f in farms},
               "n_blocks": {f: int(len(np.unique(block[f]))) for f in farms},
               "methods": {m: {"design": meta["design"], "file": str(predictions.path(m, split).relative_to(PROJECT_ROOT)),
@@ -236,6 +241,8 @@ def main() -> None:
     p.add_argument("--methods", help="comma-separated methods of the prediction store")
     p.add_argument("--skill", default="", help="comma-separated X:Y pairs")
     p.add_argument("--farms", help="comma-separated farms (default: all with windows in the split)")
+    p.add_argument("--first_origin", type=lambda t: pd.Timestamp(t, tz="UTC"),
+                   help="score only the windows with an origin at or after this UTC time")
     p.add_argument("--check_stored", action="store_true")
     p.add_argument("--out", required=True)
     args = p.parse_args()
@@ -247,7 +254,7 @@ def main() -> None:
             p.error("--split and --methods are required unless --check_stored")
         methods = args.methods.split(",")
         pairs = [tuple(x.split(":")) for x in args.skill.split(",") if x]
-        body = score(args.split, methods, pairs, args.farms.split(",") if args.farms else None)
+        body = score(args.split, methods, pairs, args.farms.split(",") if args.farms else None, args.first_origin)
         inputs = [predictions.path(m, args.split) for m in methods]
     payload = {**study.provenance("scripts/study_score.py", [study.WINDOWS_PATH, *inputs], []), **body}
     out = PROJECT_ROOT / args.out
