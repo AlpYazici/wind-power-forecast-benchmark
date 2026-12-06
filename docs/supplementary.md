@@ -308,3 +308,60 @@ record is checked against its model and prediction files (MD5). Records
 cannot be committed between training and scoring on the server; they come
 back with the score files, which list each record's MD5, and are committed
 here together.
+
+## The server run: inputs, commands, outputs (6 December 2026)
+
+Written with the code, before the server run.
+
+**Inputs.** A git clone of branch `study-supplementary` (the study's freeze
+guard and every record's provenance read git) with the files of the `WindFM`
+submodule, and these git-ignored files at the same paths from the
+repository root:
+
+- `data/study/processed/windows.parquet`;
+- `data/<farm>/processed/study_hourly.parquet` for `hill_of_towie`,
+  `kelmarsh` and `penmanshiel`;
+- `data/open_meteo/raw/`: the analysis files `ifs_analysis_*_<year>.json` of
+  the three farms for 2017 to 2023 (21 files) and the issued runs
+  `ifs_run_*.json` of the scored windows (1,265 files); the whole directory
+  (53 MB) is simplest;
+- `data/study/processed/predictions/<method>/<split>.parquet` and `.json`
+  for A, B, C and `nwp_fitted`, splits `test`, `confirmation`, `test_dense`
+  and `confirmation_dense`;
+- `models/windfm/` and `models/windfm-tokenizer/`;
+- if present, `models/study/A/A2.pkl`, `models/study/B/B2.pt` and
+  `models/study/C/C1.pt`: seed 0's weights are then compared with the frozen
+  models' (without them, only the predictions are).
+
+Packages: `requirements-lock.txt` (Python 3.12). The first step lists any
+installed version that differs.
+
+**Commands**, from the repository root:
+
+```bash
+# a few minutes: the whole chain on tiny models and a handful of windows
+python scripts/supplementary_server.py --smoke --device cuda --threads 4 --cpu_jobs 2
+# the run; repeated as it is after an interruption
+python scripts/supplementary_server.py --device cuda --threads 8 --cpu_jobs 3
+```
+
+The run checks its inputs, trains the 12 models (B on the GPU one after
+another; A, A without turbine and C on the CPU three at a time, alongside;
+8 threads each), compares seed 0 with the frozen models, scores, and writes
+the tables into the results section below. A model whose record exists is
+not trained again.
+
+**Outputs.** Models in `models/study/supplementary/server/`; predictions in
+the store under `S_srv_*`; records, `seed0_check.json`, the score files
+`scores_<split>.json`, `tables.md` and the logs in
+`outputs/study/supplementary/server/`.
+
+**A test overwrote two laptop models.** While this code was written, a unit
+test that trains tiny C models saved them in `models/study/supplementary/`
+instead of a temporary directory (its redirection no longer applied after a
+change) and overwrote the laptop's `S_C1_seed0.pt` and `S_C1_seed1.pt`. Both
+files were deleted; their records and predictions are unchanged.
+`S_C1_seed0`'s weights equalled the frozen C1's (`seed0_check.json`, written
+before); `S_C1_seed1`'s weights are lost. Neither model enters any table. The
+tests now redirect every set's model directory, and the training script
+refuses to overwrite a supplementary model file.
