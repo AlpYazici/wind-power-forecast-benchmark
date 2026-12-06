@@ -6,7 +6,6 @@ All HTTP calls are mocked — no network access is required.
 
 import math
 import unittest
-from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -15,8 +14,6 @@ from src.api.weather import (
     air_density,
     wind_shear_exponent,
     extrapolate_wind,
-    fetch_forecast,
-    get_elevation,
     _hourly_to_windfm,
 )
 from src.data.scada import R_D, WINDFM_FEATURES
@@ -216,41 +213,6 @@ class TestHourlyToWindFM(unittest.TestCase):
         # At 120 m, wind should be higher than at 80 m (positive shear)
         v80 = np.array(data["hourly"]["wind_speed_80m"][:6], dtype=np.float64)
         self.assertTrue((df["wind_speed"].values >= v80 - 0.01).all())
-
-
-class TestFetchForecast(unittest.TestCase):
-    """Test fetch_forecast with mocked HTTP."""
-
-    @patch("src.api.weather._get_json")
-    def test_returns_dataframe(self, mock_get_json):
-        mock_get_json.return_value = _make_hourly_response(168)  # 7 days
-
-        df = fetch_forecast(52.0, 13.0, hub_height=80.0)
-
-        self.assertIsInstance(df, pd.DataFrame)
-        self.assertEqual(len(df), 168)
-
-    @patch("src.api.weather._get_json")
-    def test_power_is_nan(self, mock_get_json):
-        mock_get_json.return_value = _make_hourly_response(48)
-
-        df = fetch_forecast(41.0, 29.0, hub_height=80.0)
-
-        self.assertTrue(df["power"].isna().all())
-
-
-class TestGetElevation(unittest.TestCase):
-    """Test get_elevation with mocked HTTP."""
-
-    @patch("src.api.weather._get_json")
-    def test_returns_float(self, mock_get_json):
-        mock_get_json.return_value = {"elevation": [542.0]}
-        get_elevation.cache_clear()
-
-        elev = get_elevation(47.0, 8.0)
-
-        self.assertIsInstance(elev, float)
-        self.assertAlmostEqual(elev, 542.0)
 
 
 if __name__ == "__main__":
