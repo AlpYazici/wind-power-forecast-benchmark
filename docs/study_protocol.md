@@ -729,3 +729,67 @@ in result files and frozen configurations: `A_app`, `B_app`, `C_app`,
 curve, because its MD5 is a recorded training input of design C. The two
 functions of the weather client the study uses, `_hourly_to_windfm` and
 `wind_shear_exponent`, are unchanged.
+
+### 6 December 2026: how "pre-registered" is read, and the post hoc analyses added after scoring
+
+Made after the one scoring (run at commit `1a8075e`, its twelve score files
+committed in `4f33dcc`). It changes no rule, design, prediction or score;
+nothing was retrained, predicted or scored again.
+
+**"Pre-registered" means pre-specified.** The word, in the first line of this
+file and elsewhere in it, means that the file was committed to the project's
+own git history (commit `dfefcc6`) before any model of the study was trained.
+It was not deposited with an external registry, and the repository was not
+public at the time. Commit times are those the committing machine recorded;
+git does not check them. The current documents say "pre-specified".
+
+"Before anything was scored on 2024 or 2025", in the first paragraph of this
+file and in the opening lines of several entries above, is to be read as
+before any design of the study was scored on 2024 or 2025. Two scorings of
+2024 windows came earlier. The benchmark of published WindFM
+([benchmark.md](benchmark.md), commits `be8ee88` and `0d28449`) had scored
+published WindFM, the naive baselines (persistence, climatology, its median
+and the blend) and the issued forecast through the library power curve on
+the Kelmarsh and Penmanshiel windows of 2024 before this file was committed.
+After it was committed, the scorer check (`study_score.py --check_stored`,
+commit `d047025`, [`scorer_check.json`](../outputs/study/scorer_check.json))
+scored those baselines on the same 74 windows (39 at Kelmarsh, 35 at
+Penmanshiel) to compare the scorer with the benchmark's stored numbers. No
+trained design (A, B, C or their variants) was scored on 2024 or 2025 before
+the one scoring, and no method had been scored on Hill of Towie's 2024
+windows or on any 2025 window before it.
+
+**Post hoc analyses added after scoring.** None is on the plan of the one
+scoring. Each reads only what already existed (the git history, the window
+index, the hourly tables, cached weather, stored predictions, the frozen
+models or the published weights) and writes only its own report:
+
+- `scripts/posthoc_origin_hour.py` →
+  [`posthoc/origin_hour.json`](../outputs/study/posthoc/origin_hour.json): the
+  origin hours of every turbine in every split, and the frozen designs'
+  errors by origin hour at Hill of Towie, the only farm whose 2024 and 2025
+  primary origins fall on more than one hour of day.
+- `scripts/posthoc_timestep.py` →
+  [`posthoc/timestep.json`](../outputs/study/posthoc/timestep.json): the time
+  step of the issued runs, the share of test hours on each output step by
+  lead day, and what a coarser time step costs frozen A, frozen C and the
+  forecast through the fitted curve on the 2023 validation windows.
+- `scripts/posthoc_windfm_fine_head.py` →
+  [`posthoc/windfm_fine_head.json`](../outputs/study/posthoc/windfm_fine_head.json):
+  how far the fine-token head of the published WindFM differs between its
+  full-sequence forward pass and its sampling path, on the published weights
+  and the 2023 validation windows.
+- `scripts/posthoc_timeline.py` →
+  [`posthoc/timeline.json`](../outputs/study/posthoc/timeline.json): the
+  study's dated steps read from the git history, with the commit each record
+  stores (HEAD when the record was written) and the run's wall time.
+
+The post hoc readings of existing records, labelled as such in docs/study.md
+or the paper, are: the mean error by farm and lead day; A's band width by
+farm, with the forecast wind at Kelmarsh; the explanation offered for the
+recalibration's effect; the check of published WindFM against the
+benchmark's stored numbers; and comparisons of the magnitudes on the primary
+and the dense windows.
+
+None of these changes a design, a prediction, a score file or the study's
+conclusions under this protocol.
