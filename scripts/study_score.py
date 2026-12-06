@@ -12,7 +12,9 @@ intervals from the protocol's block bootstrap (scripts/pooled_evaluation.py:
 2,000 resamples of the 14-day blocks of origins, counted from the start of the
 split's period, drawn separately for each farm, seed 0); "beats" or "loses"
 when the whole interval lies above or below 0. And, for calibration, the share
-of measured hours at or below each quantile, by lead day (hours 1-24 are day 1).
+of measured hours at or below each quantile, by lead day (hours 1-24 are day 1),
+and by lead day the MAE, the mean error (measured minus median), the
+probabilistic score and the mean width of the 5-95% band, in % of rated power.
 
 Windows: predictions.scored_windows of the split (with --farms, of those farms
 only; with --first_origin, of the origins at or after it, as the app test of
@@ -21,6 +23,15 @@ method must cover at least these windows; only these are scored. Predictions
 of a trained design on 2024 or 2025 windows are scored only if the design's
 frozen configuration is committed and lists the model files they came from
 (predictions.require_frozen).
+
+--recalibrate scores every forecast-driven method (a design, or the forecast
+through the library or fitted curve) after the rolling recalibration of the
+protocol's Changes, amendment 3 (src/study/recalibration.py): fitted on the
+method's own raw forecasts on the dense windows of RECALIBRATION_POOL[split]
+(for 2025 windows, the 2024 dense windows too). The other methods (persistence,
+climatology, climatological distribution, blend, published WindFM) are scored
+raw. The result file then holds, per method, farm and lead day, the share of
+windows corrected and the mean a (% of rated power), b and s.
 
 --check_stored instead re-derives, from baseline predictions on the Kelmarsh
 and Penmanshiel 2024 test windows, numbers stored by scripts/evaluate_nwp.py
@@ -50,7 +61,7 @@ for p in (PROJECT_ROOT / "scripts", PROJECT_ROOT):
 import evaluation_tables as et  # noqa: E402
 import pooled_evaluation as pe  # noqa: E402
 from src.data import study  # noqa: E402
-from src.study import features, predictions  # noqa: E402
+from src.study import baselines, features, predictions, recalibration  # noqa: E402
 
 HORIZONS = [24, 48, 72, 168]
 BLOCK_HOURS = 336
@@ -58,6 +69,11 @@ SEED = 0
 METRICS = {"mae": ("abs", False), "rmse": ("sq", True), "prob": ("pin", False)}
 METRIC_NAMES = {"mae": "MAE", "rmse": "RMSE", "prob": "probabilistic score"}
 INTERVALS = {"ci95": (2.5, 97.5), "ci975": (1.25, 98.75)}
+DAYS = study.HORIZON_HOURS // 24
+# Dense splits whose raw forecasts recalibrate the windows of a split (amendment 3)
+RECALIBRATION_POOL = {"test": ["test_dense"], "test_dense": ["test_dense"],
+                      "confirmation": ["test_dense", "confirmation_dense"],
+                      "confirmation_dense": ["test_dense", "confirmation_dense"]}
 
 
 def window_sums(values: np.ndarray, target: np.ndarray, h: int) -> dict[str, np.ndarray]:
@@ -76,18 +92,68 @@ def blocks(windows: pd.DataFrame, split: str) -> np.ndarray:
     return ((windows["origin"] - start) // pd.Timedelta(hours=BLOCK_HOURS)).to_numpy()
 
 
+def read(method: str, split: str) -> tuple[pd.DataFrame, np.ndarray, dict]:
+    """A stored prediction file, refused if the protocol does not allow it to be scored."""
+    w, values, meta = predictions.read(method, split)
+    if meta["design"] is not None and split in predictions.SCORE_ONCE_SPLITS:
+        predictions.require_frozen(meta["design"], meta["model_files_md5"])
+    return w, values, meta
+
+
 def load(methods: list[str], split: str, windows: pd.DataFrame) -> dict[str, tuple[np.ndarray, dict]]:
     """Each method's values on *windows*, refusing what the protocol does not allow."""
     out = {}
     for m in methods:
-        w, values, meta = predictions.read(m, split)
-        if meta["design"] is not None and split in predictions.SCORE_ONCE_SPLITS:
-            predictions.require_frozen(meta["design"], meta["model_files_md5"])
+        w, values, meta = read(m, split)
         keep = pd.MultiIndex.from_frame(w[predictions.KEYS]).isin(pd.MultiIndex.from_frame(windows[predictions.KEYS]))
         w = w[keep].reset_index(drop=True)
         if not w.equals(windows[predictions.KEYS]):
             raise ValueError(f"{m}: its {split} windows are not the scored windows")
         out[m] = (values[keep], meta)
+    return out
+
+
+def forecast_driven(method: str, meta: dict) -> bool:
+    """Whether the recalibration applies to *method*: a trained design or a forecast through a curve."""
+    return meta["design"] is not None or method in baselines.FORECAST_DRIVEN
+
+
+def recalibrated(method: str, split: str, windows: pd.DataFrame, values: np.ndarray) -> tuple[np.ndarray, dict]:
+    """*values* of *method* on *windows* after the rolling recalibration, fitted
+    on the method's raw forecasts on the dense windows of RECALIBRATION_POOL[split];
+    and per farm and lead day the share of windows corrected and the mean a
+    (% of rated), b and s over them."""
+    parts = [read(method, s) for s in RECALIBRATION_POOL[split]]
+    dense = pd.concat([w for w, _, _ in parts], ignore_index=True)
+    dense_values = np.concatenate([v for _, v, _ in parts])
+    dense_target = features.window_scada(dense, "target")["power"]
+    out, log = recalibration.recalibrate(windows, values, dense, dense_values, dense_target)
+    summary = {}
+    for farm, g in log.groupby("farm", sort=False):
+        rated = study.FARMS[farm]["rated_mw"]
+        by_day = {}
+        for day, x in g.groupby("lead_day"):
+            fitted = x.dropna(subset=["a"])
+            by_day[str(day)] = {"share_corrected": len(fitted) / len(x), "a_pct_rated": None, "b": None, "s": None}
+            if len(fitted):
+                by_day[str(day)].update(a_pct_rated=float(100 * fitted["a"].mean() / rated),
+                                        b=float(fitted["b"].mean()), s=float(fitted["s"].mean()))
+        summary[farm] = by_day
+    return out, {"dense_splits": RECALIBRATION_POOL[split], "by_farm_and_lead_day": summary}
+
+
+def by_lead_day(values: np.ndarray, target: np.ndarray, rated: float) -> dict:
+    """MAE, mean error (measured - median), probabilistic score and mean 5-95%
+    band width, % of rated, over the hours of each lead day."""
+    out = {}
+    for d in range(DAYS):
+        hours = slice(24 * d, 24 * (d + 1))
+        v, y = values[:, hours], target[:, hours]
+        s, n = window_sums(v, y, 24), y.size
+        out[str(d + 1)] = {"mae": 100 * float(s["abs"].sum()) / n / rated,
+                           "mean_error": 100 * float((y - v[:, :, 9]).mean()) / rated,
+                           "prob": 100 * float(s["pin"].sum()) / n / rated,
+                           "band_5_95": 100 * float((v[:, :, -1] - v[:, :, 0]).mean()) / rated}
     return out
 
 
@@ -115,7 +181,7 @@ def skill(sums: dict, block: dict, farms: list[str], x: str, y: str, kind: str, 
 
 
 def score(split: str, methods: list[str], pairs: list[tuple[str, str]], farms: list[str] | None = None,
-          first_origin: pd.Timestamp | None = None) -> dict:
+          first_origin: pd.Timestamp | None = None, recalibrate: bool = False) -> dict:
     """The result file's content (without provenance)."""
     windows = predictions.scored_windows(split)
     if farms:
@@ -124,6 +190,14 @@ def score(split: str, methods: list[str], pairs: list[tuple[str, str]], farms: l
         windows = windows[windows["origin"] >= first_origin].reset_index(drop=True)
     farms = [f for f in study.FARMS if f in set(windows["farm"])]
     loaded = load(methods, split, windows)
+    fits = {}
+    if recalibrate:
+        if split not in RECALIBRATION_POOL:
+            raise ValueError(f"the recalibration applies to 2024 and 2025 windows, not to {split}")
+        for m, (v, meta) in loaded.items():
+            if forecast_driven(m, meta):
+                v, fits[m] = recalibrated(m, split, windows, v)
+                loaded[m] = (v, meta)
     target = features.window_scada(windows, "target")["power"]
     rated = {f: study.FARMS[f]["rated_mw"] for f in farms}
     rows = {f: (windows["farm"] == f).to_numpy() for f in farms}
@@ -133,7 +207,8 @@ def score(split: str, methods: list[str], pairs: list[tuple[str, str]], farms: l
               "n_blocks": {f: int(len(np.unique(block[f]))) for f in farms},
               "methods": {m: {"design": meta["design"], "file": str(predictions.path(m, split).relative_to(PROJECT_ROOT)),
                               "md5": study.md5(predictions.path(m, split))} for m, (_, meta) in loaded.items()},
-              "errors_pct_rated": {k: {} for k in METRICS}, "skill": {}, "calibration": {}}
+              "recalibrated": sorted(fits) if recalibrate else None,
+              "errors_pct_rated": {k: {} for k in METRICS}, "skill": {}, "calibration": {}, "by_lead_day": {}}
     for h in HORIZONS:
         sums = {f: {m: {k: s / rated[f] ** (2 if k == "sq" else 1)
                         for k, s in window_sums(v[rows[f]], target[rows[f]], h).items()}
@@ -157,6 +232,12 @@ def score(split: str, methods: list[str], pairs: list[tuple[str, str]], farms: l
         by_day["farm_average"] = {d: [float(np.mean([by_day[f][d][i] for f in farms])) for i in range(19)]
                                   for d in by_day[farms[0]]}
         result["calibration"][m] = by_day
+        days = {f: by_lead_day(v[rows[f]], target[rows[f]], rated[f]) for f in farms}
+        days["farm_average"] = {d: {k: float(np.mean([days[f][d][k] for f in farms])) for k in days[farms[0]][d]}
+                                for d in days[farms[0]]}
+        result["by_lead_day"][m] = days
+    if recalibrate:
+        result["recalibration"] = fits
     return result
 
 
@@ -243,6 +324,8 @@ def main() -> None:
     p.add_argument("--farms", help="comma-separated farms (default: all with windows in the split)")
     p.add_argument("--first_origin", type=lambda t: pd.Timestamp(t, tz="UTC"),
                    help="score only the windows with an origin at or after this UTC time")
+    p.add_argument("--recalibrate", action="store_true",
+                   help="score the forecast-driven methods after the protocol's rolling recalibration")
     p.add_argument("--check_stored", action="store_true")
     p.add_argument("--out", required=True)
     args = p.parse_args()
@@ -254,8 +337,10 @@ def main() -> None:
             p.error("--split and --methods are required unless --check_stored")
         methods = args.methods.split(",")
         pairs = [tuple(x.split(":")) for x in args.skill.split(",") if x]
-        body = score(args.split, methods, pairs, args.farms.split(",") if args.farms else None, args.first_origin)
+        body = score(args.split, methods, pairs, args.farms.split(",") if args.farms else None, args.first_origin,
+                     args.recalibrate)
         inputs = [predictions.path(m, args.split) for m in methods]
+        inputs += [predictions.path(m, s) for m in body["recalibrated"] or [] for s in RECALIBRATION_POOL[args.split]]
     payload = {**study.provenance("scripts/study_score.py", [study.WINDOWS_PATH, *inputs], []), **body}
     out = PROJECT_ROOT / args.out
     study.write_json(out, payload)

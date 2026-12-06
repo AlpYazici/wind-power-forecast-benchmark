@@ -120,3 +120,68 @@ def test_baselines_follow_src_evaluation_baselines():
     np.testing.assert_allclose(out["blend"][0, :, 0], naive.blend_forecast(last, stats["mean"], stats["rho"]))
     np.testing.assert_allclose(out["climatological_distribution"][0, 5], np.quantile(stats["values"], Q))
     assert out["climatological_distribution"][0, 5, 9] == pytest.approx(stats["median"])
+
+
+def test_by_lead_day_reports_each_day_in_percent_of_rated():
+    values = np.zeros((2, 168, 19))
+    values[:, :, 0], values[:, :, 9], values[:, :, 18] = -0.2, 0.0, 0.2
+    target = np.repeat(np.arange(1, 8, dtype=float).repeat(24)[None, :], 2, axis=0) / 10  # day d: d / 10 MW
+    out = sc.by_lead_day(values, target, 2.0)
+    assert list(out) == [str(d) for d in range(1, 8)]
+    assert out["3"]["mae"] == pytest.approx(100 * 0.3 / 2.0)
+    assert out["3"]["mean_error"] == pytest.approx(100 * 0.3 / 2.0)
+    assert out["1"]["band_5_95"] == pytest.approx(100 * 0.4 / 2.0)
+    s = sc.window_sums(values[:, 48:72], target[:, 48:72], 24)
+    assert out["3"]["prob"] == pytest.approx(100 * s["pin"].sum() / 48 / 2.0)
+
+
+def recalibration_index():
+    """Four Kelmarsh test windows in June 2024 and a dense window a day from 15 March."""
+    test = pd.date_range("2024-06-01 05:00", periods=4, freq="7D", tz="UTC")
+    dense = pd.date_range("2024-03-15", "2024-06-30", freq="D", tz="UTC")
+    return pd.concat([
+        pd.DataFrame({"farm": "kelmarsh", "turbine": "KWF1", "split": "test", "origin": test, "nwp_init": test - 17 * H}),
+        pd.DataFrame({"farm": "kelmarsh", "turbine": "KWF1", "split": "test_dense", "origin": dense,
+                      "nwp_init": dense - 12 * H})], ignore_index=True)
+
+
+def curve_of(windows):
+    """A forecast that depends only on the hours it covers."""
+    hours = sc.features.hour_numbers(windows["origin"])[:, None] + np.arange(168)
+    return 1.0 + 0.8 * np.sin(hours / 13.0)
+
+
+def test_recalibration_corrects_only_the_forecast_driven_methods():
+    def read(method, split):
+        w = predictions.scored_windows(split)[predictions.KEYS]
+        if method == "persistence":
+            return w, np.ones((len(w), 168, 19)), {"design": None}
+        values = np.sort(curve_of(w)[:, :, None] + (0.05 * (Q - 0.5) if method == "A" else np.zeros(19)), axis=2)
+        return w, values, {"design": "A", "model_files_md5": {"m": "x"}} if method == "A" else {"design": None}
+
+    def measured(windows, part, columns=("power",)):
+        return {"power": 0.3 + 0.5 * curve_of(windows)}  # the forecast's median is off by a = 0.3, b = 0.5
+
+    methods = ["persistence", "nwp_fitted", "A"]
+    with mock.patch.object(study, "read_windows", recalibration_index), mock.patch.object(predictions, "read", read), \
+            mock.patch.object(predictions, "require_frozen"), mock.patch.object(sc.features, "window_scada", measured):
+        raw = sc.score("test", methods, [])
+        fixed = sc.score("test", methods, [], recalibrate=True)
+    assert raw["recalibrated"] is None and fixed["recalibrated"] == ["A", "nwp_fitted"]
+    mae = {k: {m: r["errors_pct_rated"]["mae"]["168"][m]["kelmarsh"] for m in methods} for k, r in
+           (("raw", raw), ("fixed", fixed))}
+    assert mae["fixed"]["persistence"] == mae["raw"]["persistence"]
+    assert mae["raw"]["nwp_fitted"] > 10 and mae["fixed"]["nwp_fitted"] < 1e-6
+    assert mae["fixed"]["A"] < 1e-6 < mae["raw"]["A"]
+    fit = fixed["recalibration"]["nwp_fitted"]
+    assert fit["dense_splits"] == ["test_dense"]
+    assert fit["by_farm_and_lead_day"]["kelmarsh"]["7"]["share_corrected"] == 1.0
+    assert fit["by_farm_and_lead_day"]["kelmarsh"]["7"]["b"] == pytest.approx(0.5)
+    assert fit["by_farm_and_lead_day"]["kelmarsh"]["1"]["a_pct_rated"] == pytest.approx(100 * 0.3 / 2.05)
+
+
+def test_recalibration_is_refused_on_validation_windows():
+    with pytest.raises(ValueError, match="2024 and 2025"):
+        with mock.patch.object(sc, "load", lambda *a: {}), mock.patch.object(predictions, "scored_windows",
+                                                                            lambda s: index()):
+            sc.score("validation", [], [], recalibrate=True)
