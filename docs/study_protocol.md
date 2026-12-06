@@ -554,3 +554,33 @@ the library curve replaces the fitted one in the queries and as the curve
 that C corrects. One model per farm is trained on the other two farms. In
 2024 it predicts the primary and dense test windows from 24 March 2024
 12:00 UTC on, as B_app; it does not predict the 2025 windows.
+
+### 6 December 2026: the web app was removed
+
+The owner removed the web app from the repository on 6 December 2026,
+before anything was scored on 2024 or 2025: the Next.js frontend, the
+FastAPI service, the serving-latency timing, the app's forecast entry point
+(`predict` in `src/pipeline/predictor.py`) and the weather client's live
+forecast and elevation requests. The study's earlier text is not rewritten;
+this is what follows from the removal.
+
+- **No decision about an app hangs on the study any more.** The sentences
+  of [Question](#question) on which method "the app will use", and the
+  decision rule of amendment 4 (5 December), describe a choice that is no
+  longer made. Their rules are still applied as written and their outcome
+  reported, as statements about the methods, not as a choice for an app.
+- **The app-eligible variants** (`A_app`, `B_app`, `C_app`) are still scored
+  exactly as amendment 4 specifies: leave one farm out, on the primary test
+  windows with an origin from 24 March 2024 12:00 UTC on, against the
+  forecast through the library curve, with the same verdict rule. They are
+  reported as a secondary analysis of *transfer to a farm the model has not
+  seen, without site measurements*.
+- **The deleted code was used by no frozen design.** Of the deleted code,
+  the study's code imported only the weather client (`src/api/weather.py`),
+  and only two of its functions, both kept unchanged; none of the removed
+  functions is referenced by the study's scripts or by `src/study/` and
+  `src/data/` at the commits where A, B and C were trained. The frozen files
+  record the MD5 of every model file and every training input. Every model
+  file and every training input matches them, except A's window index,
+  which was rebuilt to add the dense grids before the removal (decision 3 of
+  6 December above; its other rows are unchanged).
