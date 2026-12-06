@@ -57,13 +57,14 @@ the app (predictor.prepare_model_inputs): the analysis in training and
 validation, in 2024 each hour from the newest 12 UTC run initialised at or
 before it and at least 7 h before the origin. The fitted curve is replaced by
 the library curve. One model per farm, trained on the other two farms'
-training windows; measured power stays the target. The 2024 test uses the
-windows from APP_FIRST_ORIGIN on.
+training windows; measured power stays the target. In 2024 it predicts the
+test and dense windows from APP_FIRST_ORIGIN on (the held runs start on
+14 March 2024), not the 2025 windows.
 
 --check_sampler compares the cached sampler with the published one (see
 check_sampler) and measures its speed: outputs/study/design_b_sampler.json.
 --freeze writes outputs/study/frozen/B.json; --predict <split> predicts the
-scored windows of a split with the frozen models (B_app: test only).
+scored windows of a split with the frozen models (B_app: see above).
 
 Writes models to models/study/B/ (git-ignored), predictions to the store and
 outputs/study/design_b.json. One MPS process at a time.
@@ -116,6 +117,7 @@ CONFIGS = {  # all start from the published weights; one epoch is 1,017 steps of
     "B3": {"learning_rate": 3e-4, "epochs": 4},
 }
 APP_FIRST_ORIGIN = pd.Timestamp("2024-03-24 12:00", tz="UTC")
+APP_SPLITS = ("test", "test_dense")
 TEST_METHODS = {"B": "full", "B_app": "app"}
 PUBLISHED_MODEL = PROJECT_ROOT / "models" / "windfm"
 PUBLISHED_TOKENIZER = PROJECT_ROOT / "models" / "windfm-tokenizer"
@@ -549,12 +551,12 @@ def freeze() -> None:
 
 def predict_split(split: str, device: str) -> None:
     """B on the scored windows of *split*; B_app, each farm by the model
-    trained without it, on the test windows from APP_FIRST_ORIGIN on."""
+    trained without it, on those from APP_FIRST_ORIGIN on of APP_SPLITS."""
     report = read_report()
     windows = predictions.scored_windows(split)
     tokenizer = load_tokenizer(device)
     for method, files in frozen_files(report).items():
-        if method == "B_app" and split != "test":
+        if method == "B_app" and split not in APP_SPLITS:
             continue
         w = windows[windows["origin"] >= APP_FIRST_ORIGIN].reset_index(drop=True) if method == "B_app" else windows
         values = np.empty((len(w), H, len(predictions.QUANTILES)))
