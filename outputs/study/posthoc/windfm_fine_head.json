@@ -1,0 +1,93 @@
+{
+ "command": "python scripts/posthoc_windfm_fine_head.py",
+ "git_commit": "81bc5c9c5dacffd0a8e25a5d09b51ffbfce13e78",
+ "git_dirty": false,
+ "inputs_md5": {
+  "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360",
+  "models/windfm/README.md": "17d37f08d1b9d5edca3ff101e2667a95",
+  "models/windfm/config.json": "81e6f92b3bad77fc54c6f7e1603f4a7d",
+  "models/windfm/model.safetensors": "4b879ef1acb6fe4fc919558edada507b",
+  "models/windfm-tokenizer/README.md": "93a8d51666f37341ca355c1a757b620b",
+  "models/windfm-tokenizer/config.json": "06f3135cc3822e10e6edd49b42bc3132",
+  "models/windfm-tokenizer/model.safetensors": "cf55bc8cff392fca553f45c2ae6591a5"
+ },
+ "outputs_md5": {},
+ "post_hoc": true,
+ "what": "Post hoc, added after the one scoring: how far the fine-token head of the published WindFM differs between its full-sequence forward pass and its sampling path, on the published weights.",
+ "windfm_code": "WindFM/ submodule at commit f0fc5ec",
+ "device": "cpu",
+ "torch": "2.15.0",
+ "small_model": {
+  "eval": {
+   "coarse_max_abs_diff": 0.0,
+   "fine_max_abs_diff": 0.06356871128082275,
+   "fine_logit_sd": 1.0425679683685303,
+   "fine_max_abs_diff_sampling_path_with_rotation": 0.0,
+   "single_query_change_when_keys_1_to_L-2_change": 1.702327013015747
+  },
+  "train": {
+   "coarse_max_abs_diff": 0.0,
+   "fine_max_abs_diff": 1.0320732593536377,
+   "fine_logit_sd": 1.0425679683685303,
+   "fine_max_abs_diff_sampling_path_with_rotation": 0.0,
+   "single_query_change_when_keys_1_to_L-2_change": 0.0
+  }
+ },
+ "published": {
+  "windows_differing_tokens_when_encoded_without_the_forecast_hour": 0,
+  "fine_vocabulary": 1024,
+  "model_in_training_mode": false,
+  "parameters": 4100096,
+  "windows": 9762,
+  "nll_forward": 3.719308614730835,
+  "nll_sampling": 3.7720494270324707,
+  "nll_difference_sampling_minus_forward": 0.05274068936705589,
+  "relative_difference": 0.014180240221321583,
+  "kl_forward_sampling_mean": 0.11164867877960205,
+  "kl_forward_sampling_median": 0.09409767389297485,
+  "top1_agreement": 0.7046711739397664,
+  "coarse_max_abs_diff": 0.0,
+  "naive_standard_error": 0.004881112996739783,
+  "block_bootstrap_ci95": [
+   0.03856906294822693,
+   0.06788132339715958
+  ],
+  "uniform_nll": 6.931471805599453,
+  "by_farm": {
+   "hill_of_towie": {
+    "windows": 6554,
+    "nll_forward": 3.7553844451904297,
+    "nll_sampling": 3.7992236614227295,
+    "nll_difference_sampling_minus_forward": 0.043839167803525925,
+    "relative_difference": 0.011673683300614357,
+    "kl_forward_sampling_mean": 0.10952187329530716,
+    "kl_forward_sampling_median": 0.09238804876804352,
+    "top1_agreement": 0.7085749160817821,
+    "coarse_max_abs_diff": 0.0
+   },
+   "kelmarsh": {
+    "windows": 1697,
+    "nll_forward": 3.6316967010498047,
+    "nll_sampling": 3.6856424808502197,
+    "nll_difference_sampling_minus_forward": 0.05394574627280235,
+    "relative_difference": 0.014854144304990768,
+    "kl_forward_sampling_mean": 0.11333775520324707,
+    "kl_forward_sampling_median": 0.0951729565858841,
+    "top1_agreement": 0.7006482027106659,
+    "coarse_max_abs_diff": 0.0
+   },
+   "penmanshiel": {
+    "windows": 1511,
+    "nll_forward": 3.6612257957458496,
+    "nll_sampling": 3.7512240409851074,
+    "nll_difference_sampling_minus_forward": 0.08999790251255035,
+    "relative_difference": 0.024581357836723328,
+    "kl_forward_sampling_mean": 0.11897680908441544,
+    "kl_forward_sampling_median": 0.09937157481908798,
+    "top1_agreement": 0.6922567835870285,
+    "coarse_max_abs_diff": 0.0
+   }
+  }
+ },
+ "units": "negative log-likelihood and divergence in nats; agreement as a share of windows"
+}
