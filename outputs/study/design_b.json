@@ -1,0 +1,607 @@
+{
+ "train": {
+  "command": "python scripts/study_design_b.py --train",
+  "git_commit": "40f77148b47582dcc45090bca43c8c47a212952b",
+  "git_dirty": false,
+  "inputs_md5": {
+   "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360",
+   "data/hill_of_towie/processed/study_hourly.parquet": "6e63748f84636dc8549877ac38a67cbd",
+   "data/kelmarsh/processed/study_hourly.parquet": "d86ad352f7ff32e160b5053a6ba3f720",
+   "data/penmanshiel/processed/study_hourly.parquet": "f791287a34454dcd640adc8ea8b464ec",
+   "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2017.json": "b602dfc98f0e26f0dfdfb0027da18b86",
+   "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2018.json": "502645c9317600ba9e28eb70e4196a42",
+   "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2019.json": "9132f188a574e4b369350b5c1d935911",
+   "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2020.json": "cbc1af64023c48cdba579d90ff94b5a1",
+   "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2021.json": "9c73660ee3259fa722405e3b2deede99",
+   "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2022.json": "17220d69a4f3ddb0cc894fc9ade423b9",
+   "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2023.json": "6502cb93ddbb77012b07778b6786e25a",
+   "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2017.json": "bf3e872a76b9db13cb3ee8922f330abf",
+   "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2018.json": "abd0d66566a8dd1102ba25f259e6f2f2",
+   "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2019.json": "d3bef202b5847ad9d5e4503e6638c461",
+   "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2020.json": "0378dbd5138020db52c4aa379f3a2b86",
+   "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2021.json": "6f0027028a5ed82c7806d09f92ededb5",
+   "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2022.json": "1fffaf091c41f963c84b373a68476d14",
+   "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2023.json": "4a88ad27a0ff93c2e634373bc9dfd947",
+   "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2017.json": "087d78093e2b6494d92b2a3f8da31171",
+   "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2018.json": "381c9e8dada048e8767357c24e21d7f8",
+   "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2019.json": "1069aa4e53194d4ccb0142a59cce75ea",
+   "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2020.json": "c4e4897d7a1666c3ae51355f3481decb",
+   "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2021.json": "1d628debae0e8799c3e207e6a1c89d53",
+   "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2022.json": "8fbc3291ca6a149d279ab0ac0918bc5d",
+   "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2023.json": "9e9c9638906ecdcdbc5b4fe1cb81795a",
+   "models/windfm/README.md": "17d37f08d1b9d5edca3ff101e2667a95",
+   "models/windfm/config.json": "81e6f92b3bad77fc54c6f7e1603f4a7d",
+   "models/windfm/model.safetensors": "4b879ef1acb6fe4fc919558edada507b",
+   "models/windfm-tokenizer/README.md": "93a8d51666f37341ca355c1a757b620b",
+   "models/windfm-tokenizer/config.json": "06f3135cc3822e10e6edd49b42bc3132",
+   "models/windfm-tokenizer/model.safetensors": "cf55bc8cff392fca553f45c2ae6591a5"
+  },
+  "outputs_md5": {
+   "models/study/B/B1.pt": "e432b448b7332f1ec5828fe8570c5c7a",
+   "models/study/B/B2.pt": "84cef614b8e5a3a74f3cd0943b74a96a",
+   "models/study/B/B3.pt": "f6a6669bcd1a1380c8d55c47e74372fd"
+  },
+  "torch": "2.15.0",
+  "wall_time_seconds": 3711,
+  "configs": {
+   "B1": {
+    "learning_rate": 0.0001,
+    "epochs": 1
+   },
+   "B2": {
+    "learning_rate": 0.0001,
+    "epochs": 4
+   },
+   "B3": {
+    "learning_rate": 0.0003,
+    "epochs": 4
+   }
+  },
+  "train": {
+   "batch_windows": 64,
+   "warmup_steps": 200,
+   "weight_decay": 0.01,
+   "grad_clip_norm": 1.0
+  },
+  "forecast_inputs": [
+   "curve",
+   "curve_rated",
+   "wind_speed",
+   "dir_sin",
+   "dir_cos",
+   "shear",
+   "density"
+  ],
+  "seed": 0,
+  "fits": {
+   "B1": {
+    "train_windows": 65036,
+    "steps": 1017,
+    "seconds": 388,
+    "loss_first_200_steps": [
+     3.769,
+     4.0049,
+     3.5331
+    ],
+    "loss_last_200_steps": [
+     3.4269,
+     3.6698,
+     3.184
+    ],
+    "loss_by_epoch": [
+     [
+      3.5294,
+      3.7718,
+      3.287
+     ]
+    ],
+    "loss_columns": [
+     "(coarse + fine) / 2",
+     "coarse",
+     "fine"
+    ]
+   },
+   "B2": {
+    "train_windows": 65036,
+    "steps": 4068,
+    "seconds": 1563,
+    "loss_first_200_steps": [
+     3.769,
+     4.0049,
+     3.5331
+    ],
+    "loss_last_200_steps": [
+     3.1711,
+     3.4062,
+     2.9361
+    ],
+    "loss_by_epoch": [
+     [
+      3.5098,
+      3.7515,
+      3.2682
+     ],
+     [
+      3.2835,
+      3.5229,
+      3.0442
+     ],
+     [
+      3.2011,
+      3.4379,
+      2.9644
+     ],
+     [
+      3.1719,
+      3.408,
+      2.9358
+     ]
+    ],
+    "loss_columns": [
+     "(coarse + fine) / 2",
+     "coarse",
+     "fine"
+    ]
+   },
+   "B3": {
+    "train_windows": 65036,
+    "steps": 4068,
+    "seconds": 1682,
+    "loss_first_200_steps": [
+     3.6822,
+     3.9202,
+     3.4442
+    ],
+    "loss_last_200_steps": [
+     2.8373,
+     3.0606,
+     2.614
+    ],
+    "loss_by_epoch": [
+     [
+      3.3882,
+      3.6271,
+      3.1493
+     ],
+     [
+      3.0612,
+      3.2924,
+      2.83
+     ],
+     [
+      2.9024,
+      3.1285,
+      2.6763
+     ],
+     [
+      2.8406,
+      3.0649,
+      2.6162
+     ]
+    ],
+    "loss_columns": [
+     "(coarse + fine) / 2",
+     "coarse",
+     "fine"
+    ]
+   }
+  }
+ },
+ "validate": {
+  "command": "python scripts/study_design_b.py --validate",
+  "git_commit": "40f77148b47582dcc45090bca43c8c47a212952b",
+  "git_dirty": false,
+  "inputs_md5": {
+   "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360",
+   "models/study/B/B1.pt": "e432b448b7332f1ec5828fe8570c5c7a",
+   "models/study/B/B2.pt": "84cef614b8e5a3a74f3cd0943b74a96a",
+   "models/study/B/B3.pt": "f6a6669bcd1a1380c8d55c47e74372fd"
+  },
+  "outputs_md5": {
+   "data/study/processed/predictions/B1/validation.parquet": "6aa59ac431e95c1bab3efe6b71ceed8a",
+   "data/study/processed/predictions/B2/validation.parquet": "2afc2a25af63b18e2511de0a25b07e66",
+   "data/study/processed/predictions/B3/validation.parquet": "b450a846191e34cd445d8b491823275b",
+   "data/study/processed/predictions/published_windfm/validation.parquet": "bf6729a992c68dceed4508cfd248cdc3",
+   "data/study/processed/predictions/B_shuffled_forecast/validation.parquet": "7d52b6faf6947d752d70dd2cae75f3f3"
+  },
+  "torch": "2.15.0",
+  "wall_time_seconds": 11119,
+  "choice": {
+   "by": "farm-averaged MAE over hours 1-24 on the 2023 validation windows",
+   "mae_24h_farm_average_pct_rated": {
+    "B1": 12.532274391249985,
+    "B2": 11.015160849073546,
+    "B3": 11.407768306014834
+   },
+   "published_windfm_mae_24h_farm_average_pct_rated": 17.978320375980232,
+   "chosen": "B2"
+  },
+  "runs": {
+   "B1": {
+    "n_windows": 9762,
+    "seconds": 2198,
+    "quantiles_below_0": 0.09650762713996629,
+    "quantiles_above_rated": 0.01249974968151787
+   },
+   "B2": {
+    "n_windows": 9762,
+    "seconds": 2318,
+    "quantiles_below_0": 0.11231142032503919,
+    "quantiles_above_rated": 0.011513334401358858
+   },
+   "B3": {
+    "n_windows": 9762,
+    "seconds": 2205,
+    "quantiles_below_0": 0.11267788016445539,
+    "quantiles_above_rated": 0.011460574967432923
+   },
+   "published_windfm": {
+    "n_windows": 9762,
+    "seconds": 2209,
+    "quantiles_below_0": 0.1327033266427696,
+    "quantiles_above_rated": 0.007175764395623355
+   },
+   "B_shuffled_forecast": {
+    "n_windows": 9762,
+    "seconds": 2175,
+    "quantiles_below_0": 0.1142722163429471,
+    "quantiles_above_rated": 0.010117102836994145
+   }
+  },
+  "published_windfm_clipped_mae_pct_rated": {
+   "24": {
+    "hill_of_towie": 16.281677377001206,
+    "kelmarsh": 17.165451310379716,
+    "penmanshiel": 20.373524768801264,
+    "farm_average": 17.940217818727394
+   },
+   "168": {
+    "hill_of_towie": 19.078179303937624,
+    "kelmarsh": 21.80388071847382,
+    "penmanshiel": 24.220011109286073,
+    "farm_average": 21.700690377232505
+   }
+  },
+  "band_width_5_95_pct_rated_by_lead_day": {
+   "B1": {
+    "1": 40.347567089383595,
+    "2": 45.20724085927523,
+    "3": 45.32197093961315,
+    "4": 45.204269692402825,
+    "5": 45.34470033240303,
+    "6": 45.38464365518983,
+    "7": 45.40099585865348
+   },
+   "B2": {
+    "1": 31.876167184940954,
+    "2": 34.564628174190254,
+    "3": 34.84725998997073,
+    "4": 34.93482970214023,
+    "5": 34.849875830754534,
+    "6": 34.75423897052786,
+    "7": 34.49100805167935
+   },
+   "B3": {
+    "1": 27.825452416334084,
+    "2": 29.00439910846072,
+    "3": 28.88415902538712,
+    "4": 28.93327973033438,
+    "5": 28.858524565954074,
+    "6": 28.812519909951387,
+    "7": 28.76765077267531
+   },
+   "published_windfm": {
+    "1": 58.706704313388904,
+    "2": 66.86078892324504,
+    "3": 67.61985777289158,
+    "4": 68.50695595204887,
+    "5": 69.3481651401524,
+    "6": 70.09584228987536,
+    "7": 71.17104310505239
+   },
+   "B_shuffled_forecast": {
+    "1": 34.405434337005985,
+    "2": 34.93889172273458,
+    "3": 34.85392844998593,
+    "4": 34.75720359604187,
+    "5": 34.61330636456913,
+    "6": 34.49986264668825,
+    "7": 34.33833879784492
+   }
+  },
+  "curtailment_hill_of_towie_2023": {
+   "B2": {
+    "Q1": {
+     "n_windows": 1582,
+     "mae": 15.577728105781631,
+     "mean_error": 0.30593854458302283
+    },
+    "Q2": {
+     "n_windows": 1785,
+     "mae": 8.198230169268477,
+     "mean_error": 0.0783753476907102
+    },
+    "Q3": {
+     "n_windows": 1526,
+     "mae": 10.568038928175776,
+     "mean_error": 2.2431282127048493
+    },
+    "Q4": {
+     "n_windows": 1661,
+     "mae": 12.205932098062114,
+     "mean_error": 1.4206028659831362
+    }
+   },
+   "published_windfm": {
+    "Q1": {
+     "n_windows": 1582,
+     "mae": 18.307197932848837,
+     "mean_error": 1.8619245161919038
+    },
+    "Q2": {
+     "n_windows": 1785,
+     "mae": 10.963517763811288,
+     "mean_error": 3.972951188685408
+    },
+    "Q3": {
+     "n_windows": 1526,
+     "mae": 14.83693928790539,
+     "mean_error": 6.601569359534261
+    },
+    "Q4": {
+     "n_windows": 1661,
+     "mae": 21.692484444451512,
+     "mean_error": 7.605614391187499
+    }
+   },
+   "persistence": {
+    "Q1": {
+     "n_windows": 1582,
+     "mae": 20.901532782512948,
+     "mean_error": 0.6034820496683868
+    },
+    "Q2": {
+     "n_windows": 1785,
+     "mae": 12.446249697726143,
+     "mean_error": 0.4131741093585566
+    },
+    "Q3": {
+     "n_windows": 1526,
+     "mae": 17.284440040121396,
+     "mean_error": 0.9147088604107839
+    },
+    "Q4": {
+     "n_windows": 1661,
+     "mae": 21.849458334695168,
+     "mean_error": 0.28842266099875175
+    }
+   },
+   "nwp_fitted": {
+    "Q1": {
+     "n_windows": 1582,
+     "mae": 16.514099006491488,
+     "mean_error": -6.444547605171767
+    },
+    "Q2": {
+     "n_windows": 1785,
+     "mae": 8.769607549167338,
+     "mean_error": -1.9849218395404635
+    },
+    "Q3": {
+     "n_windows": 1526,
+     "mae": 10.213037199713066,
+     "mean_error": -1.3350998154589564
+    },
+    "Q4": {
+     "n_windows": 1661,
+     "mae": 11.697202227531246,
+     "mean_error": 1.3859629710727206
+    }
+   }
+  }
+ },
+ "app": {
+  "command": "python scripts/study_design_b.py --app",
+  "git_commit": "40f77148b47582dcc45090bca43c8c47a212952b",
+  "git_dirty": false,
+  "inputs_md5": {
+   "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360",
+   "data/hill_of_towie/processed/study_hourly.parquet": "6e63748f84636dc8549877ac38a67cbd",
+   "data/kelmarsh/processed/study_hourly.parquet": "d86ad352f7ff32e160b5053a6ba3f720",
+   "data/penmanshiel/processed/study_hourly.parquet": "f791287a34454dcd640adc8ea8b464ec",
+   "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2017.json": "b602dfc98f0e26f0dfdfb0027da18b86",
+   "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2018.json": "502645c9317600ba9e28eb70e4196a42",
+   "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2019.json": "9132f188a574e4b369350b5c1d935911",
+   "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2020.json": "cbc1af64023c48cdba579d90ff94b5a1",
+   "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2021.json": "9c73660ee3259fa722405e3b2deede99",
+   "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2022.json": "17220d69a4f3ddb0cc894fc9ade423b9",
+   "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2023.json": "6502cb93ddbb77012b07778b6786e25a",
+   "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2017.json": "bf3e872a76b9db13cb3ee8922f330abf",
+   "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2018.json": "abd0d66566a8dd1102ba25f259e6f2f2",
+   "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2019.json": "d3bef202b5847ad9d5e4503e6638c461",
+   "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2020.json": "0378dbd5138020db52c4aa379f3a2b86",
+   "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2021.json": "6f0027028a5ed82c7806d09f92ededb5",
+   "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2022.json": "1fffaf091c41f963c84b373a68476d14",
+   "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2023.json": "4a88ad27a0ff93c2e634373bc9dfd947",
+   "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2017.json": "087d78093e2b6494d92b2a3f8da31171",
+   "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2018.json": "381c9e8dada048e8767357c24e21d7f8",
+   "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2019.json": "1069aa4e53194d4ccb0142a59cce75ea",
+   "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2020.json": "c4e4897d7a1666c3ae51355f3481decb",
+   "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2021.json": "1d628debae0e8799c3e207e6a1c89d53",
+   "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2022.json": "8fbc3291ca6a149d279ab0ac0918bc5d",
+   "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2023.json": "9e9c9638906ecdcdbc5b4fe1cb81795a",
+   "models/windfm/README.md": "17d37f08d1b9d5edca3ff101e2667a95",
+   "models/windfm/config.json": "81e6f92b3bad77fc54c6f7e1603f4a7d",
+   "models/windfm/model.safetensors": "4b879ef1acb6fe4fc919558edada507b",
+   "models/windfm-tokenizer/README.md": "93a8d51666f37341ca355c1a757b620b",
+   "models/windfm-tokenizer/config.json": "06f3135cc3822e10e6edd49b42bc3132",
+   "models/windfm-tokenizer/model.safetensors": "cf55bc8cff392fca553f45c2ae6591a5"
+  },
+  "outputs_md5": {
+   "models/study/B/B_app_without_hill_of_towie.pt": "8bcbc084447488e9a49612a381d7dd4c",
+   "models/study/B/B_app_without_kelmarsh.pt": "c7d30f53e57f5fdf69dcff237628113d",
+   "models/study/B/B_app_without_penmanshiel.pt": "89cba6db5ddd46475268e518ab953ef5",
+   "data/study/processed/predictions/B_app/validation.parquet": "2f4ae2d4f9ff826be76fb5c0e36119ad"
+  },
+  "torch": "2.15.0",
+  "wall_time_seconds": 5362,
+  "config": "B2",
+  "fits": {
+   "hill_of_towie": {
+    "train_windows": 30527,
+    "steps": 1908,
+    "seconds": 771,
+    "loss_first_200_steps": [
+     3.5776,
+     3.8661,
+     3.2891
+    ],
+    "loss_last_200_steps": [
+     2.509,
+     2.7691,
+     2.249
+    ],
+    "loss_by_epoch": [
+     [
+      3.3697,
+      3.6628,
+      3.0765
+     ],
+     [
+      2.8705,
+      3.146,
+      2.5951
+     ],
+     [
+      2.5995,
+      2.8621,
+      2.3369
+     ],
+     [
+      2.5157,
+      2.7747,
+      2.2567
+     ]
+    ],
+    "loss_columns": [
+     "(coarse + fine) / 2",
+     "coarse",
+     "fine"
+    ]
+   },
+   "kelmarsh": {
+    "train_windows": 55446,
+    "steps": 3468,
+    "seconds": 1340,
+    "loss_first_200_steps": [
+     3.6069,
+     3.9061,
+     3.3078
+    ],
+    "loss_last_200_steps": [
+     2.2024,
+     2.4533,
+     1.9515
+    ],
+    "loss_by_epoch": [
+     [
+      3.1943,
+      3.4904,
+      2.8982
+     ],
+     [
+      2.4977,
+      2.7617,
+      2.2336
+     ],
+     [
+      2.2647,
+      2.5169,
+      2.0124
+     ],
+     [
+      2.2062,
+      2.4555,
+      1.9569
+     ]
+    ],
+    "loss_columns": [
+     "(coarse + fine) / 2",
+     "coarse",
+     "fine"
+    ]
+   },
+   "penmanshiel": {
+    "train_windows": 44099,
+    "steps": 2760,
+    "seconds": 1072,
+    "loss_first_200_steps": [
+     3.562,
+     3.8446,
+     3.2795
+    ],
+    "loss_last_200_steps": [
+     2.244,
+     2.488,
+     2.0
+    ],
+    "loss_by_epoch": [
+     [
+      3.2414,
+      3.5248,
+      2.9581
+     ],
+     [
+      2.5799,
+      2.8397,
+      2.3202
+     ],
+     [
+      2.3179,
+      2.5645,
+      2.0713
+     ],
+     [
+      2.2487,
+      2.4918,
+      2.0057
+     ]
+    ],
+    "loss_columns": [
+     "(coarse + fine) / 2",
+     "coarse",
+     "fine"
+    ]
+   }
+  },
+  "runs": {
+   "hill_of_towie": {
+    "n_windows": 6554,
+    "seconds": 1351,
+    "quantiles_below_0": 0.09101924019692197,
+    "quantiles_above_rated": 0.002831164346630996
+   },
+   "kelmarsh": {
+    "n_windows": 1697,
+    "seconds": 351,
+    "quantiles_below_0": 0.04524127053048059,
+    "quantiles_above_rated": 0.04682467069264203
+   },
+   "penmanshiel": {
+    "n_windows": 1511,
+    "seconds": 313,
+    "quantiles_below_0": 0.2864463856530804,
+    "quantiles_above_rated": 0.015442104599685846
+   }
+  },
+  "band_width_5_95_pct_rated_by_lead_day": {
+   "1": 22.24020906045965,
+   "2": 24.24380898976746,
+   "3": 24.552605296153228,
+   "4": 24.760733780351604,
+   "5": 24.770011889523875,
+   "6": 24.994937317544245,
+   "7": 25.07851160306562
+  }
+ }
+}
