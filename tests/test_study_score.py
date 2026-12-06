@@ -164,7 +164,8 @@ def test_recalibration_corrects_only_the_forecast_driven_methods():
 
     methods = ["persistence", "nwp_fitted", "A"]
     with mock.patch.object(study, "read_windows", recalibration_index), mock.patch.object(predictions, "read", read), \
-            mock.patch.object(predictions, "require_frozen"), mock.patch.object(sc.features, "window_scada", measured):
+            mock.patch.object(predictions, "require_frozen"), mock.patch.object(sc.features, "window_scada", measured), \
+            mock.patch.object(study, "md5", lambda path: "0" * 32):  # the faked files are not on disk
         raw = sc.score("test", methods, [])
         fixed = sc.score("test", methods, [], recalibrate=True)
     assert raw["recalibrated"] is None and fixed["recalibrated"] == ["A", "nwp_fitted"]
