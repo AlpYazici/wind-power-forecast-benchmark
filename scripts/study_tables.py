@@ -25,11 +25,11 @@ NAMES = {
     "climatological_distribution": "climatological distribution", "blend": "blend",
     "nwp_library": "weather → library curve", "nwp_fitted": "weather → fitted curve",
     "A1": "A1", "A2": "A2", "A3": "A3", "A_no_history": "A without history",
-    "A_app": "A app-eligible (leave one farm out)",
+    "A_app": "A for an unseen farm (no site measurements)",
     "published_windfm": "published WindFM", "B1": "B1", "B2": "B2", "B3": "B3",
-    "B_shuffled_forecast": "B with shuffled forecast", "B_app": "B app-eligible (leave one farm out)",
+    "B_shuffled_forecast": "B with shuffled forecast", "B_app": "B for an unseen farm (no site measurements)",
     "C1": "C1", "C2": "C2", "C3": "C3", "C_shuffled_history": "C with shuffled history",
-    "C_shuffled_forecast": "C with shuffled forecast", "C_app": "C app-eligible (leave one farm out)",
+    "C_shuffled_forecast": "C with shuffled forecast", "C_app": "C for an unseen farm (no site measurements)",
 }
 VALIDATION_METHODS = list(NAMES)
 NAMES.update({"A": "A", "B": "B", "C": "C"})
@@ -120,7 +120,7 @@ def fit_table() -> str:
     for name, fit in d["fits"].items():
         farm = name.removeprefix("A_app_without_")
         v = d["validation"]["A_app"][farm] if farm != name else d["validation"][name]
-        label = f"A app-eligible, trained without {sc.FARM_NAMES[farm]}" if farm != name else NAMES[name]
+        label = f"A for an unseen farm, trained without {sc.FARM_NAMES[farm]}" if farm != name else NAMES[name]
         rows.append(f"| {label} | {fit['train_windows']:,} | {fit['train_rows']:,} "
                     f"| {100 * v['hours_with_crossing_quantiles']:.1f}% | {100 * v['quantiles_below_0']:.1f}% "
                     f"| {100 * v['quantiles_above_rated']:.1f}% |")
@@ -152,12 +152,12 @@ def b_config_table() -> str:
 
 
 def b_app_table() -> str:
-    """The app-eligible B's three models: training windows, steps and time."""
+    """B's three models for an unseen farm: training windows, steps and time."""
     fits = load("design_b.json")["app"]["fits"]
     rows = ["| Model | Training windows | Steps | Training time | Training loss, last 200 steps |",
             "|---|---|---|---|---|"]
     for farm, fit in fits.items():
-        rows.append(f"| B app-eligible, trained without {sc.FARM_NAMES[farm]} | {fit['train_windows']:,} "
+        rows.append(f"| B for an unseen farm, trained without {sc.FARM_NAMES[farm]} | {fit['train_windows']:,} "
                     f"| {fit['steps']:,} | {fit['seconds'] / 60:.0f} min | {fit['loss_last_200_steps'][0]:.2f} |")
     return "\n".join(rows)
 
@@ -190,11 +190,11 @@ def c_loss_table() -> str:
 
 
 def c_app_table() -> str:
-    """The app-eligible C's three models: training windows, steps and time."""
+    """C's three models for an unseen farm: training windows, steps and time."""
     fits = load("design_c.json")["app"]["fits"]
     rows = ["| Model | Training windows | Steps | Training time |", "|---|---|---|---|"]
     for farm, fit in fits.items():
-        rows.append(f"| C app-eligible, trained without {sc.FARM_NAMES[farm]} | {fit['train_windows']:,} "
+        rows.append(f"| C for an unseen farm, trained without {sc.FARM_NAMES[farm]} | {fit['train_windows']:,} "
                     f"| {fit['steps']:,} | {fit['seconds'] / 60:.0f} min |")
     return "\n".join(rows)
 

@@ -1,6 +1,6 @@
 # Data: wind farms and archived weather forecasts
 
-This page lists the SCADA datasets behind the evaluation, how they are turned
+This page lists the SCADA datasets behind the benchmark, how they are turned
 into hourly tables, how much of each year survives, and which archived
 weather forecasts Open-Meteo holds for each farm. The Hill of Towie data are
 described in [benchmark.md](benchmark.md#setup). No dataset is in the
@@ -267,7 +267,7 @@ lead days 1–4. It is a coarse global model without hub-height wind.
 ## The forecasting study
 
 The study of [study_protocol.md](study_protocol.md) uses more years than the
-evaluation above: Hill of Towie 2017–2025, Kelmarsh and Penmanshiel
+benchmark above: Hill of Towie 2017–2025, Kelmarsh and Penmanshiel
 2017–2024. Five scripts build its data, in the order given under
 [Reproduce the study](../README.md#reproduce-the-study). Each writes a report
 with the command, the git commit and the MD5 of every input and output to
@@ -348,7 +348,7 @@ any incomplete hour, so these gaps cost training windows.
 ### Hill of Towie: wind direction
 
 - **The direction input is the nacelle yaw position in every year**, as in
-  the evaluation. The turbines' own wind direction (`wtc_ActualWindDirection`,
+  the benchmark. The turbines' own wind direction (`wtc_ActualWindDirection`,
   the yaw position combined with the vane) is in the record only from
   2022-04-04 08:00. In producing hours (mean power at least 5% of rated) the
   two differ by 0.5° on average in 2022–2025 (over 30° in under 0.1% of
@@ -415,7 +415,7 @@ The study asks both sources for the same ten variables: wind speed at 10, 80,
 100 and 120 m, direction at 10, 80 and 120 m, 10 m gusts, 2 m temperature and
 surface pressure (the 100 m direction is left out to keep each request at ten
 variables, which Open-Meteo counts as one call). Every feature can therefore
-be built the same way from either source; the app's hub-height wind
+be built the same way from either source; the hub-height wind
 (`weather._hourly_to_windfm`) uses the 10 and 80 m values.
 
 - **Analysis**: every hour of 2017–2025 at all three farms, with all ten
@@ -446,7 +446,8 @@ values are the same, and Open-Meteo may revise its archives.
 ### Weather: issued forecast against the analysis
 
 On the 168 forecast hours of every origin with a run, the issued forecast
-minus the analysis of the same hour, for the app's hub-height wind (m/s). Bias
+minus the analysis of the same hour, for the hub-height wind of
+`weather._hourly_to_windfm` (m/s). Bias
 is the mean difference, MAE the mean absolute difference, r the correlation.
 Lead day 1 is forecast hours 1–24.
 
@@ -552,12 +553,12 @@ models/                         ignored
 ├── windfm/, windfm-tokenizer/  published WindFM weights from Hugging Face
 └── study/<design>/             the study's trained models (study_design_a.py, study_design_b.py)
 outputs/                        in git
-├── evaluation/                 result files of the evaluation, each with the command that made it
+├── benchmark/                  result files of the benchmark, each with the command that made it
 └── study/                      one report per step of the study; frozen/<design>.json
 ```
 
 - **Hourly tables.** `eval.parquet` and `reference.parquet` are the test and
-  reference years of the evaluation, written by the loaders
+  reference years of the benchmark, written by the loaders
   ([Reproduce](#reproduce) and [benchmark.md](benchmark.md#reproduce));
   `study_hourly.parquet` holds all the study's years of a farm
   ([Hourly tables](#hourly-tables)).

@@ -856,7 +856,7 @@ def design_b_claims() -> list[tuple[str, str]]:
         f"library\n  curve: it loses ({tie(skill('B_app vs nwp_library'))})",
         f"Its probabilistic score,\n  {err('B_app', metric='prob')}, beats the library curve's "
         f"{err('nwp_library', metric='prob')}",
-        f"It loses to A's app-eligible\n  variant ({tie(skill('B_app vs A_app'))})",
+        f"It loses to A's variant\n  for an unseen farm ({tie(skill('B_app vs A_app'))})",
         f"{b} was chosen: its farm-averaged day-ahead MAE was\n{mae[b]:.2f}%, against {mae[others[0]]:.2f}% for "
         f"{others[0]} and {mae[others[1]]:.2f}% for {others[1]}",
         f"It took {sampler['seconds_per_window_by_windows_per_batch']['32']:.2f} s per window on MPS, against\n"
@@ -928,7 +928,8 @@ def design_c_claims() -> list[tuple[str, str]]:
         f"({sign('C_app vs nwp_library', 'hill_of_towie')})",
         f"Its probabilistic\n  score, {err('C_app', metric='prob')}, beats the library curve's "
         f"{err('nwp_library', metric='prob')}",
-        f"It loses to A's\n  app-eligible variant ({tie(skill('C_app vs A_app'))}) and ties with B's (B's\n  against "
+        f"It loses to A's\n  variant for an unseen farm ({tie(skill('C_app vs A_app'))}) and ties with B's (B's\n  "
+        f"against "
         f"C's: {tie(skill('B_app vs C_app'))})",
         f"from a random start for {epochs}\nepochs",
         f"{c} was chosen: its\nfarm-averaged day-ahead MAE was {mae[c]:.3f}%, against {mae[others[0]]:.3f}% for "

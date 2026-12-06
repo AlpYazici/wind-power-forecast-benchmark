@@ -67,11 +67,14 @@ Two more models use A's chosen configuration:
 
 - **A without history** reads no measured power at all. Comparing A with it
   shows what the measured history adds.
-- **A app-eligible** is the variant the app could run at a site with no
-  measurements: no turbine identity, no measured power, and the catalogue
-  curve instead of the fitted one. It is trained on two farms and scored on
-  the third, for each farm in turn (*leave one farm out*), and compared with
-  the weather through the library curve.
+- **A for an unseen farm** is the variant for a farm the model has not seen, without
+  site measurements: no turbine identity, no measured power, and the
+  catalogue curve instead of the fitted one. It is trained on two farms and
+  scored on the third, for each farm in turn (*leave one farm out*), and
+  compared with the weather through the library curve. The protocol calls
+  these variants *app-eligible*, because the removed web app could have run
+  them at a site without measurements; their identifiers (`A_app`, `B_app`,
+  `C_app`, and the runs `app_test` and `app_test_dense`) keep that suffix.
 
 **Design B** is the published WindFM with one addition: a linear layer that
 adds the weather of the next hour to each of WindFM's inputs from the last
@@ -97,10 +100,10 @@ Three more runs use B's chosen configuration:
 - **B with shuffled forecast** gets, for every window, the weather of another
   window of the same farm, with its own measured history: if B ignored the
   weather, its score would hardly move.
-- **B app-eligible** is B without SCADA, like A's app-eligible variant: its
-  240 h of history are the weather of those hours, with the power the app
-  derives from it (the wind through the library curve), and the library
-  curve replaces the fitted one. Leave one farm out, as for A.
+- **B for an unseen farm** is B without SCADA, like A's: its 240 h of history are the
+  weather of those hours, with power derived from it (the wind through the
+  library curve), and the library curve replaces the fitted one. Leave one
+  farm out, as for A.
 
 **A finding about the published WindFM code.** Building B showed that the
 published code computes the fine token one way when it samples and another
@@ -136,7 +139,7 @@ sizes. Three more runs use C's chosen configuration:
   history, so this is not the same question as A without history.
 - **C with shuffled forecast** gets the weather of another window of the
   same farm (and with it the curve it corrects), with its own history.
-- **C app-eligible** is C without SCADA, built like B's: its history is the
+- **C for an unseen farm** is C without SCADA, built like B's: its history is the
   weather of the 240 h before the origin with the library curve's power, and
   it corrects the library curve instead of the fitted one. Leave one farm
   out.
@@ -213,7 +216,7 @@ transformer, not merely as good.
 one scoring) starts from the weather through the fitted curve and lets a more
 complex candidate replace the current choice only if it beats it. A beats the
 fitted curve on the 24 h MAE by +0.178 (+0.129 to +0.228), and neither C nor
-B beats A. The app the choice was meant for has been removed, so this is a
+B beats A. The web app the choice was meant for has been removed, so this is a
 statement about the methods, not a decision.
 
 ### The primary test in full
@@ -472,7 +475,7 @@ scored on. MAE / probabilistic score, % of rated power:
 | A without history | 10.9 / 8.3 | 11.5 / 8.7 | 12.0 / 9.1 | 16.1 / 12.5 |
 | B | 13.0 / 10.0 | 13.9 / 10.8 | 14.2 / 11.1 | 17.3 / 13.8 |
 | C | 13.2 / 10.1 | 14.0 / 10.8 | 14.5 / 11.2 | 17.9 / 14.3 |
-| A app-eligible (leave one farm out) | 12.5 / 9.8 | 13.2 / 10.3 | 13.5 / 10.6 | 16.8 / 13.6 |
+| A for an unseen farm (no site measurements) | 12.5 / 9.8 | 13.2 / 10.3 | 13.5 / 10.6 | 16.8 / 13.6 |
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
@@ -540,8 +543,8 @@ scored on. MAE / probabilistic score, % of rated power:
 | published WindFM vs weather → fitted curve | probabilistic score | −0.118 [−0.203, −0.045] loses | −0.144 [−0.234, −0.061] loses | −0.154 [−0.246, −0.060] loses | +0.016 [−0.069, +0.091] tie |
 | published WindFM vs weather → library curve | MAE | −0.552 [−0.697, −0.432] loses | −0.569 [−0.715, −0.429] loses | −0.577 [−0.718, −0.428] loses | −0.320 [−0.441, −0.216] loses |
 | published WindFM vs weather → library curve | probabilistic score | −0.142 [−0.249, −0.057] loses | −0.153 [−0.257, −0.059] loses | −0.163 [−0.258, −0.066] loses | +0.020 [−0.067, +0.096] tie |
-| A app-eligible (leave one farm out) vs weather → library curve | MAE | −0.007 [−0.040, +0.017] tie | +0.007 [−0.014, +0.023] tie | +0.018 [+0.001, +0.034] beats | +0.022 [+0.011, +0.035] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | probabilistic score | +0.214 [+0.192, +0.233] beats | +0.224 [+0.206, +0.239] beats | +0.229 [+0.214, +0.244] beats | +0.207 [+0.194, +0.221] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | MAE | −0.007 [−0.040, +0.017] tie | +0.007 [−0.014, +0.023] tie | +0.018 [+0.001, +0.034] beats | +0.022 [+0.011, +0.035] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.214 [+0.192, +0.233] beats | +0.224 [+0.206, +0.239] beats | +0.229 [+0.214, +0.244] beats | +0.207 [+0.194, +0.221] beats |
 
 The protocol's confirmation rule asks whether the chosen method, A, loses to
 the method it replaced, the fitted curve, on the 24 h MAE at Hill of Towie in
@@ -668,7 +671,7 @@ and horizon, MAE / probabilistic score:
 | A without history | 10.3 / 7.8 | 11.0 / 8.4 | 11.8 / 8.9 | 15.8 / 12.3 |
 | B | 12.7 / 9.8 | 13.5 / 10.4 | 14.1 / 10.9 | 17.0 / 13.6 |
 | C | 12.0 / 9.1 | 12.7 / 9.7 | 13.4 / 10.3 | 17.1 / 13.6 |
-| A app-eligible (leave one farm out) | 12.0 / 9.3 | 12.5 / 9.8 | 13.1 / 10.3 | 16.3 / 13.2 |
+| A for an unseen farm (no site measurements) | 12.0 / 9.3 | 12.5 / 9.8 | 13.1 / 10.3 | 16.3 / 13.2 |
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
@@ -722,8 +725,8 @@ and horizon, MAE / probabilistic score:
 | weather → fitted curve vs persistence | probabilistic score | +0.356 [+0.305, +0.401] beats | +0.434 [+0.381, +0.474] beats | +0.452 [+0.399, +0.491] beats | +0.385 [+0.339, +0.421] beats |
 | weather → library curve vs persistence | MAE | +0.367 [+0.312, +0.414] beats | +0.441 [+0.385, +0.484] beats | +0.457 [+0.402, +0.497] beats | +0.382 [+0.336, +0.419] beats |
 | weather → library curve vs persistence | probabilistic score | +0.367 [+0.312, +0.414] beats | +0.441 [+0.385, +0.484] beats | +0.457 [+0.402, +0.497] beats | +0.382 [+0.336, +0.419] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | MAE | +0.011 [−0.005, +0.027] tie | +0.015 [+0.000, +0.029] beats | +0.019 [+0.006, +0.033] beats | +0.024 [+0.015, +0.035] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | probabilistic score | +0.232 [+0.220, +0.244] beats | +0.231 [+0.220, +0.242] beats | +0.231 [+0.220, +0.241] beats | +0.211 [+0.200, +0.221] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | MAE | +0.011 [−0.005, +0.027] tie | +0.015 [+0.000, +0.029] beats | +0.019 [+0.006, +0.033] beats | +0.024 [+0.015, +0.035] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.232 [+0.220, +0.244] beats | +0.231 [+0.220, +0.242] beats | +0.231 [+0.220, +0.241] beats | +0.211 [+0.200, +0.221] beats |
 
 The ranking is the same, with intervals two to three times narrower: B loses
 to A by −0.202 (−0.243 to −0.163) and C by −0.095 (−0.116 to −0.075) at 24 h
@@ -780,7 +783,7 @@ recalibrated, % of rated power:
 | `test` | weather → fitted curve | 10.9 → 11.4 | 15.5 → 16.1 | 10.9 → 11.4 | 15.5 → 16.1 |
 | `test` | weather → library curve | 12.4 → 12.6 | 17.0 → 17.3 | 12.4 → 12.6 | 17.0 → 17.3 |
 | `confirmation` | A | 10.9 → 11.3 | 16.1 → 16.4 | 8.3 → 8.8 | 12.6 → 13.0 |
-| `confirmation` | A app-eligible (leave one farm out) | 12.5 → 13.2 | 16.8 → 17.5 | 9.8 → 10.2 | 13.6 → 14.1 |
+| `confirmation` | A for an unseen farm (no site measurements) | 12.5 → 13.2 | 16.8 → 17.5 | 9.8 → 10.2 | 13.6 → 14.1 |
 | `confirmation` | A without history | 10.9 → 11.4 | 16.1 → 16.4 | 8.3 → 8.8 | 12.5 → 13.0 |
 | `confirmation` | B | 13.0 → 13.4 | 17.3 → 18.0 | 10.0 → 10.4 | 13.8 → 14.5 |
 | `confirmation` | C | 13.2 → 13.2 | 17.9 → 17.7 | 10.1 → 10.2 | 14.3 → 14.1 |
@@ -793,26 +796,26 @@ recalibrated, % of rated power:
 | `test_dense` | weather → fitted curve | 11.0 → 11.3 | 15.8 → 16.4 | 11.0 → 11.3 | 15.8 → 16.4 |
 | `test_dense` | weather → library curve | 13.5 → 13.4 | 17.7 → 17.9 | 13.5 → 13.4 | 17.7 → 17.9 |
 | `confirmation_dense` | A | 10.2 → 10.7 | 15.8 → 16.0 | 7.7 → 8.3 | 12.3 → 12.7 |
-| `confirmation_dense` | A app-eligible (leave one farm out) | 12.0 → 12.8 | 16.3 → 17.0 | 9.3 → 9.8 | 13.2 → 13.7 |
+| `confirmation_dense` | A for an unseen farm (no site measurements) | 12.0 → 12.8 | 16.3 → 17.0 | 9.3 → 9.8 | 13.2 → 13.7 |
 | `confirmation_dense` | A without history | 10.3 → 10.8 | 15.8 → 16.0 | 7.8 → 8.4 | 12.3 → 12.7 |
 | `confirmation_dense` | B | 12.7 → 13.2 | 17.0 → 17.7 | 9.8 → 10.3 | 13.6 → 14.2 |
 | `confirmation_dense` | C | 12.0 → 12.5 | 17.1 → 17.0 | 9.1 → 9.6 | 13.6 → 13.6 |
 | `confirmation_dense` | weather → fitted curve | 12.3 → 12.5 | 16.7 → 16.9 | 12.3 → 12.5 | 16.7 → 16.9 |
 | `confirmation_dense` | weather → library curve | 12.1 → 12.5 | 16.7 → 17.0 | 12.1 → 12.5 | 16.7 → 17.0 |
 | `app_test` | A | 9.0 → 9.4 | 15.0 → 15.4 | 6.8 → 7.3 | 11.7 → 12.4 |
-| `app_test` | A app-eligible (leave one farm out) | 10.9 → 12.1 | 15.6 → 16.5 | 8.5 → 9.5 | 12.5 → 13.5 |
+| `app_test` | A for an unseen farm (no site measurements) | 10.9 → 12.1 | 15.6 → 16.5 | 8.5 → 9.5 | 12.5 → 13.5 |
 | `app_test` | B | 10.8 → 11.6 | 15.7 → 16.5 | 8.3 → 9.0 | 12.5 → 13.3 |
-| `app_test` | B app-eligible (leave one farm out) | 13.5 → 13.8 | 17.5 → 18.0 | 11.4 → 11.5 | 15.1 → 15.3 |
+| `app_test` | B for an unseen farm (no site measurements) | 13.5 → 13.8 | 17.5 → 18.0 | 11.4 → 11.5 | 15.1 → 15.3 |
 | `app_test` | C | 10.5 → 11.0 | 15.6 → 15.9 | 8.0 → 8.5 | 12.6 → 13.0 |
-| `app_test` | C app-eligible (leave one farm out) | 13.0 → 13.2 | 17.5 → 17.4 | 10.3 → 10.6 | 14.3 → 14.4 |
+| `app_test` | C for an unseen farm (no site measurements) | 13.0 → 13.2 | 17.5 → 17.4 | 10.3 → 10.6 | 14.3 → 14.4 |
 | `app_test` | weather → fitted curve | 10.9 → 11.4 | 15.4 → 16.0 | 10.9 → 11.4 | 15.4 → 16.0 |
 | `app_test` | weather → library curve | 12.5 → 12.8 | 16.9 → 17.2 | 12.5 → 12.8 | 16.9 → 17.2 |
 | `app_test_dense` | A | 9.4 → 9.7 | 15.3 → 15.6 | 7.1 → 7.5 | 11.9 → 12.6 |
-| `app_test_dense` | A app-eligible (leave one farm out) | 11.4 → 12.3 | 16.1 → 17.0 | 8.9 → 9.8 | 12.8 → 13.9 |
+| `app_test_dense` | A for an unseen farm (no site measurements) | 11.4 → 12.3 | 16.1 → 17.0 | 8.9 → 9.8 | 12.8 → 13.9 |
 | `app_test_dense` | B | 11.3 → 12.0 | 16.0 → 16.8 | 8.7 → 9.2 | 12.8 → 13.5 |
-| `app_test_dense` | B app-eligible (leave one farm out) | 14.4 → 14.5 | 17.9 → 18.4 | 12.2 → 12.1 | 15.4 → 15.7 |
+| `app_test_dense` | B for an unseen farm (no site measurements) | 14.4 → 14.5 | 17.9 → 18.4 | 12.2 → 12.1 | 15.4 → 15.7 |
 | `app_test_dense` | C | 10.4 → 10.7 | 15.8 → 16.0 | 7.9 → 8.3 | 12.7 → 13.0 |
-| `app_test_dense` | C app-eligible (leave one farm out) | 13.5 → 13.5 | 17.8 → 17.8 | 10.6 → 10.8 | 14.6 → 14.8 |
+| `app_test_dense` | C for an unseen farm (no site measurements) | 13.5 → 13.5 | 17.8 → 17.8 | 10.6 → 10.8 | 14.6 → 14.8 |
 | `app_test_dense` | weather → fitted curve | 10.9 → 11.3 | 15.7 → 16.4 | 10.9 → 11.3 | 15.7 → 16.4 |
 | `app_test_dense` | weather → library curve | 13.5 → 13.4 | 17.6 → 17.8 | 13.5 → 13.4 | 17.6 → 17.8 |
 
@@ -880,10 +883,10 @@ On the 2025 windows, fitted on the 2024 and 2025 dense windows:
 | C | intercept a | 4.4% | 5.5% | 6.7% | 8.2% | 11.4% | 14.8% | 17.6% |
 | C | slope b | 0.76 | 0.72 | 0.68 | 0.62 | 0.51 | 0.40 | 0.27 |
 | C | spread factor s | 1.87 | 2.16 | 2.51 | 2.79 | 2.95 | 3.00 | 3.00 |
-| A app-eligible (leave one farm out) | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
-| A app-eligible (leave one farm out) | intercept a | 4.7% | 6.0% | 7.0% | 8.4% | 11.0% | 14.8% | 17.7% |
-| A app-eligible (leave one farm out) | slope b | 0.84 | 0.80 | 0.76 | 0.70 | 0.60 | 0.45 | 0.31 |
-| A app-eligible (leave one farm out) | spread factor s | 2.16 | 2.42 | 2.73 | 2.93 | 2.99 | 3.00 | 3.00 |
+| A for an unseen farm (no site measurements) | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
+| A for an unseen farm (no site measurements) | intercept a | 4.7% | 6.0% | 7.0% | 8.4% | 11.0% | 14.8% | 17.7% |
+| A for an unseen farm (no site measurements) | slope b | 0.84 | 0.80 | 0.76 | 0.70 | 0.60 | 0.45 | 0.31 |
+| A for an unseen farm (no site measurements) | spread factor s | 2.16 | 2.42 | 2.73 | 2.93 | 2.99 | 3.00 | 3.00 |
 
 The fits found what the protocol's first threat predicted: the slope b of A
 falls from 0.85 on day 1 to 0.36 on day 7, pulling the median towards the
@@ -994,7 +997,7 @@ in all four runs, and A still beats both curves.
 
 ### Transfer to a farm without measurements
 
-The fourth amendment's app-eligible variants read no turbine identity and no
+The fourth amendment's variants for an unseen farm read no turbine identity and no
 measured power, and use the library curve where the designs use the fitted
 one; each farm's variant was trained on the other two farms. They are scored
 on the primary windows from 24 March 2024 12:00 UTC on: 244 windows (172, 38,
@@ -1008,9 +1011,9 @@ are shown for reference. Day-ahead MAE, % of rated power:
 | A | 10.8% | 7.3% | 9.0% | 9.0% |
 | B | 12.9% | 8.7% | 10.9% | 10.8% |
 | C | 12.7% | 8.4% | 10.4% | 10.5% |
-| A app-eligible (leave one farm out) | 12.4% | 8.8% | 11.4% | 10.9% |
-| C app-eligible (leave one farm out) | 15.8% | 9.8% | 13.5% | 13.0% |
-| B app-eligible (leave one farm out) | 13.7% | 12.3% | 14.4% | 13.5% |
+| A for an unseen farm (no site measurements) | 12.4% | 8.8% | 11.4% | 10.9% |
+| C for an unseen farm (no site measurements) | 15.8% | 9.8% | 13.5% | 13.0% |
+| B for an unseen farm (no site measurements) | 13.7% | 12.3% | 14.4% | 13.5% |
 
 MAE / probabilistic score by horizon, farm average:
 
@@ -1021,67 +1024,67 @@ MAE / probabilistic score by horizon, farm average:
 | A | 9.0 / 6.8 | 9.9 / 7.5 | 10.7 / 8.1 | 15.0 / 11.7 |
 | B | 10.8 / 8.3 | 11.9 / 9.2 | 12.8 / 9.8 | 15.7 / 12.5 |
 | C | 10.5 / 8.0 | 11.1 / 8.5 | 11.7 / 9.1 | 15.6 / 12.6 |
-| A app-eligible (leave one farm out) | 10.9 / 8.5 | 11.5 / 9.0 | 12.3 / 9.7 | 15.6 / 12.5 |
-| C app-eligible (leave one farm out) | 13.0 / 10.3 | 13.6 / 10.8 | 14.5 / 11.5 | 17.5 / 14.3 |
-| B app-eligible (leave one farm out) | 13.5 / 11.4 | 14.5 / 12.4 | 15.5 / 13.3 | 17.5 / 15.1 |
+| A for an unseen farm (no site measurements) | 10.9 / 8.5 | 11.5 / 9.0 | 12.3 / 9.7 | 15.6 / 12.5 |
+| C for an unseen farm (no site measurements) | 13.0 / 10.3 | 13.6 / 10.8 | 14.5 / 11.5 | 17.5 / 14.3 |
+| B for an unseen farm (no site measurements) | 13.5 / 11.4 | 14.5 / 12.4 | 15.5 / 13.3 | 17.5 / 15.1 |
 
 Per farm:
 
 | Comparison | Metric | Farm | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|---|
-| A app-eligible (leave one farm out) vs weather → library curve | MAE | Hill of Towie | +0.012 [−0.005, +0.030] tie | +0.017 [+0.002, +0.032] beats | +0.023 [+0.006, +0.040] beats | +0.028 [+0.017, +0.040] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | MAE | Kelmarsh | +0.182 [+0.113, +0.250] beats | +0.163 [+0.127, +0.202] beats | +0.155 [+0.113, +0.196] beats | +0.104 [+0.078, +0.130] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | MAE | Penmanshiel | +0.197 [+0.114, +0.276] beats | +0.185 [+0.127, +0.241] beats | +0.190 [+0.149, +0.233] beats | +0.099 [+0.076, +0.121] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | MAE | farm average | +0.131 [+0.091, +0.170] beats | +0.124 [+0.095, +0.151] beats | +0.127 [+0.104, +0.148] beats | +0.077 [+0.064, +0.090] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Hill of Towie | +0.231 [+0.212, +0.250] beats | +0.231 [+0.214, +0.246] beats | +0.232 [+0.215, +0.247] beats | +0.213 [+0.202, +0.224] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Kelmarsh | +0.371 [+0.319, +0.421] beats | +0.358 [+0.325, +0.390] beats | +0.348 [+0.304, +0.385] beats | +0.304 [+0.276, +0.332] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Penmanshiel | +0.363 [+0.313, +0.411] beats | +0.348 [+0.312, +0.384] beats | +0.353 [+0.325, +0.385] beats | +0.269 [+0.245, +0.290] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | probabilistic score | farm average | +0.321 [+0.294, +0.347] beats | +0.313 [+0.293, +0.333] beats | +0.313 [+0.295, +0.330] beats | +0.261 [+0.247, +0.273] beats |
-| C app-eligible (leave one farm out) vs weather → library curve | MAE | Hill of Towie | −0.256 [−0.414, −0.138] loses | −0.229 [−0.356, −0.129] loses | −0.206 [−0.323, −0.111] loses | −0.164 [−0.250, −0.098] loses |
-| C app-eligible (leave one farm out) vs weather → library curve | MAE | Kelmarsh | +0.091 [−0.034, +0.207] tie | +0.058 [−0.024, +0.143] tie | +0.056 [−0.020, +0.125] tie | +0.038 [+0.004, +0.071] beats |
-| C app-eligible (leave one farm out) vs weather → library curve | MAE | Penmanshiel | +0.055 [+0.000, +0.107] beats | +0.051 [−0.005, +0.101] tie | +0.060 [+0.018, +0.098] beats | +0.021 [−0.001, +0.041] tie |
-| C app-eligible (leave one farm out) vs weather → library curve | MAE | farm average | −0.039 [−0.102, +0.016] tie | −0.038 [−0.088, +0.007] tie | −0.027 [−0.069, +0.011] tie | −0.036 [−0.063, −0.012] loses |
-| C app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Hill of Towie | −0.004 [−0.135, +0.093] tie | +0.016 [−0.089, +0.098] tie | +0.028 [−0.068, +0.107] tie | +0.036 [−0.033, +0.092] tie |
-| C app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Kelmarsh | +0.306 [+0.199, +0.401] beats | +0.279 [+0.214, +0.350] beats | +0.269 [+0.203, +0.331] beats | +0.231 [+0.197, +0.268] beats |
-| C app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Penmanshiel | +0.249 [+0.193, +0.304] beats | +0.238 [+0.184, +0.285] beats | +0.245 [+0.206, +0.282] beats | +0.198 [+0.174, +0.219] beats |
-| C app-eligible (leave one farm out) vs weather → library curve | probabilistic score | farm average | +0.181 [+0.129, +0.227] beats | +0.177 [+0.135, +0.215] beats | +0.182 [+0.147, +0.215] beats | +0.153 [+0.130, +0.176] beats |
-| B app-eligible (leave one farm out) vs weather → library curve | MAE | Hill of Towie | −0.086 [−0.149, −0.039] loses | −0.082 [−0.134, −0.042] loses | −0.066 [−0.118, −0.028] loses | −0.024 [−0.057, −0.001] loses |
-| B app-eligible (leave one farm out) vs weather → library curve | MAE | Kelmarsh | −0.142 [−0.272, −0.004] loses | −0.169 [−0.341, −0.021] loses | −0.162 [−0.316, −0.038] loses | −0.054 [−0.123, +0.007] tie |
-| B app-eligible (leave one farm out) vs weather → library curve | MAE | Penmanshiel | −0.010 [−0.250, +0.181] tie | −0.081 [−0.259, +0.032] tie | −0.077 [−0.184, +0.002] tie | −0.031 [−0.069, +0.003] tie |
-| B app-eligible (leave one farm out) vs weather → library curve | MAE | farm average | −0.073 [−0.175, +0.016] tie | −0.105 [−0.194, −0.036] loses | −0.096 [−0.158, −0.043] loses | −0.035 [−0.062, −0.011] loses |
-| B app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Hill of Towie | +0.073 [+0.027, +0.109] beats | +0.086 [+0.048, +0.115] beats | +0.100 [+0.061, +0.129] beats | +0.122 [+0.100, +0.139] beats |
-| B app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Kelmarsh | +0.085 [−0.027, +0.204] tie | +0.058 [−0.085, +0.187] tie | +0.062 [−0.085, +0.175] tie | +0.148 [+0.084, +0.204] beats |
-| B app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Penmanshiel | +0.100 [−0.137, +0.297] tie | +0.022 [−0.158, +0.141] tie | +0.024 [−0.082, +0.109] tie | +0.058 [+0.015, +0.093] beats |
-| B app-eligible (leave one farm out) vs weather → library curve | probabilistic score | farm average | +0.087 [−0.013, +0.174] tie | +0.053 [−0.033, +0.119] tie | +0.059 [−0.002, +0.110] tie | +0.106 [+0.080, +0.130] beats |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | Hill of Towie | −0.272 [−0.438, −0.149] loses | −0.250 [−0.387, −0.145] loses | −0.234 [−0.360, −0.136] loses | −0.198 [−0.292, −0.128] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | Kelmarsh | −0.111 [−0.184, −0.034] loses | −0.125 [−0.191, −0.060] loses | −0.117 [−0.176, −0.065] loses | −0.073 [−0.100, −0.045] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | Penmanshiel | −0.178 [−0.275, −0.095] loses | −0.163 [−0.244, −0.094] loses | −0.161 [−0.215, −0.117] loses | −0.086 [−0.112, −0.064] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | farm average | −0.196 [−0.261, −0.137] loses | −0.185 [−0.240, −0.136] loses | −0.176 [−0.222, −0.134] loses | −0.122 [−0.153, −0.095] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Hill of Towie | −0.305 [−0.483, −0.170] loses | −0.280 [−0.421, −0.168] loses | −0.265 [−0.399, −0.162] loses | −0.225 [−0.320, −0.152] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Kelmarsh | −0.103 [−0.203, −0.002] loses | −0.123 [−0.187, −0.052] loses | −0.121 [−0.187, −0.058] loses | −0.105 [−0.148, −0.062] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Penmanshiel | −0.178 [−0.241, −0.117] loses | −0.168 [−0.231, −0.115] loses | −0.168 [−0.210, −0.133] loses | −0.097 [−0.129, −0.065] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | farm average | −0.207 [−0.275, −0.145] loses | −0.197 [−0.250, −0.150] loses | −0.191 [−0.236, −0.148] loses | −0.145 [−0.179, −0.114] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | Hill of Towie | −0.099 [−0.168, −0.047] loses | −0.101 [−0.157, −0.060] loses | −0.090 [−0.145, −0.054] loses | −0.054 [−0.088, −0.030] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | Kelmarsh | −0.396 [−0.521, −0.263] loses | −0.396 [−0.584, −0.235] loses | −0.375 [−0.559, −0.211] loses | −0.176 [−0.258, −0.101] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | Penmanshiel | −0.259 [−0.680, +0.023] tie | −0.326 [−0.633, −0.137] loses | −0.329 [−0.510, −0.205] loses | −0.144 [−0.198, −0.093] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | farm average | −0.235 [−0.386, −0.115] loses | −0.262 [−0.391, −0.168] loses | −0.255 [−0.342, −0.183] loses | −0.121 [−0.153, −0.090] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Hill of Towie | −0.204 [−0.271, −0.149] loses | −0.189 [−0.241, −0.149] loses | −0.171 [−0.221, −0.135] loses | −0.116 [−0.148, −0.092] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Kelmarsh | −0.454 [−0.628, −0.274] loses | −0.467 [−0.663, −0.278] loses | −0.438 [−0.651, −0.249] loses | −0.224 [−0.316, −0.143] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Penmanshiel | −0.412 [−0.892, −0.077] loses | −0.500 [−0.846, −0.283] loses | −0.509 [−0.728, −0.355] loses | −0.289 [−0.355, −0.227] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | farm average | −0.344 [−0.523, −0.204] loses | −0.378 [−0.524, −0.268] loses | −0.369 [−0.470, −0.280] loses | −0.209 [−0.246, −0.171] loses |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | MAE | Hill of Towie | +0.136 [+0.065, +0.212] beats | +0.120 [+0.056, +0.188] beats | +0.116 [+0.058, +0.176] beats | +0.120 [+0.076, +0.167] beats |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | MAE | Kelmarsh | −0.256 [−0.401, −0.130] loses | −0.241 [−0.378, −0.113] loses | −0.231 [−0.380, −0.088] loses | −0.095 [−0.177, −0.029] loses |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | MAE | Penmanshiel | −0.069 [−0.337, +0.125] tie | −0.139 [−0.353, +0.000] tie | −0.145 [−0.284, −0.039] loses | −0.053 [−0.099, −0.009] loses |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | MAE | farm average | −0.033 [−0.136, +0.050] tie | −0.065 [−0.153, +0.006] tie | −0.068 [−0.137, −0.009] loses | +0.001 [−0.029, +0.032] tie |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | probabilistic score | Hill of Towie | +0.077 [−0.007, +0.166] tie | +0.071 [−0.005, +0.152] tie | +0.074 [+0.002, +0.148] beats | +0.089 [+0.038, +0.142] beats |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | probabilistic score | Kelmarsh | −0.318 [−0.491, −0.167] loses | −0.307 [−0.457, −0.167] loses | −0.283 [−0.461, −0.124] loses | −0.108 [−0.201, −0.035] loses |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | probabilistic score | Penmanshiel | −0.198 [−0.556, +0.054] tie | −0.284 [−0.567, −0.095] loses | −0.292 [−0.481, −0.151] loses | −0.174 [−0.242, −0.112] loses |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | probabilistic score | farm average | −0.114 [−0.249, −0.005] loses | −0.151 [−0.268, −0.060] loses | −0.150 [−0.237, −0.077] loses | −0.055 [−0.093, −0.019] loses |
+| A for an unseen farm (no site measurements) vs weather → library curve | MAE | Hill of Towie | +0.012 [−0.005, +0.030] tie | +0.017 [+0.002, +0.032] beats | +0.023 [+0.006, +0.040] beats | +0.028 [+0.017, +0.040] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | MAE | Kelmarsh | +0.182 [+0.113, +0.250] beats | +0.163 [+0.127, +0.202] beats | +0.155 [+0.113, +0.196] beats | +0.104 [+0.078, +0.130] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | MAE | Penmanshiel | +0.197 [+0.114, +0.276] beats | +0.185 [+0.127, +0.241] beats | +0.190 [+0.149, +0.233] beats | +0.099 [+0.076, +0.121] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | MAE | farm average | +0.131 [+0.091, +0.170] beats | +0.124 [+0.095, +0.151] beats | +0.127 [+0.104, +0.148] beats | +0.077 [+0.064, +0.090] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Hill of Towie | +0.231 [+0.212, +0.250] beats | +0.231 [+0.214, +0.246] beats | +0.232 [+0.215, +0.247] beats | +0.213 [+0.202, +0.224] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Kelmarsh | +0.371 [+0.319, +0.421] beats | +0.358 [+0.325, +0.390] beats | +0.348 [+0.304, +0.385] beats | +0.304 [+0.276, +0.332] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Penmanshiel | +0.363 [+0.313, +0.411] beats | +0.348 [+0.312, +0.384] beats | +0.353 [+0.325, +0.385] beats | +0.269 [+0.245, +0.290] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | farm average | +0.321 [+0.294, +0.347] beats | +0.313 [+0.293, +0.333] beats | +0.313 [+0.295, +0.330] beats | +0.261 [+0.247, +0.273] beats |
+| C for an unseen farm (no site measurements) vs weather → library curve | MAE | Hill of Towie | −0.256 [−0.414, −0.138] loses | −0.229 [−0.356, −0.129] loses | −0.206 [−0.323, −0.111] loses | −0.164 [−0.250, −0.098] loses |
+| C for an unseen farm (no site measurements) vs weather → library curve | MAE | Kelmarsh | +0.091 [−0.034, +0.207] tie | +0.058 [−0.024, +0.143] tie | +0.056 [−0.020, +0.125] tie | +0.038 [+0.004, +0.071] beats |
+| C for an unseen farm (no site measurements) vs weather → library curve | MAE | Penmanshiel | +0.055 [+0.000, +0.107] beats | +0.051 [−0.005, +0.101] tie | +0.060 [+0.018, +0.098] beats | +0.021 [−0.001, +0.041] tie |
+| C for an unseen farm (no site measurements) vs weather → library curve | MAE | farm average | −0.039 [−0.102, +0.016] tie | −0.038 [−0.088, +0.007] tie | −0.027 [−0.069, +0.011] tie | −0.036 [−0.063, −0.012] loses |
+| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Hill of Towie | −0.004 [−0.135, +0.093] tie | +0.016 [−0.089, +0.098] tie | +0.028 [−0.068, +0.107] tie | +0.036 [−0.033, +0.092] tie |
+| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Kelmarsh | +0.306 [+0.199, +0.401] beats | +0.279 [+0.214, +0.350] beats | +0.269 [+0.203, +0.331] beats | +0.231 [+0.197, +0.268] beats |
+| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Penmanshiel | +0.249 [+0.193, +0.304] beats | +0.238 [+0.184, +0.285] beats | +0.245 [+0.206, +0.282] beats | +0.198 [+0.174, +0.219] beats |
+| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | farm average | +0.181 [+0.129, +0.227] beats | +0.177 [+0.135, +0.215] beats | +0.182 [+0.147, +0.215] beats | +0.153 [+0.130, +0.176] beats |
+| B for an unseen farm (no site measurements) vs weather → library curve | MAE | Hill of Towie | −0.086 [−0.149, −0.039] loses | −0.082 [−0.134, −0.042] loses | −0.066 [−0.118, −0.028] loses | −0.024 [−0.057, −0.001] loses |
+| B for an unseen farm (no site measurements) vs weather → library curve | MAE | Kelmarsh | −0.142 [−0.272, −0.004] loses | −0.169 [−0.341, −0.021] loses | −0.162 [−0.316, −0.038] loses | −0.054 [−0.123, +0.007] tie |
+| B for an unseen farm (no site measurements) vs weather → library curve | MAE | Penmanshiel | −0.010 [−0.250, +0.181] tie | −0.081 [−0.259, +0.032] tie | −0.077 [−0.184, +0.002] tie | −0.031 [−0.069, +0.003] tie |
+| B for an unseen farm (no site measurements) vs weather → library curve | MAE | farm average | −0.073 [−0.175, +0.016] tie | −0.105 [−0.194, −0.036] loses | −0.096 [−0.158, −0.043] loses | −0.035 [−0.062, −0.011] loses |
+| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Hill of Towie | +0.073 [+0.027, +0.109] beats | +0.086 [+0.048, +0.115] beats | +0.100 [+0.061, +0.129] beats | +0.122 [+0.100, +0.139] beats |
+| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Kelmarsh | +0.085 [−0.027, +0.204] tie | +0.058 [−0.085, +0.187] tie | +0.062 [−0.085, +0.175] tie | +0.148 [+0.084, +0.204] beats |
+| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Penmanshiel | +0.100 [−0.137, +0.297] tie | +0.022 [−0.158, +0.141] tie | +0.024 [−0.082, +0.109] tie | +0.058 [+0.015, +0.093] beats |
+| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | farm average | +0.087 [−0.013, +0.174] tie | +0.053 [−0.033, +0.119] tie | +0.059 [−0.002, +0.110] tie | +0.106 [+0.080, +0.130] beats |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Hill of Towie | −0.272 [−0.438, −0.149] loses | −0.250 [−0.387, −0.145] loses | −0.234 [−0.360, −0.136] loses | −0.198 [−0.292, −0.128] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Kelmarsh | −0.111 [−0.184, −0.034] loses | −0.125 [−0.191, −0.060] loses | −0.117 [−0.176, −0.065] loses | −0.073 [−0.100, −0.045] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Penmanshiel | −0.178 [−0.275, −0.095] loses | −0.163 [−0.244, −0.094] loses | −0.161 [−0.215, −0.117] loses | −0.086 [−0.112, −0.064] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | farm average | −0.196 [−0.261, −0.137] loses | −0.185 [−0.240, −0.136] loses | −0.176 [−0.222, −0.134] loses | −0.122 [−0.153, −0.095] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Hill of Towie | −0.305 [−0.483, −0.170] loses | −0.280 [−0.421, −0.168] loses | −0.265 [−0.399, −0.162] loses | −0.225 [−0.320, −0.152] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Kelmarsh | −0.103 [−0.203, −0.002] loses | −0.123 [−0.187, −0.052] loses | −0.121 [−0.187, −0.058] loses | −0.105 [−0.148, −0.062] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Penmanshiel | −0.178 [−0.241, −0.117] loses | −0.168 [−0.231, −0.115] loses | −0.168 [−0.210, −0.133] loses | −0.097 [−0.129, −0.065] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | farm average | −0.207 [−0.275, −0.145] loses | −0.197 [−0.250, −0.150] loses | −0.191 [−0.236, −0.148] loses | −0.145 [−0.179, −0.114] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Hill of Towie | −0.099 [−0.168, −0.047] loses | −0.101 [−0.157, −0.060] loses | −0.090 [−0.145, −0.054] loses | −0.054 [−0.088, −0.030] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Kelmarsh | −0.396 [−0.521, −0.263] loses | −0.396 [−0.584, −0.235] loses | −0.375 [−0.559, −0.211] loses | −0.176 [−0.258, −0.101] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Penmanshiel | −0.259 [−0.680, +0.023] tie | −0.326 [−0.633, −0.137] loses | −0.329 [−0.510, −0.205] loses | −0.144 [−0.198, −0.093] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | farm average | −0.235 [−0.386, −0.115] loses | −0.262 [−0.391, −0.168] loses | −0.255 [−0.342, −0.183] loses | −0.121 [−0.153, −0.090] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Hill of Towie | −0.204 [−0.271, −0.149] loses | −0.189 [−0.241, −0.149] loses | −0.171 [−0.221, −0.135] loses | −0.116 [−0.148, −0.092] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Kelmarsh | −0.454 [−0.628, −0.274] loses | −0.467 [−0.663, −0.278] loses | −0.438 [−0.651, −0.249] loses | −0.224 [−0.316, −0.143] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Penmanshiel | −0.412 [−0.892, −0.077] loses | −0.500 [−0.846, −0.283] loses | −0.509 [−0.728, −0.355] loses | −0.289 [−0.355, −0.227] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | farm average | −0.344 [−0.523, −0.204] loses | −0.378 [−0.524, −0.268] loses | −0.369 [−0.470, −0.280] loses | −0.209 [−0.246, −0.171] loses |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | Hill of Towie | +0.136 [+0.065, +0.212] beats | +0.120 [+0.056, +0.188] beats | +0.116 [+0.058, +0.176] beats | +0.120 [+0.076, +0.167] beats |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | Kelmarsh | −0.256 [−0.401, −0.130] loses | −0.241 [−0.378, −0.113] loses | −0.231 [−0.380, −0.088] loses | −0.095 [−0.177, −0.029] loses |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | Penmanshiel | −0.069 [−0.337, +0.125] tie | −0.139 [−0.353, +0.000] tie | −0.145 [−0.284, −0.039] loses | −0.053 [−0.099, −0.009] loses |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | farm average | −0.033 [−0.136, +0.050] tie | −0.065 [−0.153, +0.006] tie | −0.068 [−0.137, −0.009] loses | +0.001 [−0.029, +0.032] tie |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | Hill of Towie | +0.077 [−0.007, +0.166] tie | +0.071 [−0.005, +0.152] tie | +0.074 [+0.002, +0.148] beats | +0.089 [+0.038, +0.142] beats |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | Kelmarsh | −0.318 [−0.491, −0.167] loses | −0.307 [−0.457, −0.167] loses | −0.283 [−0.461, −0.124] loses | −0.108 [−0.201, −0.035] loses |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | Penmanshiel | −0.198 [−0.556, +0.054] tie | −0.284 [−0.567, −0.095] loses | −0.292 [−0.481, −0.151] loses | −0.174 [−0.242, −0.112] loses |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | farm average | −0.114 [−0.249, −0.005] loses | −0.151 [−0.268, −0.060] loses | −0.150 [−0.237, −0.077] loses | −0.055 [−0.093, −0.019] loses |
 
 **The fourth amendment's rule picks A's variant.** A's variant beats the
 library curve on the 24 h MAE by +0.131 (+0.091 to +0.170); C's ties with it
 (−0.039, −0.102 to +0.016) and B's ties with it (−0.073, −0.175 to +0.016).
-Only A's qualifies; with the app removed, no decision follows. By farm, A's
+Only A's qualifies; with the web app removed, no decision follows. By farm, A's
 variant ties with the library curve at 24 h at Hill of Towie, where that curve
 was itself fitted on the farm's SCADA (the amendment's caveat), and beats it
 at Kelmarsh (+0.182) and Penmanshiel (+0.197). C's variant loses to the
@@ -1097,24 +1100,24 @@ On the dense windows:
 | A | 9.4 / 7.1 | 10.0 / 7.6 | 10.9 / 8.2 | 15.3 / 11.9 |
 | B | 11.3 / 8.7 | 11.9 / 9.2 | 12.6 / 9.7 | 16.0 / 12.8 |
 | C | 10.4 / 7.9 | 10.9 / 8.3 | 11.6 / 9.0 | 15.8 / 12.7 |
-| A app-eligible (leave one farm out) | 11.4 / 8.9 | 11.8 / 9.2 | 12.4 / 9.7 | 16.1 / 12.8 |
-| C app-eligible (leave one farm out) | 13.5 / 10.6 | 13.8 / 10.9 | 14.3 / 11.4 | 17.8 / 14.6 |
-| B app-eligible (leave one farm out) | 14.4 / 12.2 | 14.7 / 12.4 | 15.1 / 12.8 | 17.9 / 15.4 |
+| A for an unseen farm (no site measurements) | 11.4 / 8.9 | 11.8 / 9.2 | 12.4 / 9.7 | 16.1 / 12.8 |
+| C for an unseen farm (no site measurements) | 13.5 / 10.6 | 13.8 / 10.9 | 14.3 / 11.4 | 17.8 / 14.6 |
+| B for an unseen farm (no site measurements) | 14.4 / 12.2 | 14.7 / 12.4 | 15.1 / 12.8 | 17.9 / 15.4 |
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
-| A app-eligible (leave one farm out) vs weather → library curve | MAE | +0.150 [+0.134, +0.167] beats | +0.143 [+0.128, +0.160] beats | +0.133 [+0.118, +0.149] beats | +0.083 [+0.073, +0.094] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | probabilistic score | +0.340 [+0.328, +0.352] beats | +0.332 [+0.320, +0.344] beats | +0.322 [+0.310, +0.335] beats | +0.269 [+0.259, +0.279] beats |
-| C app-eligible (leave one farm out) vs weather → library curve | MAE | −0.003 [−0.043, +0.033] tie | −0.000 [−0.037, +0.033] tie | −0.001 [−0.036, +0.030] tie | −0.015 [−0.042, +0.010] tie |
-| C app-eligible (leave one farm out) vs weather → library curve | probabilistic score | +0.212 [+0.178, +0.242] beats | +0.210 [+0.180, +0.238] beats | +0.205 [+0.176, +0.231] beats | +0.172 [+0.148, +0.193] beats |
-| B app-eligible (leave one farm out) vs weather → library curve | MAE | −0.065 [−0.094, −0.039] loses | −0.066 [−0.100, −0.035] loses | −0.054 [−0.086, −0.024] loses | −0.018 [−0.036, +0.001] tie |
-| B app-eligible (leave one farm out) vs weather → library curve | probabilistic score | +0.095 [+0.069, +0.119] beats | +0.096 [+0.066, +0.125] beats | +0.106 [+0.078, +0.134] beats | +0.123 [+0.106, +0.139] beats |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | −0.180 [−0.230, −0.137] loses | −0.167 [−0.209, −0.131] loses | −0.155 [−0.194, −0.123] loses | −0.107 [−0.136, −0.082] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | −0.195 [−0.250, −0.149] loses | −0.182 [−0.227, −0.142] loses | −0.173 [−0.215, −0.137] loses | −0.133 [−0.164, −0.105] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | −0.254 [−0.295, −0.217] loses | −0.243 [−0.287, −0.203] loses | −0.216 [−0.259, −0.177] loses | −0.110 [−0.134, −0.085] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | −0.371 [−0.416, −0.332] loses | −0.353 [−0.401, −0.309] loses | −0.319 [−0.367, −0.275] loses | −0.200 [−0.227, −0.173] loses |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | MAE | −0.062 [−0.107, −0.022] loses | −0.066 [−0.110, −0.024] loses | −0.053 [−0.095, −0.013] loses | −0.003 [−0.028, +0.023] tie |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | probabilistic score | −0.148 [−0.199, −0.099] loses | −0.144 [−0.198, −0.095] loses | −0.124 [−0.175, −0.078] loses | −0.059 [−0.089, −0.028] loses |
+| A for an unseen farm (no site measurements) vs weather → library curve | MAE | +0.150 [+0.134, +0.167] beats | +0.143 [+0.128, +0.160] beats | +0.133 [+0.118, +0.149] beats | +0.083 [+0.073, +0.094] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.340 [+0.328, +0.352] beats | +0.332 [+0.320, +0.344] beats | +0.322 [+0.310, +0.335] beats | +0.269 [+0.259, +0.279] beats |
+| C for an unseen farm (no site measurements) vs weather → library curve | MAE | −0.003 [−0.043, +0.033] tie | −0.000 [−0.037, +0.033] tie | −0.001 [−0.036, +0.030] tie | −0.015 [−0.042, +0.010] tie |
+| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.212 [+0.178, +0.242] beats | +0.210 [+0.180, +0.238] beats | +0.205 [+0.176, +0.231] beats | +0.172 [+0.148, +0.193] beats |
+| B for an unseen farm (no site measurements) vs weather → library curve | MAE | −0.065 [−0.094, −0.039] loses | −0.066 [−0.100, −0.035] loses | −0.054 [−0.086, −0.024] loses | −0.018 [−0.036, +0.001] tie |
+| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.095 [+0.069, +0.119] beats | +0.096 [+0.066, +0.125] beats | +0.106 [+0.078, +0.134] beats | +0.123 [+0.106, +0.139] beats |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | −0.180 [−0.230, −0.137] loses | −0.167 [−0.209, −0.131] loses | −0.155 [−0.194, −0.123] loses | −0.107 [−0.136, −0.082] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | −0.195 [−0.250, −0.149] loses | −0.182 [−0.227, −0.142] loses | −0.173 [−0.215, −0.137] loses | −0.133 [−0.164, −0.105] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | −0.254 [−0.295, −0.217] loses | −0.243 [−0.287, −0.203] loses | −0.216 [−0.259, −0.177] loses | −0.110 [−0.134, −0.085] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | −0.371 [−0.416, −0.332] loses | −0.353 [−0.401, −0.309] loses | −0.319 [−0.367, −0.275] loses | −0.200 [−0.227, −0.173] loses |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | −0.062 [−0.107, −0.022] loses | −0.066 [−0.110, −0.024] loses | −0.053 [−0.095, −0.013] loses | −0.003 [−0.028, +0.023] tie |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | −0.148 [−0.199, −0.099] loses | −0.144 [−0.198, −0.095] loses | −0.124 [−0.175, −0.078] loses | −0.059 [−0.089, −0.028] loses |
 
 On the dense windows A's variant beats the library curve at every horizon
 (+0.150 at 24 h), C's ties with it at every horizon, and B's loses to it at
@@ -1126,33 +1129,33 @@ Primary, then dense windows:
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
-| A app-eligible (leave one farm out) vs weather → library curve | MAE | +0.054 [+0.002, +0.096] beats | +0.058 [+0.019, +0.088] beats | +0.073 [+0.047, +0.094] beats | +0.038 [+0.027, +0.050] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | probabilistic score | +0.256 [+0.222, +0.284] beats | +0.255 [+0.230, +0.277] beats | +0.262 [+0.243, +0.280] beats | +0.212 [+0.198, +0.227] beats |
-| C app-eligible (leave one farm out) vs weather → library curve | MAE | −0.034 [−0.080, +0.011] tie | −0.030 [−0.066, +0.008] tie | −0.012 [−0.042, +0.017] tie | −0.009 [−0.026, +0.008] tie |
-| C app-eligible (leave one farm out) vs weather → library curve | probabilistic score | +0.175 [+0.137, +0.219] beats | +0.179 [+0.149, +0.211] beats | +0.189 [+0.164, +0.214] beats | +0.162 [+0.146, +0.178] beats |
-| B app-eligible (leave one farm out) vs weather → library curve | MAE | −0.076 [−0.182, +0.014] tie | −0.113 [−0.191, −0.056] loses | −0.090 [−0.149, −0.044] loses | −0.046 [−0.078, −0.016] loses |
-| B app-eligible (leave one farm out) vs weather → library curve | probabilistic score | +0.100 [+0.009, +0.179] beats | +0.073 [+0.003, +0.126] beats | +0.095 [+0.043, +0.138] beats | +0.109 [+0.081, +0.135] beats |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | −0.094 [−0.146, −0.047] loses | −0.093 [−0.133, −0.055] loses | −0.092 [−0.125, −0.062] loses | −0.049 [−0.066, −0.033] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | −0.108 [−0.162, −0.057] loses | −0.102 [−0.146, −0.062] loses | −0.099 [−0.134, −0.066] loses | −0.065 [−0.087, −0.042] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | −0.138 [−0.252, −0.037] loses | −0.181 [−0.271, −0.107] loses | −0.176 [−0.242, −0.115] loses | −0.088 [−0.120, −0.057] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | −0.209 [−0.328, −0.104] loses | −0.244 [−0.348, −0.159] loses | −0.227 [−0.308, −0.156] loses | −0.131 [−0.169, −0.097] loses |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | MAE | −0.040 [−0.127, +0.032] tie | −0.081 [−0.154, −0.023] loses | −0.077 [−0.133, −0.027] loses | −0.037 [−0.066, −0.008] loses |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | probabilistic score | −0.091 [−0.191, −0.008] loses | −0.129 [−0.219, −0.057] loses | −0.116 [−0.186, −0.057] loses | −0.063 [−0.098, −0.030] loses |
+| A for an unseen farm (no site measurements) vs weather → library curve | MAE | +0.054 [+0.002, +0.096] beats | +0.058 [+0.019, +0.088] beats | +0.073 [+0.047, +0.094] beats | +0.038 [+0.027, +0.050] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.256 [+0.222, +0.284] beats | +0.255 [+0.230, +0.277] beats | +0.262 [+0.243, +0.280] beats | +0.212 [+0.198, +0.227] beats |
+| C for an unseen farm (no site measurements) vs weather → library curve | MAE | −0.034 [−0.080, +0.011] tie | −0.030 [−0.066, +0.008] tie | −0.012 [−0.042, +0.017] tie | −0.009 [−0.026, +0.008] tie |
+| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.175 [+0.137, +0.219] beats | +0.179 [+0.149, +0.211] beats | +0.189 [+0.164, +0.214] beats | +0.162 [+0.146, +0.178] beats |
+| B for an unseen farm (no site measurements) vs weather → library curve | MAE | −0.076 [−0.182, +0.014] tie | −0.113 [−0.191, −0.056] loses | −0.090 [−0.149, −0.044] loses | −0.046 [−0.078, −0.016] loses |
+| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.100 [+0.009, +0.179] beats | +0.073 [+0.003, +0.126] beats | +0.095 [+0.043, +0.138] beats | +0.109 [+0.081, +0.135] beats |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | −0.094 [−0.146, −0.047] loses | −0.093 [−0.133, −0.055] loses | −0.092 [−0.125, −0.062] loses | −0.049 [−0.066, −0.033] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | −0.108 [−0.162, −0.057] loses | −0.102 [−0.146, −0.062] loses | −0.099 [−0.134, −0.066] loses | −0.065 [−0.087, −0.042] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | −0.138 [−0.252, −0.037] loses | −0.181 [−0.271, −0.107] loses | −0.176 [−0.242, −0.115] loses | −0.088 [−0.120, −0.057] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | −0.209 [−0.328, −0.104] loses | −0.244 [−0.348, −0.159] loses | −0.227 [−0.308, −0.156] loses | −0.131 [−0.169, −0.097] loses |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | −0.040 [−0.127, +0.032] tie | −0.081 [−0.154, −0.023] loses | −0.077 [−0.133, −0.027] loses | −0.037 [−0.066, −0.008] loses |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | −0.091 [−0.191, −0.008] loses | −0.129 [−0.219, −0.057] loses | −0.116 [−0.186, −0.057] loses | −0.063 [−0.098, −0.030] loses |
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
-| A app-eligible (leave one farm out) vs weather → library curve | MAE | +0.080 [+0.055, +0.101] beats | +0.078 [+0.056, +0.097] beats | +0.074 [+0.058, +0.090] beats | +0.045 [+0.036, +0.056] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | probabilistic score | +0.269 [+0.251, +0.286] beats | +0.267 [+0.251, +0.283] beats | +0.261 [+0.246, +0.275] beats | +0.220 [+0.207, +0.232] beats |
-| C app-eligible (leave one farm out) vs weather → library curve | MAE | −0.008 [−0.036, +0.019] tie | −0.002 [−0.029, +0.025] tie | +0.002 [−0.022, +0.025] tie | +0.001 [−0.014, +0.016] tie |
-| C app-eligible (leave one farm out) vs weather → library curve | probabilistic score | +0.192 [+0.169, +0.215] beats | +0.197 [+0.175, +0.220] beats | +0.196 [+0.177, +0.216] beats | +0.170 [+0.157, +0.184] beats |
-| B app-eligible (leave one farm out) vs weather → library curve | MAE | −0.081 [−0.107, −0.057] loses | −0.087 [−0.121, −0.057] loses | −0.072 [−0.106, −0.042] loses | −0.035 [−0.055, −0.015] loses |
-| B app-eligible (leave one farm out) vs weather → library curve | probabilistic score | +0.099 [+0.079, +0.118] beats | +0.095 [+0.070, +0.121] beats | +0.109 [+0.083, +0.133] beats | +0.116 [+0.099, +0.132] beats |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | −0.096 [−0.131, −0.060] loses | −0.087 [−0.118, −0.055] loses | −0.078 [−0.104, −0.053] loses | −0.046 [−0.061, −0.031] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | −0.106 [−0.141, −0.070] loses | −0.096 [−0.128, −0.064] loses | −0.088 [−0.114, −0.061] loses | −0.063 [−0.081, −0.046] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | −0.176 [−0.213, −0.135] loses | −0.179 [−0.221, −0.135] loses | −0.158 [−0.198, −0.120] loses | −0.083 [−0.104, −0.062] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | −0.233 [−0.274, −0.191] loses | −0.234 [−0.279, −0.190] loses | −0.206 [−0.246, −0.166] loses | −0.132 [−0.155, −0.110] loses |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | MAE | −0.073 [−0.106, −0.041] loses | −0.085 [−0.123, −0.047] loses | −0.074 [−0.110, −0.038] loses | −0.036 [−0.055, −0.015] loses |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | probabilistic score | −0.115 [−0.153, −0.079] loses | −0.126 [−0.168, −0.085] loses | −0.108 [−0.148, −0.069] loses | −0.065 [−0.088, −0.041] loses |
+| A for an unseen farm (no site measurements) vs weather → library curve | MAE | +0.080 [+0.055, +0.101] beats | +0.078 [+0.056, +0.097] beats | +0.074 [+0.058, +0.090] beats | +0.045 [+0.036, +0.056] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.269 [+0.251, +0.286] beats | +0.267 [+0.251, +0.283] beats | +0.261 [+0.246, +0.275] beats | +0.220 [+0.207, +0.232] beats |
+| C for an unseen farm (no site measurements) vs weather → library curve | MAE | −0.008 [−0.036, +0.019] tie | −0.002 [−0.029, +0.025] tie | +0.002 [−0.022, +0.025] tie | +0.001 [−0.014, +0.016] tie |
+| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.192 [+0.169, +0.215] beats | +0.197 [+0.175, +0.220] beats | +0.196 [+0.177, +0.216] beats | +0.170 [+0.157, +0.184] beats |
+| B for an unseen farm (no site measurements) vs weather → library curve | MAE | −0.081 [−0.107, −0.057] loses | −0.087 [−0.121, −0.057] loses | −0.072 [−0.106, −0.042] loses | −0.035 [−0.055, −0.015] loses |
+| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.099 [+0.079, +0.118] beats | +0.095 [+0.070, +0.121] beats | +0.109 [+0.083, +0.133] beats | +0.116 [+0.099, +0.132] beats |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | −0.096 [−0.131, −0.060] loses | −0.087 [−0.118, −0.055] loses | −0.078 [−0.104, −0.053] loses | −0.046 [−0.061, −0.031] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | −0.106 [−0.141, −0.070] loses | −0.096 [−0.128, −0.064] loses | −0.088 [−0.114, −0.061] loses | −0.063 [−0.081, −0.046] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | −0.176 [−0.213, −0.135] loses | −0.179 [−0.221, −0.135] loses | −0.158 [−0.198, −0.120] loses | −0.083 [−0.104, −0.062] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | −0.233 [−0.274, −0.191] loses | −0.234 [−0.279, −0.190] loses | −0.206 [−0.246, −0.166] loses | −0.132 [−0.155, −0.110] loses |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | −0.073 [−0.106, −0.041] loses | −0.085 [−0.123, −0.047] loses | −0.074 [−0.110, −0.038] loses | −0.036 [−0.055, −0.015] loses |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | −0.115 [−0.153, −0.079] loses | −0.126 [−0.168, −0.085] loses | −0.108 [−0.148, −0.069] loses | −0.065 [−0.088, −0.041] loses |
 
 ## Descriptive breakdowns
 
@@ -1466,15 +1469,15 @@ on the primary windows and a smaller lead on the dense ones.
 - *The 2024 test year had been looked at before* (the eighth): **as stated.**
   On the Kelmarsh and Penmanshiel windows looked at before, persistence, the
   library curve and published WindFM score exactly as in the earlier
-  evaluation (checked after scoring: published WindFM's day-ahead MAE of
-  15.9% at Kelmarsh and 20.7% at Penmanshiel equals the stored evaluation's
+  benchmark (checked after scoring: published WindFM's day-ahead MAE of
+  15.9% at Kelmarsh and 20.7% at Penmanshiel equals the stored benchmark's
   to four decimals). No design was fitted on those windows, and Hill of Towie
   in 2025, which no method had been scored on, gives the same ranking.
 
 **Post hoc material on this page**: the explanation offered for the
 recalibration's effect, the mean error by farm and lead day and its reading
 under the third threat, and the check of published WindFM against the stored
-evaluation. Everything else is on the plan of the one scoring.
+benchmark. Everything else is on the plan of the one scoring.
 <!-- check_doc_numbers: end -->
 
 ## Validation results (2023)
@@ -1503,7 +1506,7 @@ configurations.
   density, neighbouring hours, the turbine), not from the measured power.
   This may change in the test: there the history is the only input that can
   reveal an error of the issued forecast.
-- **The app-eligible variant, leave one farm out**, had a day-ahead MAE of
+- **The variant for an unseen farm**, leave one farm out, had a day-ahead MAE of
   12.6% against 14.9% for the weather through the library curve: a skill of
   +0.155 (+0.136 to +0.174) in the farm average. The gain is not everywhere.
   At Hill of Towie, whose library curve is itself a fit to that farm's 2019
@@ -1556,12 +1559,12 @@ configurations.
   0.3 points too low, where A's and the curve's were too high (table below).
   In the third and fourth quarters its median was 2.2 and
   1.4 points too low.
-- **The app-eligible variant**, leave one farm out, had a
+- **The variant for an unseen farm**, leave one farm out, had a
   day-ahead MAE of 15.8% against 14.9% for the weather through the library
   curve: it loses (−0.055, −0.085 to −0.030), at Hill of Towie and Kelmarsh,
   and ties at Penmanshiel. Its probabilistic score,
-  13.5%, beats the library curve's 14.9%. It loses to A's app-eligible
-  variant (−0.250, −0.295 to −0.209).
+  13.5%, beats the library curve's 14.9%. It loses to A's variant
+  for an unseen farm (−0.250, −0.295 to −0.209).
 - **C against the fitted curve and A.** C's day-ahead MAE was 9.1% of rated
   power (farm average), against 10.8% for the weather through the fitted
   curve and 8.8% for A: it beats the curve (+0.157, +0.137 to +0.178) and
@@ -1595,13 +1598,13 @@ configurations.
   average 3.4 points too high, against A's 5.9. Given the history of another
   window it was 5.0 points too high: C's own history corrects part of the
   curtailment's bias.
-- **The app-eligible variant**, leave one farm out, had a day-ahead MAE of
+- **The variant for an unseen farm**, leave one farm out, had a day-ahead MAE of
   15.3% against 14.9% for the weather through the library curve: a tie
   (−0.024, −0.055 to +0.006). It beats the library curve at Kelmarsh
   (+0.080) and Penmanshiel (+0.031) and loses at Hill of Towie (−0.246),
   whose library curve is a fit to that farm's SCADA. Its probabilistic
   score, 12.1%, beats the library curve's 14.9%. It loses to A's
-  app-eligible variant (−0.212, −0.257 to −0.169) and ties with B's (B's
+  variant for an unseen farm (−0.212, −0.257 to −0.169) and ties with B's (B's
   against C's: −0.031, −0.066 to +0.004).
 
 ### Windows
@@ -1694,19 +1697,19 @@ equal.
 | A2 | 8.8% | 8.9% | 6.6% | 6.7% |
 | A3 | 9.3% | 9.4% | 7.0% | 7.0% |
 | A without history | 8.9% | 8.9% | 6.8% | 6.8% |
-| A app-eligible (leave one farm out) | 12.6% | 12.6% | 9.7% | 9.7% |
+| A for an unseen farm (no site measurements) | 12.6% | 12.6% | 9.7% | 9.7% |
 | published WindFM | 18.0% | 21.7% | 13.3% | 16.0% |
 | B1 | 12.5% | 13.7% | 9.4% | 10.3% |
 | B2 | 11.0% | 12.0% | 8.4% | 9.2% |
 | B3 | 11.4% | 12.3% | 8.9% | 9.6% |
 | B with shuffled forecast | 25.5% | 27.1% | 21.3% | 22.9% |
-| B app-eligible (leave one farm out) | 15.8% | 15.8% | 13.5% | 13.3% |
+| B for an unseen farm (no site measurements) | 15.8% | 15.8% | 13.5% | 13.3% |
 | C1 | 9.1% | 9.2% | 6.9% | 6.9% |
 | C2 | 9.1% | 9.1% | 7.0% | 7.0% |
 | C3 | 9.2% | 9.3% | 7.2% | 7.2% |
 | C with shuffled history | 9.4% | 9.4% | 7.1% | 7.2% |
 | C with shuffled forecast | 30.3% | 30.0% | 26.3% | 25.9% |
-| C app-eligible (leave one farm out) | 15.3% | 15.4% | 12.1% | 12.3% |
+| C for an unseen farm (no site measurements) | 15.3% | 15.4% | 12.1% | 12.3% |
 
 ### Per farm
 
@@ -1754,10 +1757,10 @@ MAE / probabilistic score, % of rated power, over the first h forecast hours.
 | A without history | Kelmarsh | 7.8 / 6.0 | 7.8 / 6.0 | 7.8 / 6.0 | 7.9 / 6.0 |
 | A without history | Penmanshiel | 9.0 / 6.9 | 9.0 / 6.9 | 9.0 / 6.9 | 9.0 / 6.9 |
 | A without history | farm average | 8.9 / 6.8 | 8.9 / 6.8 | 8.9 / 6.8 | 8.9 / 6.8 |
-| A app-eligible (leave one farm out) | Hill of Towie | 11.6 / 9.1 | 11.6 / 9.1 | 11.6 / 9.1 | 11.7 / 9.1 |
-| A app-eligible (leave one farm out) | Kelmarsh | 11.4 / 8.4 | 11.4 / 8.4 | 11.4 / 8.4 | 11.5 / 8.5 |
-| A app-eligible (leave one farm out) | Penmanshiel | 14.8 / 11.4 | 14.7 / 11.4 | 14.7 / 11.4 | 14.7 / 11.4 |
-| A app-eligible (leave one farm out) | farm average | 12.6 / 9.7 | 12.6 / 9.7 | 12.6 / 9.7 | 12.6 / 9.7 |
+| A for an unseen farm (no site measurements) | Hill of Towie | 11.6 / 9.1 | 11.6 / 9.1 | 11.6 / 9.1 | 11.7 / 9.1 |
+| A for an unseen farm (no site measurements) | Kelmarsh | 11.4 / 8.4 | 11.4 / 8.4 | 11.4 / 8.4 | 11.5 / 8.5 |
+| A for an unseen farm (no site measurements) | Penmanshiel | 14.8 / 11.4 | 14.7 / 11.4 | 14.7 / 11.4 | 14.7 / 11.4 |
+| A for an unseen farm (no site measurements) | farm average | 12.6 / 9.7 | 12.6 / 9.7 | 12.6 / 9.7 | 12.6 / 9.7 |
 | published WindFM | Hill of Towie | 16.4 / 12.3 | 17.9 / 13.4 | 18.4 / 13.8 | 19.1 / 14.4 |
 | published WindFM | Kelmarsh | 17.2 / 12.7 | 19.4 / 14.3 | 20.2 / 14.9 | 21.8 / 16.0 |
 | published WindFM | Penmanshiel | 20.4 / 14.8 | 22.7 / 16.5 | 23.4 / 17.0 | 24.2 / 17.5 |
@@ -1778,10 +1781,10 @@ MAE / probabilistic score, % of rated power, over the first h forecast hours.
 | B with shuffled forecast | Kelmarsh | 24.9 / 20.7 | 25.5 / 21.4 | 25.7 / 21.5 | 26.0 / 21.8 |
 | B with shuffled forecast | Penmanshiel | 28.5 / 24.1 | 29.9 / 25.4 | 30.3 / 25.7 | 30.6 / 26.1 |
 | B with shuffled forecast | farm average | 25.5 / 21.3 | 26.5 / 22.2 | 26.7 / 22.5 | 27.1 / 22.9 |
-| B app-eligible (leave one farm out) | Hill of Towie | 12.9 / 11.0 | 13.1 / 11.0 | 13.1 / 11.0 | 13.2 / 10.9 |
-| B app-eligible (leave one farm out) | Kelmarsh | 15.9 / 12.7 | 15.4 / 12.2 | 15.2 / 12.0 | 15.2 / 11.9 |
-| B app-eligible (leave one farm out) | Penmanshiel | 18.5 / 16.7 | 18.6 / 16.8 | 18.7 / 16.8 | 19.0 / 17.0 |
-| B app-eligible (leave one farm out) | farm average | 15.8 / 13.5 | 15.7 / 13.3 | 15.7 / 13.3 | 15.8 / 13.3 |
+| B for an unseen farm (no site measurements) | Hill of Towie | 12.9 / 11.0 | 13.1 / 11.0 | 13.1 / 11.0 | 13.2 / 10.9 |
+| B for an unseen farm (no site measurements) | Kelmarsh | 15.9 / 12.7 | 15.4 / 12.2 | 15.2 / 12.0 | 15.2 / 11.9 |
+| B for an unseen farm (no site measurements) | Penmanshiel | 18.5 / 16.7 | 18.6 / 16.8 | 18.7 / 16.8 | 19.0 / 17.0 |
+| B for an unseen farm (no site measurements) | farm average | 15.8 / 13.5 | 15.7 / 13.3 | 15.7 / 13.3 | 15.8 / 13.3 |
 | C1 | Hill of Towie | 9.9 / 7.6 | 9.9 / 7.7 | 9.9 / 7.7 | 10.0 / 7.7 |
 | C1 | Kelmarsh | 7.8 / 5.9 | 7.8 / 5.9 | 7.8 / 5.9 | 7.9 / 5.9 |
 | C1 | Penmanshiel | 9.6 / 7.2 | 9.6 / 7.2 | 9.5 / 7.2 | 9.6 / 7.2 |
@@ -1802,10 +1805,10 @@ MAE / probabilistic score, % of rated power, over the first h forecast hours.
 | C with shuffled forecast | Kelmarsh | 28.8 / 24.8 | 28.3 / 24.4 | 28.2 / 24.2 | 28.0 / 24.0 |
 | C with shuffled forecast | Penmanshiel | 33.9 / 29.6 | 34.0 / 29.7 | 33.9 / 29.6 | 33.7 / 29.4 |
 | C with shuffled forecast | farm average | 30.3 / 26.3 | 30.2 / 26.1 | 30.1 / 26.0 | 30.0 / 25.9 |
-| C app-eligible (leave one farm out) | Hill of Towie | 14.3 / 11.4 | 14.3 / 11.4 | 14.3 / 11.5 | 14.5 / 11.6 |
-| C app-eligible (leave one farm out) | Kelmarsh | 13.5 / 10.3 | 13.5 / 10.3 | 13.6 / 10.4 | 13.7 / 10.5 |
-| C app-eligible (leave one farm out) | Penmanshiel | 18.0 / 14.6 | 18.0 / 14.6 | 18.0 / 14.6 | 18.0 / 14.7 |
-| C app-eligible (leave one farm out) | farm average | 15.3 / 12.1 | 15.3 / 12.1 | 15.3 / 12.1 | 15.4 / 12.3 |
+| C for an unseen farm (no site measurements) | Hill of Towie | 14.3 / 11.4 | 14.3 / 11.4 | 14.3 / 11.5 | 14.5 / 11.6 |
+| C for an unseen farm (no site measurements) | Kelmarsh | 13.5 / 10.3 | 13.5 / 10.3 | 13.6 / 10.4 | 13.7 / 10.5 |
+| C for an unseen farm (no site measurements) | Penmanshiel | 18.0 / 14.6 | 18.0 / 14.6 | 18.0 / 14.6 | 18.0 / 14.7 |
+| C for an unseen farm (no site measurements) | farm average | 15.3 / 12.1 | 15.3 / 12.1 | 15.3 / 12.1 | 15.4 / 12.3 |
 
 ### Skills with 95% intervals
 
@@ -1843,14 +1846,14 @@ MAE / probabilistic score, % of rated power, over the first h forecast hours.
 | A2 vs A without history | probabilistic score | Kelmarsh | +0.023 [+0.005, +0.051] beats | +0.017 [+0.001, +0.045] beats | +0.014 [+0.000, +0.041] beats | +0.007 [−0.006, +0.028] tie |
 | A2 vs A without history | probabilistic score | Penmanshiel | +0.004 [+0.001, +0.007] beats | +0.001 [−0.002, +0.003] tie | −0.000 [−0.002, +0.002] tie | −0.002 [−0.004, −0.000] loses |
 | A2 vs A without history | probabilistic score | farm average | +0.020 [+0.008, +0.035] beats | +0.015 [+0.003, +0.030] beats | +0.012 [+0.002, +0.024] beats | +0.005 [−0.003, +0.014] tie |
-| A app-eligible (leave one farm out) vs weather → library curve | MAE | Hill of Towie | −0.014 [−0.045, +0.010] tie | −0.015 [−0.046, +0.009] tie | −0.015 [−0.047, +0.009] tie | −0.016 [−0.047, +0.008] tie |
-| A app-eligible (leave one farm out) vs weather → library curve | MAE | Kelmarsh | +0.223 [+0.200, +0.246] beats | +0.224 [+0.202, +0.248] beats | +0.225 [+0.203, +0.249] beats | +0.228 [+0.206, +0.252] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | MAE | Penmanshiel | +0.206 [+0.175, +0.240] beats | +0.206 [+0.174, +0.241] beats | +0.206 [+0.174, +0.239] beats | +0.207 [+0.173, +0.240] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | MAE | farm average | +0.155 [+0.136, +0.174] beats | +0.155 [+0.137, +0.174] beats | +0.156 [+0.137, +0.174] beats | +0.157 [+0.138, +0.175] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Hill of Towie | +0.207 [+0.180, +0.227] beats | +0.206 [+0.180, +0.227] beats | +0.206 [+0.180, +0.226] beats | +0.205 [+0.179, +0.225] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Kelmarsh | +0.428 [+0.409, +0.447] beats | +0.429 [+0.410, +0.448] beats | +0.430 [+0.412, +0.448] beats | +0.432 [+0.415, +0.451] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Penmanshiel | +0.384 [+0.358, +0.413] beats | +0.384 [+0.358, +0.412] beats | +0.384 [+0.359, +0.412] beats | +0.384 [+0.358, +0.412] beats |
-| A app-eligible (leave one farm out) vs weather → library curve | probabilistic score | farm average | +0.353 [+0.336, +0.370] beats | +0.353 [+0.337, +0.370] beats | +0.353 [+0.338, +0.369] beats | +0.354 [+0.339, +0.370] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | MAE | Hill of Towie | −0.014 [−0.045, +0.010] tie | −0.015 [−0.046, +0.009] tie | −0.015 [−0.047, +0.009] tie | −0.016 [−0.047, +0.008] tie |
+| A for an unseen farm (no site measurements) vs weather → library curve | MAE | Kelmarsh | +0.223 [+0.200, +0.246] beats | +0.224 [+0.202, +0.248] beats | +0.225 [+0.203, +0.249] beats | +0.228 [+0.206, +0.252] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | MAE | Penmanshiel | +0.206 [+0.175, +0.240] beats | +0.206 [+0.174, +0.241] beats | +0.206 [+0.174, +0.239] beats | +0.207 [+0.173, +0.240] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | MAE | farm average | +0.155 [+0.136, +0.174] beats | +0.155 [+0.137, +0.174] beats | +0.156 [+0.137, +0.174] beats | +0.157 [+0.138, +0.175] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Hill of Towie | +0.207 [+0.180, +0.227] beats | +0.206 [+0.180, +0.227] beats | +0.206 [+0.180, +0.226] beats | +0.205 [+0.179, +0.225] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Kelmarsh | +0.428 [+0.409, +0.447] beats | +0.429 [+0.410, +0.448] beats | +0.430 [+0.412, +0.448] beats | +0.432 [+0.415, +0.451] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Penmanshiel | +0.384 [+0.358, +0.413] beats | +0.384 [+0.358, +0.412] beats | +0.384 [+0.359, +0.412] beats | +0.384 [+0.358, +0.412] beats |
+| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | farm average | +0.353 [+0.336, +0.370] beats | +0.353 [+0.337, +0.370] beats | +0.353 [+0.338, +0.369] beats | +0.354 [+0.339, +0.370] beats |
 | B2 vs weather → fitted curve | MAE | Hill of Towie | +0.015 [−0.057, +0.086] tie | −0.030 [−0.117, +0.058] tie | −0.055 [−0.148, +0.038] tie | −0.098 [−0.194, −0.009] loses |
 | B2 vs weather → fitted curve | MAE | Kelmarsh | −0.088 [−0.141, −0.029] loses | −0.093 [−0.148, −0.029] loses | −0.101 [−0.160, −0.034] loses | −0.135 [−0.212, −0.058] loses |
 | B2 vs weather → fitted curve | MAE | Penmanshiel | −0.009 [−0.052, +0.030] tie | −0.052 [−0.098, −0.011] loses | −0.075 [−0.125, −0.030] loses | −0.116 [−0.182, −0.054] loses |
@@ -1883,22 +1886,22 @@ MAE / probabilistic score, % of rated power, over the first h forecast hours.
 | B2 vs B with shuffled forecast | probabilistic score | Kelmarsh | +0.637 [+0.613, +0.663] beats | +0.647 [+0.624, +0.672] beats | +0.648 [+0.623, +0.672] beats | +0.640 [+0.607, +0.668] beats |
 | B2 vs B with shuffled forecast | probabilistic score | Penmanshiel | +0.631 [+0.600, +0.661] beats | +0.636 [+0.605, +0.666] beats | +0.634 [+0.601, +0.664] beats | +0.624 [+0.591, +0.656] beats |
 | B2 vs B with shuffled forecast | probabilistic score | farm average | +0.605 [+0.580, +0.626] beats | +0.610 [+0.587, +0.631] beats | +0.608 [+0.585, +0.630] beats | +0.599 [+0.575, +0.621] beats |
-| B app-eligible (leave one farm out) vs weather → library curve | MAE | Hill of Towie | −0.127 [−0.207, −0.067] loses | −0.139 [−0.232, −0.070] loses | −0.145 [−0.241, −0.072] loses | −0.147 [−0.226, −0.081] loses |
-| B app-eligible (leave one farm out) vs weather → library curve | MAE | Kelmarsh | −0.076 [−0.141, −0.016] loses | −0.044 [−0.109, +0.018] tie | −0.028 [−0.091, +0.036] tie | −0.020 [−0.093, +0.049] tie |
-| B app-eligible (leave one farm out) vs weather → library curve | MAE | Penmanshiel | +0.005 [−0.016, +0.026] tie | −0.004 [−0.029, +0.020] tie | −0.009 [−0.038, +0.017] tie | −0.023 [−0.062, +0.012] tie |
-| B app-eligible (leave one farm out) vs weather → library curve | MAE | farm average | −0.055 [−0.085, −0.030] loses | −0.052 [−0.084, −0.023] loses | −0.050 [−0.083, −0.020] loses | −0.054 [−0.088, −0.022] loses |
-| B app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Hill of Towie | +0.045 [−0.011, +0.087] tie | +0.043 [−0.023, +0.093] tie | +0.042 [−0.030, +0.096] tie | +0.048 [−0.010, +0.097] tie |
-| B app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Kelmarsh | +0.136 [+0.082, +0.186] beats | +0.171 [+0.117, +0.224] beats | +0.188 [+0.136, +0.242] beats | +0.200 [+0.139, +0.257] beats |
-| B app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Penmanshiel | +0.103 [+0.074, +0.130] beats | +0.098 [+0.067, +0.126] beats | +0.094 [+0.060, +0.126] beats | +0.084 [+0.042, +0.123] beats |
-| B app-eligible (leave one farm out) vs weather → library curve | probabilistic score | farm average | +0.099 [+0.075, +0.122] beats | +0.108 [+0.082, +0.133] beats | +0.112 [+0.085, +0.139] beats | +0.113 [+0.084, +0.141] beats |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | Hill of Towie | −0.112 [−0.192, −0.050] loses | −0.123 [−0.208, −0.054] loses | −0.128 [−0.217, −0.057] loses | −0.128 [−0.205, −0.065] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | Kelmarsh | −0.385 [−0.476, −0.310] loses | −0.345 [−0.432, −0.266] loses | −0.327 [−0.411, −0.247] loses | −0.321 [−0.417, −0.234] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | Penmanshiel | −0.253 [−0.325, −0.200] loses | −0.265 [−0.338, −0.208] loses | −0.271 [−0.343, −0.213] loses | −0.289 [−0.364, −0.234] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | farm average | −0.250 [−0.295, −0.209] loses | −0.245 [−0.292, −0.204] loses | −0.244 [−0.291, −0.201] loses | −0.250 [−0.296, −0.206] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Hill of Towie | −0.204 [−0.284, −0.138] loses | −0.205 [−0.295, −0.135] loses | −0.206 [−0.298, −0.132] loses | −0.197 [−0.276, −0.133] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Kelmarsh | −0.510 [−0.613, −0.421] loses | −0.452 [−0.549, −0.364] loses | −0.424 [−0.517, −0.336] loses | −0.408 [−0.510, −0.311] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Penmanshiel | −0.457 [−0.547, −0.384] loses | −0.465 [−0.561, −0.386] loses | −0.470 [−0.568, −0.392] loses | −0.487 [−0.597, −0.407] loses |
-| B app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | farm average | −0.393 [−0.447, −0.346] loses | −0.379 [−0.435, −0.331] loses | −0.374 [−0.430, −0.325] loses | −0.373 [−0.427, −0.323] loses |
+| B for an unseen farm (no site measurements) vs weather → library curve | MAE | Hill of Towie | −0.127 [−0.207, −0.067] loses | −0.139 [−0.232, −0.070] loses | −0.145 [−0.241, −0.072] loses | −0.147 [−0.226, −0.081] loses |
+| B for an unseen farm (no site measurements) vs weather → library curve | MAE | Kelmarsh | −0.076 [−0.141, −0.016] loses | −0.044 [−0.109, +0.018] tie | −0.028 [−0.091, +0.036] tie | −0.020 [−0.093, +0.049] tie |
+| B for an unseen farm (no site measurements) vs weather → library curve | MAE | Penmanshiel | +0.005 [−0.016, +0.026] tie | −0.004 [−0.029, +0.020] tie | −0.009 [−0.038, +0.017] tie | −0.023 [−0.062, +0.012] tie |
+| B for an unseen farm (no site measurements) vs weather → library curve | MAE | farm average | −0.055 [−0.085, −0.030] loses | −0.052 [−0.084, −0.023] loses | −0.050 [−0.083, −0.020] loses | −0.054 [−0.088, −0.022] loses |
+| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Hill of Towie | +0.045 [−0.011, +0.087] tie | +0.043 [−0.023, +0.093] tie | +0.042 [−0.030, +0.096] tie | +0.048 [−0.010, +0.097] tie |
+| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Kelmarsh | +0.136 [+0.082, +0.186] beats | +0.171 [+0.117, +0.224] beats | +0.188 [+0.136, +0.242] beats | +0.200 [+0.139, +0.257] beats |
+| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Penmanshiel | +0.103 [+0.074, +0.130] beats | +0.098 [+0.067, +0.126] beats | +0.094 [+0.060, +0.126] beats | +0.084 [+0.042, +0.123] beats |
+| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | farm average | +0.099 [+0.075, +0.122] beats | +0.108 [+0.082, +0.133] beats | +0.112 [+0.085, +0.139] beats | +0.113 [+0.084, +0.141] beats |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Hill of Towie | −0.112 [−0.192, −0.050] loses | −0.123 [−0.208, −0.054] loses | −0.128 [−0.217, −0.057] loses | −0.128 [−0.205, −0.065] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Kelmarsh | −0.385 [−0.476, −0.310] loses | −0.345 [−0.432, −0.266] loses | −0.327 [−0.411, −0.247] loses | −0.321 [−0.417, −0.234] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Penmanshiel | −0.253 [−0.325, −0.200] loses | −0.265 [−0.338, −0.208] loses | −0.271 [−0.343, −0.213] loses | −0.289 [−0.364, −0.234] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | farm average | −0.250 [−0.295, −0.209] loses | −0.245 [−0.292, −0.204] loses | −0.244 [−0.291, −0.201] loses | −0.250 [−0.296, −0.206] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Hill of Towie | −0.204 [−0.284, −0.138] loses | −0.205 [−0.295, −0.135] loses | −0.206 [−0.298, −0.132] loses | −0.197 [−0.276, −0.133] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Kelmarsh | −0.510 [−0.613, −0.421] loses | −0.452 [−0.549, −0.364] loses | −0.424 [−0.517, −0.336] loses | −0.408 [−0.510, −0.311] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Penmanshiel | −0.457 [−0.547, −0.384] loses | −0.465 [−0.561, −0.386] loses | −0.470 [−0.568, −0.392] loses | −0.487 [−0.597, −0.407] loses |
+| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | farm average | −0.393 [−0.447, −0.346] loses | −0.379 [−0.435, −0.331] loses | −0.374 [−0.430, −0.325] loses | −0.373 [−0.427, −0.323] loses |
 | C1 vs weather → fitted curve | MAE | Hill of Towie | +0.157 [+0.131, +0.188] beats | +0.154 [+0.127, +0.185] beats | +0.151 [+0.123, +0.184] beats | +0.147 [+0.118, +0.180] beats |
 | C1 vs weather → fitted curve | MAE | Kelmarsh | +0.141 [+0.119, +0.167] beats | +0.139 [+0.118, +0.164] beats | +0.136 [+0.116, +0.161] beats | +0.131 [+0.111, +0.156] beats |
 | C1 vs weather → fitted curve | MAE | Penmanshiel | +0.170 [+0.124, +0.213] beats | +0.170 [+0.127, +0.211] beats | +0.171 [+0.128, +0.210] beats | +0.170 [+0.122, +0.214] beats |
@@ -1939,30 +1942,30 @@ MAE / probabilistic score, % of rated power, over the first h forecast hours.
 | B2 vs C1 | probabilistic score | Kelmarsh | −0.282 [−0.363, −0.206] loses | −0.285 [−0.367, −0.205] loses | −0.291 [−0.379, −0.206] loses | −0.325 [−0.430, −0.222] loses |
 | B2 vs C1 | probabilistic score | Penmanshiel | −0.237 [−0.289, −0.183] loses | −0.288 [−0.342, −0.233] loses | −0.315 [−0.376, −0.252] loses | −0.365 [−0.470, −0.275] loses |
 | B2 vs C1 | probabilistic score | farm average | −0.223 [−0.282, −0.161] loses | −0.258 [−0.324, −0.192] loses | −0.278 [−0.347, −0.210] loses | −0.318 [−0.394, −0.252] loses |
-| C app-eligible (leave one farm out) vs weather → library curve | MAE | Hill of Towie | −0.246 [−0.374, −0.151] loses | −0.248 [−0.372, −0.156] loses | −0.251 [−0.367, −0.161] loses | −0.268 [−0.378, −0.178] loses |
-| C app-eligible (leave one farm out) vs weather → library curve | MAE | Kelmarsh | +0.080 [+0.024, +0.136] beats | +0.081 [+0.024, +0.137] beats | +0.081 [+0.024, +0.138] beats | +0.082 [+0.021, +0.138] beats |
-| C app-eligible (leave one farm out) vs weather → library curve | MAE | Penmanshiel | +0.031 [+0.003, +0.060] beats | +0.031 [+0.003, +0.060] beats | +0.031 [+0.004, +0.058] beats | +0.030 [+0.008, +0.052] beats |
-| C app-eligible (leave one farm out) vs weather → library curve | MAE | farm average | −0.024 [−0.055, +0.006] tie | −0.024 [−0.055, +0.005] tie | −0.025 [−0.055, +0.004] tie | −0.029 [−0.057, −0.002] loses |
-| C app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Hill of Towie | +0.005 [−0.097, +0.078] tie | +0.003 [−0.092, +0.073] tie | +0.001 [−0.090, +0.068] tie | −0.014 [−0.099, +0.054] tie |
-| C app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Kelmarsh | +0.298 [+0.252, +0.343] beats | +0.297 [+0.250, +0.344] beats | +0.298 [+0.250, +0.344] beats | +0.298 [+0.248, +0.344] beats |
-| C app-eligible (leave one farm out) vs weather → library curve | probabilistic score | Penmanshiel | +0.213 [+0.184, +0.245] beats | +0.212 [+0.184, +0.244] beats | +0.212 [+0.184, +0.242] beats | +0.210 [+0.185, +0.235] beats |
-| C app-eligible (leave one farm out) vs weather → library curve | probabilistic score | farm average | +0.188 [+0.161, +0.213] beats | +0.187 [+0.161, +0.212] beats | +0.186 [+0.161, +0.210] beats | +0.182 [+0.158, +0.204] beats |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | Hill of Towie | −0.228 [−0.358, −0.134] loses | −0.230 [−0.354, −0.139] loses | −0.232 [−0.350, −0.144] loses | −0.247 [−0.356, −0.158] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | Kelmarsh | −0.184 [−0.235, −0.132] loses | −0.184 [−0.236, −0.133] loses | −0.185 [−0.238, −0.137] loses | −0.189 [−0.242, −0.143] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | Penmanshiel | −0.221 [−0.284, −0.159] loses | −0.221 [−0.282, −0.158] loses | −0.221 [−0.281, −0.159] loses | −0.223 [−0.280, −0.162] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | MAE | farm average | −0.212 [−0.257, −0.169] loses | −0.213 [−0.258, −0.171] loses | −0.214 [−0.258, −0.172] loses | −0.220 [−0.262, −0.181] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Hill of Towie | −0.254 [−0.391, −0.154] loses | −0.256 [−0.389, −0.159] loses | −0.258 [−0.384, −0.162] loses | −0.275 [−0.391, −0.182] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Kelmarsh | −0.228 [−0.288, −0.168] loses | −0.230 [−0.291, −0.171] loses | −0.232 [−0.293, −0.174] loses | −0.237 [−0.301, −0.185] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | Penmanshiel | −0.278 [−0.333, −0.220] loses | −0.279 [−0.332, −0.221] loses | −0.279 [−0.332, −0.223] loses | −0.282 [−0.333, −0.229] loses |
-| C app-eligible (leave one farm out) vs A app-eligible (leave one farm out) | probabilistic score | farm average | −0.256 [−0.304, −0.212] loses | −0.257 [−0.304, −0.214] loses | −0.259 [−0.305, −0.217] loses | −0.267 [−0.310, −0.227] loses |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | MAE | Hill of Towie | +0.095 [+0.034, +0.165] beats | +0.087 [+0.022, +0.156] beats | +0.085 [+0.019, +0.154] beats | +0.096 [+0.038, +0.162] beats |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | MAE | Kelmarsh | −0.170 [−0.270, −0.085] loses | −0.136 [−0.230, −0.054] loses | −0.119 [−0.209, −0.041] loses | −0.111 [−0.206, −0.030] loses |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | MAE | Penmanshiel | −0.027 [−0.068, +0.009] tie | −0.036 [−0.081, +0.001] tie | −0.041 [−0.086, −0.003] loses | −0.054 [−0.103, −0.012] loses |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | MAE | farm average | −0.031 [−0.066, +0.004] tie | −0.027 [−0.064, +0.008] tie | −0.025 [−0.060, +0.009] tie | −0.024 [−0.060, +0.011] tie |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | probabilistic score | Hill of Towie | +0.040 [−0.029, +0.118] tie | +0.040 [−0.031, +0.117] tie | +0.041 [−0.030, +0.118] tie | +0.061 [−0.002, +0.134] tie |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | probabilistic score | Kelmarsh | −0.230 [−0.341, −0.134] loses | −0.180 [−0.285, −0.089] loses | −0.156 [−0.256, −0.069] loses | −0.139 [−0.241, −0.050] loses |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | probabilistic score | Penmanshiel | −0.140 [−0.209, −0.085] loses | −0.146 [−0.219, −0.086] loses | −0.149 [−0.223, −0.088] loses | −0.159 [−0.233, −0.096] loses |
-| B app-eligible (leave one farm out) vs C app-eligible (leave one farm out) | probabilistic score | farm average | −0.109 [−0.153, −0.067] loses | −0.097 [−0.140, −0.054] loses | −0.091 [−0.133, −0.051] loses | −0.084 [−0.127, −0.043] loses |
+| C for an unseen farm (no site measurements) vs weather → library curve | MAE | Hill of Towie | −0.246 [−0.374, −0.151] loses | −0.248 [−0.372, −0.156] loses | −0.251 [−0.367, −0.161] loses | −0.268 [−0.378, −0.178] loses |
+| C for an unseen farm (no site measurements) vs weather → library curve | MAE | Kelmarsh | +0.080 [+0.024, +0.136] beats | +0.081 [+0.024, +0.137] beats | +0.081 [+0.024, +0.138] beats | +0.082 [+0.021, +0.138] beats |
+| C for an unseen farm (no site measurements) vs weather → library curve | MAE | Penmanshiel | +0.031 [+0.003, +0.060] beats | +0.031 [+0.003, +0.060] beats | +0.031 [+0.004, +0.058] beats | +0.030 [+0.008, +0.052] beats |
+| C for an unseen farm (no site measurements) vs weather → library curve | MAE | farm average | −0.024 [−0.055, +0.006] tie | −0.024 [−0.055, +0.005] tie | −0.025 [−0.055, +0.004] tie | −0.029 [−0.057, −0.002] loses |
+| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Hill of Towie | +0.005 [−0.097, +0.078] tie | +0.003 [−0.092, +0.073] tie | +0.001 [−0.090, +0.068] tie | −0.014 [−0.099, +0.054] tie |
+| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Kelmarsh | +0.298 [+0.252, +0.343] beats | +0.297 [+0.250, +0.344] beats | +0.298 [+0.250, +0.344] beats | +0.298 [+0.248, +0.344] beats |
+| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Penmanshiel | +0.213 [+0.184, +0.245] beats | +0.212 [+0.184, +0.244] beats | +0.212 [+0.184, +0.242] beats | +0.210 [+0.185, +0.235] beats |
+| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | farm average | +0.188 [+0.161, +0.213] beats | +0.187 [+0.161, +0.212] beats | +0.186 [+0.161, +0.210] beats | +0.182 [+0.158, +0.204] beats |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Hill of Towie | −0.228 [−0.358, −0.134] loses | −0.230 [−0.354, −0.139] loses | −0.232 [−0.350, −0.144] loses | −0.247 [−0.356, −0.158] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Kelmarsh | −0.184 [−0.235, −0.132] loses | −0.184 [−0.236, −0.133] loses | −0.185 [−0.238, −0.137] loses | −0.189 [−0.242, −0.143] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Penmanshiel | −0.221 [−0.284, −0.159] loses | −0.221 [−0.282, −0.158] loses | −0.221 [−0.281, −0.159] loses | −0.223 [−0.280, −0.162] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | farm average | −0.212 [−0.257, −0.169] loses | −0.213 [−0.258, −0.171] loses | −0.214 [−0.258, −0.172] loses | −0.220 [−0.262, −0.181] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Hill of Towie | −0.254 [−0.391, −0.154] loses | −0.256 [−0.389, −0.159] loses | −0.258 [−0.384, −0.162] loses | −0.275 [−0.391, −0.182] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Kelmarsh | −0.228 [−0.288, −0.168] loses | −0.230 [−0.291, −0.171] loses | −0.232 [−0.293, −0.174] loses | −0.237 [−0.301, −0.185] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Penmanshiel | −0.278 [−0.333, −0.220] loses | −0.279 [−0.332, −0.221] loses | −0.279 [−0.332, −0.223] loses | −0.282 [−0.333, −0.229] loses |
+| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | farm average | −0.256 [−0.304, −0.212] loses | −0.257 [−0.304, −0.214] loses | −0.259 [−0.305, −0.217] loses | −0.267 [−0.310, −0.227] loses |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | Hill of Towie | +0.095 [+0.034, +0.165] beats | +0.087 [+0.022, +0.156] beats | +0.085 [+0.019, +0.154] beats | +0.096 [+0.038, +0.162] beats |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | Kelmarsh | −0.170 [−0.270, −0.085] loses | −0.136 [−0.230, −0.054] loses | −0.119 [−0.209, −0.041] loses | −0.111 [−0.206, −0.030] loses |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | Penmanshiel | −0.027 [−0.068, +0.009] tie | −0.036 [−0.081, +0.001] tie | −0.041 [−0.086, −0.003] loses | −0.054 [−0.103, −0.012] loses |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | farm average | −0.031 [−0.066, +0.004] tie | −0.027 [−0.064, +0.008] tie | −0.025 [−0.060, +0.009] tie | −0.024 [−0.060, +0.011] tie |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | Hill of Towie | +0.040 [−0.029, +0.118] tie | +0.040 [−0.031, +0.117] tie | +0.041 [−0.030, +0.118] tie | +0.061 [−0.002, +0.134] tie |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | Kelmarsh | −0.230 [−0.341, −0.134] loses | −0.180 [−0.285, −0.089] loses | −0.156 [−0.256, −0.069] loses | −0.139 [−0.241, −0.050] loses |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | Penmanshiel | −0.140 [−0.209, −0.085] loses | −0.146 [−0.219, −0.086] loses | −0.149 [−0.223, −0.088] loses | −0.159 [−0.233, −0.096] loses |
+| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | farm average | −0.109 [−0.153, −0.067] loses | −0.097 [−0.140, −0.054] loses | −0.091 [−0.133, −0.051] loses | −0.084 [−0.127, −0.043] loses |
 
 ### Calibration of A's quantiles
 
@@ -1997,9 +2000,9 @@ configuration's quantile values.
 | A2 | 65,036 | 4,000,000 | 85.3% | 1.7% | 0.5% |
 | A3 | 65,036 | 4,000,000 | 90.4% | 1.7% | 0.7% |
 | A without history | 65,036 | 4,000,000 | 84.5% | 1.7% | 0.5% |
-| A app-eligible, trained without Hill of Towie | 30,527 | 4,000,000 | 96.0% | 1.9% | 0.0% |
-| A app-eligible, trained without Kelmarsh | 55,446 | 4,000,000 | 74.5% | 0.6% | 0.2% |
-| A app-eligible, trained without Penmanshiel | 44,099 | 4,000,000 | 79.3% | 2.8% | 0.2% |
+| A for an unseen farm, trained without Hill of Towie | 30,527 | 4,000,000 | 96.0% | 1.9% | 0.0% |
+| A for an unseen farm, trained without Kelmarsh | 55,446 | 4,000,000 | 74.5% | 0.6% | 0.2% |
+| A for an unseen farm, trained without Penmanshiel | 44,099 | 4,000,000 | 79.3% | 2.8% | 0.2% |
 
 ### Calibration of B's quantiles
 
@@ -2066,7 +2069,7 @@ The same for C, next to C with the history of another window:
 | persistence | 20.9 / +0.6 | 12.4 / +0.4 | 17.3 / +0.9 | 21.8 / +0.3 |
 | weather → fitted curve | 16.5 / −6.4 | 8.8 / −2.0 | 10.2 / −1.3 | 11.7 / +1.4 |
 
-### B's app-eligible models
+### B's models for an unseen farm
 
 Each was trained with B2's settings on the training windows of the other two
 farms. Its history is the weather of the 240 h before the origin, smoother
@@ -2074,20 +2077,20 @@ than measured SCADA, so its training loss is not comparable with B's.
 
 | Model | Training windows | Steps | Training time | Training loss, last 200 steps |
 |---|---|---|---|---|
-| B app-eligible, trained without Hill of Towie | 30,527 | 1,908 | 13 min | 2.51 |
-| B app-eligible, trained without Kelmarsh | 55,446 | 3,468 | 22 min | 2.20 |
-| B app-eligible, trained without Penmanshiel | 44,099 | 2,760 | 18 min | 2.24 |
+| B for an unseen farm, trained without Hill of Towie | 30,527 | 1,908 | 13 min | 2.51 |
+| B for an unseen farm, trained without Kelmarsh | 55,446 | 3,468 | 22 min | 2.20 |
+| B for an unseen farm, trained without Penmanshiel | 44,099 | 2,760 | 18 min | 2.24 |
 
-### C's app-eligible models
+### C's models for an unseen farm
 
 Each was trained with C1's settings on the training windows of the other two
 farms, with its own input scaling.
 
 | Model | Training windows | Steps | Training time |
 |---|---|---|---|
-| C app-eligible, trained without Hill of Towie | 30,527 | 4,770 | 7 min |
-| C app-eligible, trained without Kelmarsh | 55,446 | 8,670 | 13 min |
-| C app-eligible, trained without Penmanshiel | 44,099 | 6,900 | 10 min |
+| C for an unseen farm, trained without Hill of Towie | 30,527 | 4,770 | 7 min |
+| C for an unseen farm, trained without Kelmarsh | 55,446 | 8,670 | 13 min |
+| C for an unseen farm, trained without Penmanshiel | 44,099 | 6,900 | 10 min |
 
 ### B's sampler
 
@@ -2131,25 +2134,25 @@ show](#what-this-does-and-does-not-show).
 - **Design A is frozen** in
   [`outputs/study/frozen/A.json`](../outputs/study/frozen/A.json): the chosen
   configuration A2, the model files of A, A without history and the
-  app-eligible variant with their MD5s, the training command and commit, and
+  variant for an unseen farm with their MD5s, the training command and commit, and
   the MD5 of every training input. The prediction store accepts 2024 and 2025
   predictions of A only from those files. Its predictions for the test,
   confirmation and dense windows are stored and were scored once.
 - **Design B is frozen** in
   [`outputs/study/frozen/B.json`](../outputs/study/frozen/B.json): the chosen
-  configuration B2, the model files of B and of the app-eligible variant
+  configuration B2, the model files of B and of the variant for an unseen farm
   with their MD5s, the training commands and commit, and the MD5 of every
   training input. Its predictions for the test, confirmation and dense
-  windows are stored and were scored once; the app-eligible variant's
+  windows are stored and were scored once; the unseen-farm variant's
   for the 2024 test and dense windows from 24 March 2024 12:00 UTC on, the
   first whose 240 h of history the held runs cover.
 - **Design C is frozen** in
   [`outputs/study/frozen/C.json`](../outputs/study/frozen/C.json), the same
   way: the chosen configuration C1, the model files of C and of the
-  app-eligible variant with their MD5s, the training commands and commit,
+  variant for an unseen farm with their MD5s, the training commands and commit,
   and the MD5 of every training input. Its predictions for the test,
   confirmation and dense windows are stored and were scored once; the
-  app-eligible variant's, like B's, for the 2024 test and dense windows from
+  unseen-farm variant's, like B's, for the 2024 test and dense windows from
   24 March 2024 12:00 UTC on.
 - **Published WindFM** has been run on the 2024 test and 2025 confirmation
   windows (seed 0, 50 samples) and its forecasts stored as quantiles; on
