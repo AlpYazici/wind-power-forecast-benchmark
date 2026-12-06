@@ -584,3 +584,100 @@ this is what follows from the removal.
   file and every training input matches them, except A's window index,
   which was rebuilt to add the dense grids before the removal (decision 3 of
   6 December above; its other rows are unchanged).
+
+### 6 December 2026: the plan of the one scoring
+
+Written after A, B and C were frozen and their 2024 and 2025 predictions
+stored, and before anything was scored on 2024 or 2025. None draws on a 2024
+or 2025 score.
+
+**The check before scoring.** `python scripts/study_score_once.py --check`
+([`prescore_check.json`](../outputs/study/prescore_check.json), commit
+`229a025`) loads, for every run below, every method's stored predictions as
+the scorer will, through the freeze guard of `src/study/predictions.py`, and
+for the recalibrated runs the dense predictions each forecast-driven method
+is fitted on. It reads no measured power. It found every method's file for
+every run, covering the run's windows; every model file of `A.json`,
+`B.json` and `C.json` with its frozen MD5; every method of the three frozen
+configurations scored on every split it must cover; and no score file of
+2024 or 2025. Two changes to the scorer were made before it, both before
+any 2024 or 2025 score: the rolling recalibration of amendment 3 and the
+breakdown by lead day were added to `scripts/study_score.py` (commit
+`5fda01d`); and the check's first run found that published WindFM's 2024
+file holds all 311 test windows in `evaluate.py`'s farm order, which the
+scorer refused because it required the scored windows' row order. The
+scorer now takes each window's row by farm, turbine and origin (commit
+`229a025`). The validation scores were recomputed with both changes and are
+unchanged.
+
+**The one script run.** [Scoring once](#scoring-once) asks for one script
+run. It is `python scripts/study_score_once.py`, made once at the commit
+that adds this entry. It makes the twelve runs below, writes nothing unless
+all of them complete, and writes `outputs/study/scores_<run>.json` for each;
+the twelve files are committed unchanged in the next commit. Every run
+reports, per farm and with the farms weighted equally, MAE, RMSE and the
+probabilistic score over hours 1 to 24, 48, 72 and 168, and for each
+comparison the skill with its 95% and 97.5% intervals (the block bootstrap
+of [Scoring](#scoring): 14-day blocks of origins per farm, 2,000 resamples,
+seed 0).
+
+| Run | Windows | Methods | Comparisons |
+|---|---|---|---|
+| `test` (primary) | the 253 primary test windows (179, 39, 35) | persistence, climatology, climatological distribution, blend, the forecast through the library curve and through the fitted curve, published WindFM, A, A without history, B, C | B and C against A (success criterion); A, B and C each against the six baselines; B against C; A against A without history; the fitted curve against the library curve and against persistence; the library curve against persistence; B against published WindFM; published WindFM against persistence, the blend, climatology, the climatological distribution and both curves |
+| `confirmation` | the 194 Hill of Towie windows of 2025 | as `test`, and A app-eligible | as `test`, and A app-eligible against the library curve |
+| `test_dense` | the 7,633 dense 2024 windows (5,397, 1,175, 1,061) | as `test` without published WindFM | as `test` without those of published WindFM |
+| `confirmation_dense` | the 5,804 dense 2025 windows | as `confirmation` without published WindFM | as `confirmation` without those of published WindFM |
+| `app_test` | the primary test windows with an origin from 24 March 2024 12:00 UTC: 244 (172, 38, 34) | the library curve; A, C and B app-eligible; for reference, the fitted curve, A, B and C | each app-eligible variant against the library curve; C's and B's against A's; B's against C's |
+| `app_test_dense` | the dense windows from the same time: 7,355 (5,190, 1,151, 1,014) | as `app_test` | as `app_test` |
+| `<run>_recalibrated`, for each run above | as the run | as the run; every forecast-driven method (the two curves and every design and variant) after the rolling recalibration of amendment 3, the others raw | as the run |
+
+Published WindFM is not scored on the dense windows: it was run, with the
+published sampler at about 20 s a window, on the test and confirmation
+windows only. The recalibration of a 2024 window is fitted on the method's
+own 2024 dense forecasts, that of a 2025 window on its 2024 and 2025 dense
+forecasts. A recalibrated app-eligible variant has been fitted on the
+farm's measured power, so it is no longer a forecast without site
+measurements; it is reported for completeness.
+
+**The rules, applied in code written before any score**
+(`scripts/study_score_once.py`) and written into the result files:
+
+- *Success criterion* for B and for C against A, its three conditions on
+  the farm average, exactly as in [Success criterion](#success-criterion).
+  It decides on the raw `test` run only; on the other runs it is reported
+  as a description.
+- *The winning method* that the confirmation rule refers to is chosen by
+  the rule of [Question](#question) on the raw `test` run: from the fitted
+  curve, then A, C and B, a candidate replaces the current choice only if it
+  beats it. Question does not say which interval "beats" uses, so it is
+  fixed here: against A, the success criterion; against anything else, the
+  95% interval of the 24 h MAE skill (the primary metric) above 0.
+- *Confirmation*: if that method's 24 h MAE skill against the method it
+  replaced loses at Hill of Towie in 2025 (95% interval), the write-up says
+  that the 2024 result did not hold. If the fitted curve is kept, there is
+  nothing to confirm.
+- *App-eligible variants*: amendment 4's rule on `app_test`, reported as a
+  statement about the variants; no app decision follows from it.
+
+**What docs/study.md reports from these files**, in this order:
+
+1. The primary table: the 24 h MAE per farm and farm average of every
+   method of `test` (also in the README).
+2. The success criterion for B and C: each condition's skill, interval and
+   verdict, and whether each beats gradient boosting.
+3. `test` in full: MAE and probabilistic score per farm and horizon, and
+   its comparisons with 95% intervals.
+4. The confirmation year (`confirmation`), with the confirmation rule.
+5. The dense grids (`test_dense`, `confirmation_dense`).
+6. The recalibrated runs, next to the raw ones, with the fitted a, b and s.
+7. Transfer to an unseen farm without site measurements (`app_test`,
+   `app_test_dense` and their recalibrated runs), with amendment 4's rule.
+
+Then these descriptive breakdowns, all read from the same files: per farm;
+per horizon; by lead day (MAE, mean error, probabilistic score and 5–95%
+band width); calibration (the share of measured hours at or below each
+quantile, by lead day); the gap between validation and test for every
+method scored on both (farm-averaged MAE and probabilistic score at 24 h and
+168 h, with A, B and C the chosen A2, B2 and C1); and the width of the 24 h
+MAE skill intervals as the size of difference the primary test could
+detect. Anything reported that is not on this list is labelled post hoc.
