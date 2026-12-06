@@ -1,5 +1,5 @@
 """The benchmark's result files were written before their folders were renamed
-(docs/study_protocol.md, Changes, 6 December 2026: the files renamed after
+(docs/study_protocol.md, Changes, 6 December 2026: files renamed after
 scoring). The paths they record are the old ones; current() maps them to the
 current tree so that a recomputed file can be compared with a stored one."""
 

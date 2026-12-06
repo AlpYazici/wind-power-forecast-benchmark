@@ -681,3 +681,51 @@ method scored on both (farm-averaged MAE and probabilistic score at 24 h and
 168 h, with A, B and C the chosen A2, B2 and C1); and the width of the 24 h
 MAE skill intervals as the size of difference the primary test could
 detect. Anything reported that is not on this list is labelled post hoc.
+
+### 6 December 2026: files renamed after scoring
+
+Made after the one scoring (run at commit `1a8075e`, its twelve score files
+committed in `4f33dcc`); nothing was retrained, predicted or scored again.
+The benchmark of published WindFM, which this protocol's earlier text calls
+"the evaluation", was given one name, and the weather client left the
+removed app's `src/api` package. Files were moved with `git mv` in commits
+`f1df2a4` (the weather client) and `afb7739` (everything else):
+
+| Before | After |
+|---|---|
+| `src/api/weather.py`, `src/api/__init__.py` | `src/weather/open_meteo.py`, `src/weather/__init__.py` |
+| `src/pipeline/predictor.py`, `src/pipeline/__init__.py` | `src/benchmark/weather_history.py`, `src/benchmark/__init__.py` |
+| `src/pipeline/synthetic_power.py` | `src/data/power_curve.py` |
+| `scripts/evaluate.py` | `scripts/benchmark_measured_history.py` |
+| `scripts/evaluate_app.py` | `scripts/benchmark_weather_history.py` |
+| `scripts/evaluate_nwp.py` | `scripts/benchmark_issued_forecast.py` |
+| `scripts/pooled_evaluation.py` | `scripts/benchmark_pooled.py` |
+| `scripts/skill_robustness.py` | `scripts/benchmark_robustness.py` |
+| `scripts/evaluation_tables.py` | `scripts/benchmark_tables.py` |
+| `tests/test_weather_api.py` | `tests/test_open_meteo.py` |
+| `tests/test_evaluate_windows.py` | `tests/test_benchmark_measured_history.py` |
+| `tests/test_evaluate_app.py` | `tests/test_benchmark_weather_history.py` |
+| `tests/test_evaluate_nwp.py` | `tests/test_benchmark_issued_forecast.py` |
+| `tests/test_pooled_evaluation.py` | `tests/test_benchmark_pooled.py` |
+| `tests/test_skill_robustness.py` | `tests/test_benchmark_robustness.py` |
+| `tests/test_evaluation_tables.py` | `tests/test_benchmark_tables.py` |
+| `docs/evaluation.md` | `docs/benchmark.md` |
+| `outputs/evaluation/` | `outputs/benchmark/`, every file at the same place below it except: |
+| `outputs/evaluation/app_pipeline_hot2020/` | `outputs/benchmark/weather_history_hot2020/` |
+| `outputs/evaluation/kelmarsh_2024/app_pipeline/`, `outputs/evaluation/penmanshiel_2024/app_pipeline/` | `outputs/benchmark/kelmarsh_2024/weather_history/`, `outputs/benchmark/penmanshiel_2024/weather_history/` |
+| `outputs/evaluation/seed_check/app_seed1/` | `outputs/benchmark/seed_check/weather_history_seed1/` |
+| `results_app_pipeline.json` (in the three folders above and their `seed1/`) | `results_weather_history.json` |
+
+**No result file's content changed.** Every file under `outputs/` and in
+the prediction store (`data/study/processed/predictions/`) has the same
+SHA-256 under its new path as before the move. The commands, paths and
+commits recorded inside them, and the earlier text of this protocol, keep
+the old names; read them through the table. So do the identifiers recorded
+in result files and frozen configurations: `A_app`, `B_app`, `C_app`,
+`app_test`, the benchmark's method keys `windfm_app`, `windfm_app_clip` and
+`windfm_app_n30`, and the options `--app`, `--app_results` and
+`--app_samples`. `data/turbine_specs.json` still names
+`outputs/evaluation/power_curve_hot/` as the source of the Hill of Towie
+curve, because its MD5 is a recorded training input of design C. The two
+functions of the weather client the study uses, `_hourly_to_windfm` and
+`wind_shear_exponent`, are unchanged.
