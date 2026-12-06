@@ -263,3 +263,48 @@ B's seeds added:
   24 h and 168 h, their spread, and the gaps between designs' seed ranges.
 
 On the two dense grids only A and C have seeds 1 and 2.
+
+## Runs moved to a Linux server (6 December 2026)
+
+Written after the laptop runs were stopped, before any supplementary model
+was scored. The notes above are kept as committed.
+
+**No more training on the laptop.** The owner stopped all training on the
+laptop (Apple silicon, MPS) for good; `S_A2_seed1` and `S_B2_seed2` were
+stopped during training and left no files. The supplementary models are
+trained on a Linux server with an NVIDIA GPU (32 CPU cores, 52 GB RAM, 96 GB
+GPU memory), which the owner runs by hand from one entry point,
+`scripts/supplementary_server.py`.
+
+**Retrained on the server**, each by its frozen design's own code and chosen
+configuration, with seeds 0, 1 and 2 (12 trainings):
+
+- S1: A2, B2 and C1 (`S_srv_A2_seed<k>`, `S_srv_B2_seed<k>`,
+  `S_srv_C1_seed<k>`); B on the GPU (CUDA), A and C on the CPU.
+- S2a: A2 without the turbine input (`S_srv_A2_no_turbine_seed<k>`).
+
+Seed 0 is retrained so that all seeds of a design come from one machine. The
+frozen models were trained on the laptop; the server's seed 0 is reported
+next to its frozen model as a comparison of hardware, not as another seed.
+Not run: C with a turbine embedding and all of S3 (their code stays, outside
+the default run).
+
+**Laptop runs kept, not mixed.** The laptop's completed supplementary models
+(`S_A2_seed0`, `S_B2_seed0`, `S_C1_seed0`, `S_C1_seed1`, `S_C1_seed2`,
+`S_A2_no_turbine`, `S_B2_seed1`) keep their records in
+`outputs/study/supplementary/`, labelled as laptop runs, with the seed 0
+check (`seed0_check.json`). They are not scored and do not enter the server's
+tables. The server's models have their own names (`S_srv_`), model directory
+(`models/study/supplementary/server/`) and record directory
+(`outputs/study/supplementary/server/`), so neither set overwrites the other.
+
+**Scoring** as in the notes above, on the server's models only: B and C, each
+seed, against A, each seed, and against A without turbine, each seed, under
+the success criterion (97.5% interval for the 24 h MAE, 95% elsewhere); each
+design's seed spread next to the gaps between designs; the server's seed 0
+against the frozen model. Every model on the primary test and Hill of Towie
+2025 windows, A and C also on the two dense grids. Before scoring, every
+record is checked against its model and prediction files (MD5). Records
+cannot be committed between training and scoring on the server; they come
+back with the score files, which list each record's MD5, and are committed
+here together.
