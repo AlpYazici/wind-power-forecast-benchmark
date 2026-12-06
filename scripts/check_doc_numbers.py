@@ -286,7 +286,7 @@ def claims() -> list[tuple[str, str]]:
     H, K, P = measured("hill_of_towie"), measured("kelmarsh"), measured("penmanshiel")
     M = {"hill_of_towie": H, "kelmarsh": K, "penmanshiel": P}
     KN, PN = nwp("kelmarsh")["results"], nwp("penmanshiel")["results"]
-    KA, PA, HA = app("kelmarsh")["results"], app("penmanshiel")["results"], app("hill_of_towie")["results"]
+    KA, PA = app("kelmarsh")["results"], app("penmanshiel")["results"]
     KR, PR = j("kelmarsh_2024/skill_robustness.json"), j("penmanshiel_2024/skill_robustness.json")
     HR = j("seed_check/skill_robustness.json")
     KAR = j("kelmarsh_2024/app_pipeline/skill_robustness.json")
@@ -698,13 +698,6 @@ def claims() -> list[tuple[str, str]]:
         )
 
     # README.md
-    latency = {d: {r["n_samples"]: r["seconds_median"] for r in j(f"app_bands/latency_{d}.json")["results"]}
-               for d in ("mps", "cpu")}
-    curve_types = [t["power_curve_type"]
-                   for t in json.loads((PROJECT_ROOT / "data" / "turbine_specs.json").read_text())["turbines"]]
-    app_n30 = [x for farm in FARMS for x in cov90(app(farm)["results"], "windfm_app_n30")]
-    clip_gain = [1 - HA[h]["methods"]["windfm_app"]["mae"] / HA[h]["methods"]["windfm_app_clip"]["mae"]
-                 for h in HORIZONS]
     assert all(app_vs_measured(KA, h)["verdict"] == "loses" for h in HORIZONS)
     add(R,
         f"Hill of\nTowie (Scotland, {H['24']['n_turbines']} turbines, 2020), Kelmarsh (England, "
@@ -717,11 +710,7 @@ def claims() -> list[tuple[str, str]]:
             & set(days("climatology", "farm_average", "rmse", "loses")))),
         "at Kelmarsh at every horizon and at Penmanshiel {} days ahead".format(one_value(
             int(h) // 24 for h in HORIZONS if app_vs_measured(PA, h)["verdict"] == "loses")),
-        "In the backtests below it held {} at Hill of Towie,\n{} at Kelmarsh and {} at Penmanshiel.".format(
-            *(pct_range(cov90(r, "windfm_app_n30")) for r in (HA, KA, PA))),
         f"on Kelmarsh ({K['24']['n_turbines']} Senvion MM92, {rated['kelmarsh']:g} MW)",
-        "Kelmarsh's day-ahead MAE win ({}, 95% CI {} to {}".format(
-            s(kelmarsh_blend["skill"]), *(s(x) for x in kelmarsh_blend["14d"]["ci95"])),
         f"With {n['kelmarsh']} and {n['penmanshiel']} windows the intervals",
         f"runs from {day_month(first_run)} on, so Kelmarsh ({nf['kelmarsh']} windows) and\n"
         f"Penmanshiel ({nf['penmanshiel']})",
@@ -731,9 +720,6 @@ def claims() -> list[tuple[str, str]]:
         f"{crps_verdicts.count('loses')}.",
         "lowered the forecast's day-ahead MAE by {:.0f}%.".format(
             100 * (1 - mae(PN, "24", "nwp_empirical") / mae(PN, "24", "nwp_library"))),
-        f"at Kelmarsh (by {neg_pcts([app_vs_measured(KA, h)['skill'] for h in HORIZONS])}) and tied",
-        f"held {pct_range(cov90(KA, 'windfm_app_clip'))} of measured hours\n  at Kelmarsh and "
-        f"{pct_range(cov90(PA, 'windfm_app_clip'))} at Penmanshiel",
         f"of the three farms ({PO['n_windows']['total']} windows)",
         f"where Hill of Towie's\n{n['hill_of_towie']} windows dominate",
         "(24 h: {}, 95% CI\n  {} to {})".format(s(pooled_24["skill"]), *(s(x) for x in pooled_24["ci95"])),
@@ -742,17 +728,6 @@ def claims() -> list[tuple[str, str]]:
         f"{err['24']['persistence']['by_window']:.1f}% and {err['24']['persistence']['farm_average']:.1f}% for\n  "
         f"persistence and {err['24']['blend']['by_window']:.1f}% and {err['24']['blend']['farm_average']:.1f}% "
         "for the blend",
-        f"with a second sampling seed {words[n_seed_changes]} wins in the farm average",
-        f"2024 ({n['kelmarsh']} and {n['penmanshiel']}\n  windows)",
-        f"WindFM's MAE skills by up to {seed_moves(KR):.3f} and {seed_moves(PR):.3f} and changed "
-        f"{words[flips(KR) + flips(PR)]} verdicts",
-        f"held {100 * min(app_n30):.0f}% to {100 * max(app_n30):.0f}% of the measured hours on the three farms",
-        f"held {pct_range(cov90(K) + cov90(P))} at Kelmarsh and\n  Penmanshiel",
-        f"on measured history by at most {seed_moves(HR):.3f} and the app pipeline's by up to\n  "
-        f"{seed_moves(HR, prefix='app_clip'):.3f}",
-        f"lowered MAE by {pct_range(clip_gain)}",
-        f"{words[curve_types.count('generic')].capitalize()} of the {len(curve_types)} power curves",
-        f"about {latency['mps'][30]:.0f} s on an Apple M5 Pro (MPS) and\n  about {latency['cpu'][30]:.0f} s on its CPU",
         )
     return out + study_claims()
 

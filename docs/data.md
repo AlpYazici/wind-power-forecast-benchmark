@@ -5,7 +5,9 @@ into hourly tables, how much of each year survives, and which archived
 weather forecasts Open-Meteo holds for each farm. The Hill of Towie data are
 described in [evaluation.md](evaluation.md#setup). No dataset is in the
 repository: raw files go to `data/<farm>/raw/`, hourly tables to
-`data/<farm>/processed/` (both git-ignored).
+`data/<farm>/processed/` (both git-ignored). Where every downloaded and
+generated file lives, and what is in git, is under
+[Storage layout](#storage-layout).
 Raw numbers: [`outputs/evaluation/farm_data/`](../outputs/evaluation/farm_data/).
 The data of the forecasting study (2017–2025, weather inputs, window index)
 are in [their own section](#the-forecasting-study).
@@ -516,6 +518,66 @@ grid origins in brackets:
 They cover the period of the primary test windows, partly the same hours,
 and a window's 168 target hours overlap those of the six days before and
 after it; they are more windows of the same years, not more years.
+
+## Storage layout
+
+Paths are relative to the repository root. In git are the code, the
+documents, the tests (with one small synthetic weather answer,
+`tests/fixtures/open_meteo_archive_tiny.json`), the two reference tables the
+code reads (`data/turbine_specs.json`, `data/power_curves/`) and the reports
+and result files under `outputs/`. Every dataset file, every weather answer,
+every table built from them and every model file is downloaded or generated
+into directories that `.gitignore` excludes (`data/*/raw/`,
+`data/*/processed/`, `/models/`):
+
+```
+data/
+├── turbine_specs.json          in git     turbine specs, curve type and source per turbine
+├── power_curves/               in git     vendored oedb curves (ODbL-1.0) and their source notes
+│   └── raw/                    ignored    a comparison curve that may not be redistributed (power_curves/README.md)
+├── hill_of_towie/
+│   ├── raw/                    ignored    Zenodo files as published (download_data.py)
+│   └── processed/              ignored    eval.parquet (2020), reference.parquet (2019), study_hourly.parquet
+├── kelmarsh/, penmanshiel/
+│   ├── raw/                    ignored    Zenodo files as published (download_data.py)
+│   └── processed/              ignored    eval.parquet (2024), reference.parquet (2023), study_hourly.parquet
+├── la_haute_borne/
+│   ├── raw/                    ignored    la_haute_borne_scada_v2.zip, downloaded by hand from Mendeley
+│   └── processed/              ignored    eval.parquet (2017), reference.parquet (2016)
+├── open_meteo/raw/             ignored    every Open-Meteo answer as JSON: the weather cache
+└── study/processed/
+    ├── windows.parquet         ignored    the window index (build_windows.py)
+    └── predictions/            ignored    <method>/<split>.parquet and .json: the prediction store
+models/                         ignored
+├── windfm/, windfm-tokenizer/  published WindFM weights from Hugging Face
+└── study/<design>/             the study's trained models (study_design_a.py, study_design_b.py)
+outputs/                        in git
+├── evaluation/                 result files of the evaluation, each with the command that made it
+└── study/                      one report per step of the study; frozen/<design>.json
+```
+
+- **Hourly tables.** `eval.parquet` and `reference.parquet` are the test and
+  reference years of the evaluation, written by the loaders
+  ([Reproduce](#reproduce) and [evaluation.md](evaluation.md#reproduce));
+  `study_hourly.parquet` holds all the study's years of a farm
+  ([Hourly tables](#hourly-tables)).
+- **Weather cache.** `scripts/fetch_weather.py`, `scripts/evaluate_app.py`
+  and `scripts/evaluate_nwp.py` save each answer there and read it back
+  instead of asking again. The cached answers are the study's record of the
+  weather: Open-Meteo may revise its archives, and a re-fetch gives files
+  with other MD5s ([Weather: sources and
+  variables](#weather-sources-and-variables)).
+- **Prediction store.** One file per method and split, 19 quantiles per
+  window and forecast hour, with a metadata file beside it
+  (`src/study/predictions.py`). The store accepts 2024 and 2025 predictions
+  of a trained design only from the model files its committed frozen
+  configuration lists.
+- **What links git to the ignored files.** The reports under
+  `outputs/study/` record the MD5 of every file their step read and wrote,
+  and each frozen configuration the MD5 of its model files and training
+  inputs, so a rebuilt or downloaded file can be checked against the one the
+  study used. `scripts/evaluate.py` writes to `outputs/evaluation/latest/`
+  unless given `--output_dir`; that directory is ignored too.
 
 ## Reproduce
 

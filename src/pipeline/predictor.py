@@ -1,27 +1,24 @@
-"""End-to-end wind power prediction pipeline.
+"""The forecast steps of the WindSight app, as backtested by scripts/evaluate_app.py.
 
-Takes a location (lat/lon) and a turbine model, fetches weather
-data, generates synthetic power for the historical window, draws N sampled
-futures from WindFM, post-processes each sample, and returns a structured
-``ForecastResult`` whose P50 is the median and P5/P25/P75/P95 the empirical
-percentiles of those N samples.
+The app built a turbine's history from Open-Meteo weather (hub-height wind
+through the turbine's power curve), let WindFM sample continuations of it and
+clipped each sample to the turbine's limits. The app itself is no longer in
+the repository. Its steps stay because the earlier evaluation scores them
+(docs/evaluation.md, "The app's own pipeline against measured output") and the
+study's protocol builds the history of its app-eligible variants as
+prepare_model_inputs does.
 """
 
 from __future__ import annotations
 
 import logging
-import os
-from dataclasses import dataclass
-from datetime import datetime, timezone
 from typing import Optional
 
 import numpy as np
 import pandas as pd
 
-from src.api.weather import fetch_weather, get_elevation
 from src.data.scada import WINDFM_FEATURES
-from src.data.turbine_db import get_turbine, TurbineSpec
-from src.models.windfm_wrapper import _DEFAULT_MODEL_PATH, _DEFAULT_TOKENIZER_PATH, MAX_CONTEXT, WindFMWrapper
+from src.models.windfm_wrapper import MAX_CONTEXT
 from src.pipeline.synthetic_power import generate_synthetic_power, apply_physical_constraints
 
 logger = logging.getLogger(__name__)
@@ -29,67 +26,17 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-HISTORY_DAYS = 10
 FORECAST_HOURS = 168  # 7 days
-# Sampled futures per forecast. 30 is the largest multiple of 10 that keeps one
-# 7-day forecast under 10 s on an M5 Pro (MPS); 50 takes ~14 s. Measurements:
-# outputs/evaluation/app_bands/. Override with WINDSIGHT_SAMPLE_COUNT.
-SAMPLE_COUNT = int(os.environ.get("WINDSIGHT_SAMPLE_COUNT", "30"))
-# A 5th-95th percentile band of N samples holds the outcome only about
-# 0.9 * (N - 1) / (N + 1) of the time even if the samples are perfectly
-# calibrated (81% at N = 20, 84% at 30, 86.5% at 50); fewer than 20 are refused.
-MIN_SAMPLE_COUNT = 20
+# Sampled futures per forecast in the app; scripts/evaluate_app.py scores the
+# first SAMPLE_COUNT of its samples as the app's forecast.
+SAMPLE_COUNT = 30
 TEMPERATURE = 1.0
 TOP_P = 1.0
-PERCENTILES = (5, 25, 50, 75, 95)
-
-
-# ---------------------------------------------------------------------------
-# Result dataclass
-# ---------------------------------------------------------------------------
-@dataclass
-class ForecastResult:
-    """Container for a complete wind-power forecast."""
-
-    location: dict  # lat, lon, elevation_m
-    turbine: dict  # model, manufacturer, rated_power_kw, hub_height_m
-    timestamps: list  # UTC timestamps for each forecast hour
-    power_kw: dict  # P5, P25, P50, P75, P95 arrays (in kW), percentiles across the samples
-    daily_energy_mwh: list  # 7 values, one per day (sums of the hourly P50)
-    capacity_factor: float  # overall capacity factor (from the hourly P50)
-    weather: dict  # wind_speed, wind_direction, temperature arrays (for display)
-    generated_at: str  # ISO timestamp
-    n_samples: int  # number of WindFM sampled futures the percentiles come from
 
 
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
-def _build_location_info(lat: float, lon: float) -> dict:
-    """Build the location metadata dict, fetching elevation (m above sea level)."""
-    try:
-        elevation = get_elevation(lat, lon)
-    except Exception:
-        logger.warning("Could not fetch elevation for (%.4f, %.4f); defaulting to 0.", lat, lon)
-        elevation = 0.0
-
-    return {
-        "lat": lat,
-        "lon": lon,
-        "elevation_m": elevation,
-    }
-
-
-def _build_turbine_info(spec: TurbineSpec) -> dict:
-    """Extract the fields we expose in ForecastResult.turbine."""
-    return {
-        "model": spec.model,
-        "manufacturer": spec.manufacturer,
-        "rated_power_kw": spec.rated_power_kw,
-        "hub_height_m": spec.hub_height_m,
-    }
-
-
 def _split_history_forecast(
     df: pd.DataFrame,
     now: Optional[pd.Timestamp] = None,
@@ -143,60 +90,8 @@ def _generate_forecast_timestamps(
     )
 
 
-def _compute_percentiles(
-    samples: np.ndarray,
-    percentiles: tuple[int, ...] = PERCENTILES,
-) -> dict[str, np.ndarray]:
-    """Compute named percentiles across the sample axis.
-
-    Parameters
-    ----------
-    samples : np.ndarray
-        Shape ``(pred_len, sample_count)``.
-    percentiles : tuple[int, ...]
-        Which percentiles to compute.
-
-    Returns
-    -------
-    dict
-        Keys like ``"P5"``, ``"P50"``, etc., each mapping to a 1-D array of
-        length *pred_len*.
-    """
-    result = {}
-    for p in percentiles:
-        result[f"P{p}"] = np.percentile(samples, p, axis=1)
-    return result
-
-
-def _compute_daily_energy(power_kw_p50: np.ndarray) -> list[float]:
-    """Compute daily energy in MWh from hourly P50 power (kW).
-
-    Expects FORECAST_HOURS = 168 hourly values (7 days). Returns 7 daily totals.
-    """
-    n_days = len(power_kw_p50) // 24
-    daily = []
-    for d in range(n_days):
-        start = d * 24
-        end = start + 24
-        chunk = power_kw_p50[start:end]
-        energy_kwh = np.sum(chunk)  # hourly values: kW summed over hours = kWh
-        energy_mwh = energy_kwh / 1000.0
-        daily.append(round(float(energy_mwh), 3))
-    return daily
-
-
-def _compute_capacity_factor(
-    power_kw_p50: np.ndarray,
-    rated_power_kw: float,
-) -> float:
-    """Capacity factor = mean(power) / rated_power."""
-    if rated_power_kw <= 0:
-        return 0.0
-    return round(float(np.mean(power_kw_p50) / rated_power_kw), 4)
-
-
 # ---------------------------------------------------------------------------
-# Pipeline steps (also used by scripts/evaluate_app.py to backtest the app)
+# Pipeline steps (scored by scripts/evaluate_app.py)
 # ---------------------------------------------------------------------------
 def prepare_model_inputs(
     weather_df: pd.DataFrame,
@@ -317,130 +212,3 @@ def constrain_samples(
             samples_kw[:, s], forecast_wind, turbine_model,
         )
     return samples_kw
-
-
-# ---------------------------------------------------------------------------
-# Core pipeline
-# ---------------------------------------------------------------------------
-def predict(
-    lat: float,
-    lon: float,
-    turbine_model: str,
-    sample_count: int = SAMPLE_COUNT,
-) -> ForecastResult:
-    """Run the full prediction pipeline.
-
-    Parameters
-    ----------
-    lat, lon : float
-        Location coordinates (WGS-84).
-    turbine_model : str
-        Name of the turbine model (looked up via ``turbine_db.get_turbine``).
-    sample_count : int
-        Number of futures sampled from WindFM; at least ``MIN_SAMPLE_COUNT``.
-
-    Returns
-    -------
-    ForecastResult
-    """
-    if sample_count < MIN_SAMPLE_COUNT:
-        raise ValueError(
-            f"sample_count must be at least {MIN_SAMPLE_COUNT} for sampled "
-            f"percentile bands, got {sample_count}."
-        )
-
-    logger.info(
-        "Starting prediction pipeline: lat=%.4f, lon=%.4f, turbine=%s",
-        lat, lon, turbine_model,
-    )
-
-    # ---- 1. Turbine specs --------------------------------------------------
-    spec = get_turbine(turbine_model)
-    logger.info("Turbine: %s (rated %.0f kW, hub %.0f m)", spec.full_name, spec.rated_power_kw, spec.hub_height_m)
-
-    # ---- 2. Fetch weather ---------------------------------------------------
-    logger.info("Fetching weather data (%d days history + 7 day forecast)...", HISTORY_DAYS)
-    try:
-        weather_df = fetch_weather(lat, lon, history_days=HISTORY_DAYS, hub_height=spec.hub_height_m)
-    except Exception as exc:
-        raise RuntimeError(f"Failed to fetch weather data: {exc}") from exc
-
-    if weather_df.empty:
-        raise RuntimeError("Weather API returned an empty DataFrame.")
-
-    # ---- 3-6. History with synthetic power, forecast-hour weather ----------
-    history_filled, forecast = prepare_model_inputs(weather_df, turbine_model)
-
-    # ---- 7. Load WindFM model -----------------------------------------------
-    logger.info("Loading WindFM model...")
-    try:
-        wrapper = WindFMWrapper()
-    except Exception as exc:
-        weights = [_DEFAULT_MODEL_PATH, _DEFAULT_TOKENIZER_PATH]
-        hint = "" if all(p.exists() for p in weights) else (
-            ". The weights belong in models/windfm and models/windfm-tokenizer (README, Quick start, step 2).")
-        raise RuntimeError(f"Failed to load WindFM model: {exc}{hint}") from exc
-
-    # ---- 8. Run WindFM inference --------------------------------------------
-    pred_df = sample_power(wrapper, history_filled, forecast, sample_count)
-    y_timestamps = pd.Series(pd.to_datetime(forecast["time"])).reset_index(drop=True)
-
-    # pred_df: index = y_timestamps, columns = pred-0 .. pred-(sample_count-1)
-    # Values are power in MW (denormalised from the z-score using history stats)
-    samples_kw = pred_df.values * 1000.0  # convert MW -> kW
-
-    # ---- 9. Post-process each sample: clip & physical constraints -----------
-    forecast_wind = forecast["wind_speed"].values[:len(y_timestamps)]
-    samples_kw = constrain_samples(samples_kw, forecast_wind, turbine_model)
-
-    # ---- 10. Median and empirical percentiles across the samples ------------
-    power_percentiles = _compute_percentiles(samples_kw, PERCENTILES)
-
-    # Convert percentile arrays to plain lists for JSON-friendliness
-    power_kw_out = {
-        k: [round(float(v), 2) for v in arr]
-        for k, arr in power_percentiles.items()
-    }
-
-    # ---- 11. Daily energy & capacity factor ---------------------------------
-    p50_kw = power_percentiles["P50"]
-    daily_energy = _compute_daily_energy(p50_kw)
-    capacity_factor = _compute_capacity_factor(p50_kw, spec.rated_power_kw)
-
-    # ---- 12. Build result ---------------------------------------------------
-    location_info = _build_location_info(lat, lon)
-    turbine_info = _build_turbine_info(spec)
-
-    forecast_timestamps = [t.isoformat() for t in y_timestamps]
-
-    weather_display = {
-        "wind_speed": [round(float(v), 2) for v in forecast_wind],
-        "wind_direction": [
-            round(float(v), 1)
-            for v in forecast["wind_direction"].values[:len(y_timestamps)]
-        ],
-        "temperature": [
-            round(float(v), 1)
-            for v in forecast["temperature"].values[:len(y_timestamps)]
-        ],
-    }
-
-    result = ForecastResult(
-        location=location_info,
-        turbine=turbine_info,
-        timestamps=forecast_timestamps,
-        power_kw=power_kw_out,
-        daily_energy_mwh=daily_energy,
-        capacity_factor=capacity_factor,
-        weather=weather_display,
-        generated_at=datetime.now(timezone.utc).isoformat(),
-        n_samples=sample_count,
-    )
-
-    logger.info(
-        "Prediction complete. Capacity factor: %.1f%%, 7-day energy: %.1f MWh",
-        capacity_factor * 100,
-        sum(daily_energy),
-    )
-
-    return result

@@ -1,19 +1,17 @@
 """
-Open-Meteo Weather API Client — Fetches historical & forecast weather data.
+Open-Meteo Weather API Client — hub-height weather in WindFM's format.
 
-Provides historical and forecast weather data from Open-Meteo for any lat/lon,
-with hub-height wind extrapolation and air density calculation.
-Returns DataFrames in WindFM 6-feature format.
+Converts Open-Meteo hourly answers (archive, analysis or issued runs) to the
+WindFM 6-feature format, with hub-height wind extrapolation and air density
+calculation (_hourly_to_windfm), and fetches the historical archive that the
+app-pipeline backtest (scripts/evaluate_app.py) reads.
 
-Endpoints (no API key required):
+Endpoint (no API key required):
 - Historical: https://archive-api.open-meteo.com/v1/archive
-- Forecast:   https://api.open-meteo.com/v1/forecast
-- Elevation:  https://api.open-meteo.com/v1/elevation
 """
 
 import math
 import logging
-from datetime import datetime, timezone
 from functools import lru_cache
 
 import numpy as np
@@ -39,20 +37,11 @@ H_REF_HIGH = 80.0
 
 # API base URLs
 URL_HISTORICAL = "https://archive-api.open-meteo.com/v1/archive"
-URL_FORECAST = "https://api.open-meteo.com/v1/forecast"
-URL_ELEVATION = "https://api.open-meteo.com/v1/elevation"
 
-# Cache: LRU with max 64 entries.  Since lru_cache does not support TTL
-# natively, we round the current time to 15-min buckets and include that
-# bucket in the cache key so stale entries are automatically evicted once
-# a new 15-min window begins.
-_CACHE_TTL_SECONDS = 900  # 15 minutes
+# Cache: LRU with max 64 entries. The _bucket argument of
+# _fetch_historical_cached is part of the cache key; scripts/evaluate_app.py
+# passes 0.
 _CACHE_MAXSIZE = 64
-
-
-def _cache_bucket() -> int:
-    """Return an integer that changes every 15 minutes (UTC epoch // 900)."""
-    return int(datetime.now(timezone.utc).timestamp()) // _CACHE_TTL_SECONDS
 
 
 # ---------------------------------------------------------------------------
@@ -72,22 +61,6 @@ def _get_json(url: str, params: dict, timeout: int = 30) -> dict:
         reason = data.get("reason", "unknown error")
         raise ValueError(f"Open-Meteo API error: {reason}")
     return data
-
-
-# ---------------------------------------------------------------------------
-# Elevation
-# ---------------------------------------------------------------------------
-@lru_cache(maxsize=_CACHE_MAXSIZE)
-def get_elevation(latitude: float, longitude: float) -> float:
-    """Fetch terrain elevation (metres above sea level) for a coordinate."""
-    data = _get_json(
-        URL_ELEVATION,
-        {"latitude": latitude, "longitude": longitude},
-    )
-    elevations = data.get("elevation", [])
-    if not elevations:
-        raise ValueError("No elevation data returned")
-    return float(elevations[0])
 
 
 # ---------------------------------------------------------------------------
@@ -163,87 +136,6 @@ def _fetch_historical_cached(
         "timezone": "UTC",
     }
     return _get_json(URL_HISTORICAL, params)
-
-
-# ---------------------------------------------------------------------------
-# Forecast weather
-# ---------------------------------------------------------------------------
-@lru_cache(maxsize=_CACHE_MAXSIZE)
-def _fetch_forecast_cached(
-    latitude: float,
-    longitude: float,
-    past_days: int,
-    forecast_days: int,
-    _bucket: int,
-) -> dict:
-    """Cached wrapper around the Open-Meteo Forecast API."""
-    params = {
-        "latitude": latitude,
-        "longitude": longitude,
-        "hourly": ",".join(HOURLY_VARIABLES),
-        "wind_speed_unit": "ms",
-        "past_days": past_days,
-        "forecast_days": forecast_days,
-        "timezone": "UTC",
-    }
-    return _get_json(URL_FORECAST, params)
-
-
-def fetch_forecast(
-    latitude: float,
-    longitude: float,
-    hub_height: float = 80.0,
-    past_days: int = 0,
-    forecast_days: int = 7,
-) -> pd.DataFrame:
-    """Fetch forecast (and optionally recent history) as WindFM DataFrame.
-
-    Parameters
-    ----------
-    latitude, longitude : float
-        Location coordinates.
-    hub_height : float
-        Turbine hub height in metres (default 80 m).
-    past_days : int
-        Number of past days to include (0–92). Uses the forecast API's
-        ``past_days`` parameter which, unlike the archive API, has no
-        multi-day delay.
-    forecast_days : int
-        Number of forecast days (default 7, max 16).
-
-    Returns
-    -------
-    pd.DataFrame
-        Columns: ``time`` (UTC datetime), plus the 6 WindFM features.
-    """
-    data = _fetch_forecast_cached(
-        latitude, longitude, past_days, forecast_days, _cache_bucket(),
-    )
-    return _hourly_to_windfm(data, hub_height)
-
-
-# ---------------------------------------------------------------------------
-# Recent history + forecast (the app's request)
-# ---------------------------------------------------------------------------
-def fetch_weather(
-    latitude: float,
-    longitude: float,
-    history_days: int,
-    hub_height: float = 80.0,
-) -> pd.DataFrame:
-    """Hourly weather of the past *history_days* days and the next 7 days,
-    in WindFM 6-feature format, from one forecast API request.
-
-    The forecast API's ``past_days`` parameter (at most 92 days) returns
-    data right up to the current hour, without the multi-day delay of the
-    archive API.
-    """
-    return fetch_forecast(
-        latitude, longitude,
-        hub_height=hub_height,
-        past_days=history_days,
-        forecast_days=7,
-    )
 
 
 # ---------------------------------------------------------------------------
