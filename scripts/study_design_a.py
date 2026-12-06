@@ -45,10 +45,21 @@ store, and outputs/study/design_a.json (the choice, crossing and clipping,
 band width by lead day, the Hill of Towie curtailment check, model and input
 checksums, run times).
 
-Usage (from the repository root; about an hour on 18 CPU cores):
+--freeze writes outputs/study/frozen/A.json, the frozen configuration: the
+chosen configuration, the inputs and model files of the three methods scored
+on 2024 and 2025 (A, the chosen configuration; A_no_history; A_app), the
+training command and commit, and the MD5 of the models and training inputs.
+--predict <split> predicts the scored windows of a split with the saved
+models; for 2024 and 2025 the prediction store accepts them only if they are
+the frozen models (src/study/predictions.py).
+
+Usage (from the repository root; training takes about an hour on 18 CPU cores):
     python scripts/study_design_a.py
+    python scripts/study_design_a.py --freeze
+    python scripts/study_design_a.py --predict test
 """
 
+import argparse
 import json
 import pickle
 import sys
@@ -87,6 +98,7 @@ HISTORY = ["last_power", "mean_power_24h", "forecast_bias"]
 VARIANTS = {"full": [*WEATHER, *CURVE, *CALENDAR, *HISTORY, "turbine"],
             "no_history": [*WEATHER, *CURVE, *CALENDAR, "turbine"],
             "app": [*WEATHER, *CURVE, *CALENDAR]}
+TEST_METHODS = {"A": "full", "A_no_history": "no_history", "A_app": "app"}  # method -> variant
 TURBINES = [f"{f}/{t}" for f in study.FARMS for t in study.FARMS[f]["turbines"]["train"]]
 MODEL_DIR = study.PROJECT_ROOT / "models" / "study" / "A"
 REPORT = study.OUTPUT_DIR / "design_a.json"
@@ -167,10 +179,10 @@ def save(models: list, name: str) -> Path:
     return path
 
 
-def store(name: str, values: np.ndarray, windows: pd.DataFrame, model_paths: list[Path], extra: dict) -> None:
+def store(name: str, values: np.ndarray, windows: pd.DataFrame, model_paths: list[Path], extra: dict,
+          split: str = "validation") -> None:
     md5 = {str(p.relative_to(study.PROJECT_ROOT)): study.md5(p) for p in model_paths}
-    predictions.write(name, "validation", windows[predictions.KEYS], values,
-                      {"design": "A", "model_files_md5": md5, **extra})
+    predictions.write(name, split, windows[predictions.KEYS], values, {"design": "A", "model_files_md5": md5, **extra})
 
 
 def band_width_by_lead_day(values: np.ndarray, windows: pd.DataFrame) -> dict:
@@ -195,7 +207,65 @@ def curtailment_check(windows: pd.DataFrame, methods: dict) -> dict:
     return out
 
 
-def main() -> None:
+def frozen_files(report: dict) -> dict[str, list[Path]]:
+    """Model files of each method of TEST_METHODS; A is the chosen configuration."""
+    return {"A": [MODEL_DIR / f"{report['choice']['chosen']}.pkl"], "A_no_history": [MODEL_DIR / "A_no_history.pkl"],
+            "A_app": [MODEL_DIR / f"A_app_without_{f}.pkl" for f in study.FARMS]}
+
+
+def predict_split(split: str) -> None:
+    """Predict the scored windows of *split* with every method of TEST_METHODS;
+    A_app predicts each farm with the model trained without it."""
+    report = json.loads(REPORT.read_text())
+    windows = predictions.scored_windows(split)
+    for method, files in frozen_files(report).items():
+        variant = TEST_METHODS[method]
+        values = np.empty((len(windows), H, len(predictions.QUANTILES)))
+        for farm, path in (zip(study.FARMS, files) if method == "A_app" else [(None, files[0])]):
+            rows = np.ones(len(windows), dtype=bool) if farm is None else (windows["farm"] == farm).to_numpy()
+            if rows.any():
+                models = pickle.loads(path.read_bytes())
+                values[rows] = predict(models, windows[rows].reset_index(drop=True), variant)[0]
+        store(method, values, windows, files, {"config": report["choice"]["chosen"], "variant": variant}, split)
+        print(f"{method}: {len(windows)} {split} windows", flush=True)
+
+
+def freeze() -> None:
+    """Write the frozen configuration after checking that the model files are those of the report."""
+    report = json.loads(REPORT.read_text())
+    if report["git_dirty"]:
+        raise ValueError("the models were trained from a tree with uncommitted changes")
+    files = frozen_files(report)
+    md5 = {}
+    for path in (p for ps in files.values() for p in ps):
+        key = str(path.relative_to(study.PROJECT_ROOT))
+        md5[key] = study.md5(path)
+        if md5[key] != report["outputs_md5"][key]:
+            raise ValueError(f"{key} is not the model of {REPORT.name}")
+    chosen = report["choice"]["chosen"]
+    frozen = {
+        "design": "A",
+        "rule": ("docs/study_protocol.md, Scoring once: from the commit of this file on, Design A does not change; "
+                 "2024 and 2025 predictions of A are accepted only from these model files"),
+        "chosen_configuration": chosen,
+        "hyperparameters": report["configs"][chosen],
+        "selection": report["choice"],
+        "methods": {m: {"variant": TEST_METHODS[m], "inputs": report["variants"][TEST_METHODS[m]],
+                        "model_files": [str(p.relative_to(study.PROJECT_ROOT)) for p in ps]}
+                    for m, ps in files.items()},
+        "train_rows": report["train_rows"], "seed": report["seed"], "sklearn": report["sklearn"],
+        "training_command": report["command"],
+        "trained_at_commit": report["git_commit"],
+        "predict_command": "python scripts/study_design_a.py --predict <split>",
+        "model_files_md5": md5,
+        "training_inputs_md5": report["inputs_md5"],
+    }
+    out = predictions.FROZEN_DIR / "A.json"
+    study.write_json(out, frozen)
+    print(f"saved {out.relative_to(study.PROJECT_ROOT)}; commit it to freeze Design A")
+
+
+def train() -> None:
     started = time.time()
     index = study.read_windows()
     train = index[index["split"] == "train"].sort_values(predictions.KEYS).reset_index(drop=True)
@@ -252,6 +322,20 @@ def main() -> None:
     study.write_json(REPORT, report)
     (MODEL_DIR / "provenance.json").write_text(json.dumps(provenance, indent=1) + "\n")
     print(f"saved {REPORT.relative_to(PROJECT_ROOT)} and {MODEL_DIR.relative_to(PROJECT_ROOT)}/provenance.json")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--freeze", action="store_true")
+    mode.add_argument("--predict", choices=["validation", *study.ISSUED_SPLITS])
+    args = p.parse_args()
+    if args.freeze:
+        freeze()
+    elif args.predict:
+        predict_split(args.predict)
+    else:
+        train()
 
 
 if __name__ == "__main__":

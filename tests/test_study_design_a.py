@@ -1,6 +1,8 @@
 """scripts/study_design_a.py: Design A's inputs on synthetic data (no data after the origin but the forecast)."""
 
 import importlib.util
+import json
+import pickle
 from pathlib import Path
 
 import numpy as np
@@ -53,3 +55,52 @@ def test_history_inputs_read_the_measured_power_before_the_origin(data):
     data.table.loc[data.table["time"] == origin - H, "power"] += 1.0
     F._scada.cache_clear()
     assert dict(zip(A.VARIANTS["full"], A.inputs(w, "full").T))["forecast_bias"][0] != cols["forecast_bias"][0]
+
+
+def frozen_setup(tmp_path, monkeypatch):
+    monkeypatch.setattr(A.study, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(A, "MODEL_DIR", tmp_path / "models" / "study" / "A")
+    monkeypatch.setattr(A, "REPORT", tmp_path / "design_a.json")
+    monkeypatch.setattr(A.predictions, "FROZEN_DIR", tmp_path / "frozen")
+    A.MODEL_DIR.mkdir(parents=True)
+    names = ["A2.pkl", "A_no_history.pkl", *(f"A_app_without_{f}.pkl" for f in A.study.FARMS)]
+    for n in names:
+        (A.MODEL_DIR / n).write_bytes(pickle.dumps(n.removesuffix(".pkl")))
+    md5 = {f"models/study/A/{n}": A.study.md5(A.MODEL_DIR / n) for n in names}
+    report = {"git_dirty": False, "outputs_md5": md5, "choice": {"chosen": "A2"}, "configs": A.CONFIGS,
+              "variants": A.VARIANTS, "train_rows": 1, "seed": 0, "sklearn": "1", "command": "c",
+              "git_commit": "g", "inputs_md5": {}}
+    A.REPORT.write_text(json.dumps(report))
+    return report, md5
+
+
+def test_freeze_lists_the_chosen_models_and_refuses_others(tmp_path, monkeypatch):
+    report, md5 = frozen_setup(tmp_path, monkeypatch)
+    A.freeze()
+    frozen = json.loads((tmp_path / "frozen" / "A.json").read_text())
+    assert frozen["model_files_md5"] == md5 and frozen["chosen_configuration"] == "A2"
+    assert frozen["methods"]["A"]["model_files"] == ["models/study/A/A2.pkl"]
+    assert frozen["methods"]["A_app"]["inputs"] == A.VARIANTS["app"]
+    (A.MODEL_DIR / "A2.pkl").write_bytes(b"retrained")
+    with pytest.raises(ValueError, match="not the model"):
+        A.freeze()
+    A.REPORT.write_text(json.dumps({**report, "git_dirty": True}))
+    with pytest.raises(ValueError, match="uncommitted"):
+        A.freeze()
+
+
+def test_app_variant_predicts_each_farm_with_the_model_trained_without_it(tmp_path, monkeypatch):
+    frozen_setup(tmp_path, monkeypatch)
+    farms = list(A.study.FARMS)
+    windows = pd.DataFrame({"farm": farms, "turbine": "T", "origin": pd.Timestamp("2024-05-01", tz="UTC")})
+    used, stored = {}, {}
+    def fake_predict(models, w, variant):
+        used.setdefault(variant, []).append((models, list(w["farm"])))
+        return np.zeros((len(w), 168, 19)), {}
+    monkeypatch.setattr(A.predictions, "scored_windows", lambda split: windows)
+    monkeypatch.setattr(A, "predict", fake_predict)
+    monkeypatch.setattr(A, "store", lambda name, values, w, files, extra, split: stored.update({name: split}))
+    A.predict_split("test")
+    assert used["app"] == [(f"A_app_without_{f}", [f]) for f in farms]
+    assert used["full"] == [("A2", farms)] and used["no_history"] == [("A_no_history", farms)]
+    assert stored == {"A": "test", "A_no_history": "test", "A_app": "test"}
