@@ -1,6 +1,6 @@
 # WindSight: a wind turbine's hourly power from an issued weather forecast
 
-This repository holds a pre-registered forecasting study: its protocol, its
+This repository holds a forecasting study: its pre-specified protocol, its
 code, its data pipeline, its stored results and the documents that report
 them. The study compares ways to forecast one wind turbine's hourly power for
 the next 168 hours from a weather forecast issued before the forecast starts,
@@ -27,12 +27,18 @@ history and nothing else. WindFM did not beat a persistence-to-climatology
 blend, and at the two farms with an archived weather forecast, that forecast
 put through a power curve beat WindFM at every horizon. The study therefore
 gives its models the issued forecast. Its rules,
-[docs/study_protocol.md](docs/study_protocol.md), were committed before any
-of its models was trained and before anything was scored on 2024 or 2025.
+[docs/study_protocol.md](docs/study_protocol.md), were committed to the
+project's version history before any model of the study was trained; they
+were not deposited with an external registry. No design of the study has a
+recorded score on 2024 or 2025 from before its one scoring run. The benchmark had already
+scored published WindFM, the naive baselines and the weather through the
+library curve on the 74 Kelmarsh and Penmanshiel windows of 2024, and a check
+of the study's scorer scored those baselines on them again.
 
 - **Primary question.** Does a transformer that reads the issued forecast and
   the turbine's measured history (design B or C) have a lower day-ahead error
-  than gradient boosting given the same information (design A)?
+  than gradient boosting that reads the same forecast and the turbine's
+  recent measured power, and also the turbine's identity (design A)?
 - **Secondary questions.** Do the designs beat the forecast through a power
   curve and the naive baselines? How do they compare at 48, 72 and 168 h and
   on a probabilistic score? Does the ranking hold at Hill of Towie in 2025?
@@ -186,12 +192,15 @@ coverage and the archived forecasts in [docs/data.md](docs/data.md).
 ## Results
 
 <!-- check_doc_numbers: start -->
-The study's 2024 and 2025 windows were scored once, by one script run after
-every design was frozen, and its output is committed unchanged
-([docs/study.md](docs/study.md), from the files under
-[`outputs/study/`](outputs/study/)). Day-ahead MAE on the 253 primary test
-windows of 2024, % of rated power; the farm average weights the farms
-equally:
+The designs were scored on the 2024 and 2025 windows once, by one script run
+after every design was frozen, which scored the baselines with them; its
+output is committed unchanged ([docs/study.md](docs/study.md), from the files
+under [`outputs/study/`](outputs/study/)). The naive baselines, the weather
+through the library curve and published WindFM had been scored before on the
+74 Kelmarsh and Penmanshiel windows of 2024, by the benchmark and, for the
+baselines, by a check of the study's scorer. Day-ahead MAE on the 253
+primary test windows of 2024, % of rated power; the farm average weights the
+farms equally:
 
 | Method | Hill of Towie | Kelmarsh | Penmanshiel | Farm average |
 |---|---|---|---|---|
@@ -214,7 +223,7 @@ score at every horizon. A beats the weather through the fitted power curve by
 +0.178 (95% interval +0.129 to +0.228), and the result held at Hill of Towie
 in 2025 (+0.143, +0.106 to +0.186). Without site measurements, only A's
 variant beats the library curve on a farm it was not trained on (+0.131,
-+0.091 to +0.170). The pre-registered rolling recalibration made the
++0.091 to +0.170). The pre-specified rolling recalibration made the
 forecasts worse. Every table, the verdicts with their intervals, and what the
 results do and do not show are in [docs/study.md](docs/study.md).
 <!-- check_doc_numbers: end -->
@@ -226,10 +235,12 @@ The benchmark is complete and reported in
 ## How to check this work
 
 - **The protocol came first.** `git log --follow docs/study_protocol.md`
-  shows the commit that added it; design A's frozen configuration records the
-  commit its models were trained at (`trained_at_commit`), a descendant of
-  that one. Every later change to the protocol is listed under its
-  [Changes](docs/study_protocol.md#changes), with its date and reason.
+  shows the commit that added it; design A's frozen configuration records as
+  `trained_at_commit` the commit that was HEAD when its training run ended, a
+  descendant of that one. That commit was made during the run, so it dates
+  the end of training, not its start. Every later change to the protocol is
+  listed under its [Changes](docs/study_protocol.md#changes), with its date
+  and reason.
 - **Frozen configurations.** A design is frozen by committing
   `outputs/study/frozen/<design>.json`: the chosen configuration, its
   hyperparameters, the MD5 of every model file and every training input, and
@@ -239,7 +250,11 @@ The benchmark is complete and reported in
   (`src/study/predictions.py`, `require_frozen`) refuses 2024 and 2025
   predictions of a trained design unless its frozen file is committed,
   unchanged since that commit, and lists exactly the model files used;
-  `tests/test_study_predictions.py` checks the refusals.
+  `tests/test_study_predictions.py` checks the refusals. That the 2024 and
+  2025 windows are scored only once rests on a simpler check:
+  `scripts/study_score_once.py` refuses to run if any of its twelve score
+  files exists. `scripts/study_score.py --split test` has no such check,
+  though it applies the freeze guard to the designs.
 - **Provenance.** Every report under `outputs/study/` records the command,
   the git commit and the MD5 of every input and output of its step, so a
   rebuilt file can be compared with the one the study used. Each result file
@@ -422,7 +437,8 @@ stages are fixed in the protocol. What the files contain is described in
 
 Then the models and their scores ([docs/study.md](docs/study.md) reports
 them). Validation scores use the analysed weather and are optimistic; the
-2024 and 2025 windows were scored once, after every design was frozen.
+designs were scored on the 2024 and 2025 windows once, after every design was
+frozen.
 
 ```bash
 for s in validation test test_dense confirmation confirmation_dense; do
@@ -469,10 +485,25 @@ The [`Makefile`](Makefile) has these steps as targets, from `download` to
 `tables`; `make score` refuses to start unless `outputs/study/frozen/A.json`,
 `B.json` and `C.json` exist.
 
+A rerun can differ from the study's run in these respects. Published WindFM
+and design B take any torch device in `--device` (default `mps`, which the
+Makefile uses), such as `cpu` or `cuda`, but samples drawn on another device
+come from another random stream. The weights are read from the local
+directories of [step 2](#2-download-the-model-weights); no Hugging Face
+revision is pinned, and the one used was not recorded. `hf download` takes
+`--revision <commit>` to fetch a given revision, and
+[`outputs/study/published_windfm.json`](outputs/study/published_windfm.json)
+records the MD5 of every weight file the study used. The trained models and
+stored predictions are not archived anywhere yet. `make score` also refuses
+to run while any of the twelve score files exists, so scoring again means
+deleting them (and, for a retrained design, committing a new frozen file).
+Open-Meteo may revise its archive, so a re-fetch of the weather can differ
+from the cached answers the study used.
+
 ## Repository map
 
 Two pieces of work share one data pipeline: the benchmark of published WindFM
-([docs/benchmark.md](docs/benchmark.md)) and the pre-registered study of
+([docs/benchmark.md](docs/benchmark.md)) and the pre-specified study of
 designs A, B and C ([docs/study_protocol.md](docs/study_protocol.md),
 [docs/study.md](docs/study.md)). The [`Makefile`](Makefile) has the commands
 of [Reproduce the benchmark](#reproduce-the-benchmark) and
@@ -500,7 +531,7 @@ windsight/
 ```
 windsight/
 ├── docs/
-│   ├── study_protocol.md         # Pre-registered protocol, with its dated amendments and changes
+│   ├── study_protocol.md         # Pre-specified protocol, with its dated amendments and changes
 │   └── study.md                  # The study's results: test, breakdowns, what they show, validation
 ├── scripts/
 │   ├── study_baselines.py        # The study's baselines into the prediction store

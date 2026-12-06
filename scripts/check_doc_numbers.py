@@ -983,6 +983,22 @@ def test_claims() -> list[tuple[str, str]]:
     def day(r, m, d, key="mae", farm="farm_average"):
         return f"{r['by_lead_day'][m][farm][str(d)][key]:.1f}"
 
+    def lead(r, m, d, key="mae", farm="farm_average"):
+        return r["by_lead_day"][m][farm][str(d)][key]
+
+    def below_a(r, m):
+        """The lead days on which *m*'s farm-averaged MAE was below A's."""
+        return [d for d in range(1, 8) if lead(r, m, d) < lead(r, "A", d)]
+
+    def run_of(ds):
+        """'5 to 7' for consecutive lead days, else a phrase that will not match the page."""
+        return f"{ds[0]} to {ds[-1]}" if ds and ds == list(range(ds[0], ds[-1] + 1)) else "NOT consecutive days"
+
+    def pcts(r, m, ds, key="mae", farm="farm_average"):
+        """'17.2%, 18.7% and 20.6%': *m*'s value on the lead days *ds*."""
+        v = [f"{day(r, m, d, key, farm)}%" for d in ds]
+        return ", ".join(v[:-1]) + " and " + v[-1]
+
     def cal(m, d, level):
         return f"{100 * t['calibration'][m]['farm_average'][str(d)][stt.LEVELS[level]]:.1f}%"
 
@@ -1012,6 +1028,17 @@ def test_claims() -> list[tuple[str, str]]:
     by_farm = {f: [t["by_lead_day"][m][f][str(d)]["mean_error"] for m in ("A", "C", "nwp_fitted")
                    for d in range(1, 8)] for f in ("hill_of_towie", "kelmarsh")}
     signs = {f: "too high" if max(v) < 0 else "too low" if min(v) > 0 else "MIXED" for f, v in by_farm.items()}
+    curve_days, b_days = below_a(t, "nwp_fitted"), below_a(t, "B")
+    dense_curve_days = below_a(dense, "nwp_fitted")
+    lo = min((x, m, d) for m in ("A", "C") for d, x in enumerate(me[m][:6], 1))  # A's and C's days 1 to 6
+    hi = max(x for m in ("A", "C") for x in me[m][:6])
+    kept = ("it did not widen while its error more than doubled" if all(
+        lead(r, "A", 7, "band_5_95") <= lead(r, "A", 1, "band_5_95") and lead(r, "A", 7) > 2 * lead(r, "A", 1)
+        for r in (t, dense)) else "NOT kept")
+    drop = {f: lead(t, "A", 1, "band_5_95", f) - lead(t, "A", 7, "band_5_95", f) for f in t["farms"]}
+    most = max(drop, key=drop.get)  # the farm where A's band narrowed most from day 1 to day 7
+    wind7 = stt.load("weather.json")["farms"][most]["issued_minus_analysis"]["test"]["wind_speed_hub"]["7"]["mean_diff"]
+    checked = stt.load("scorer_check.json")["farms"]
     stored = {f: nwp(f)["results"]["24"]["methods"]["windfm"]["mae_pct_rated"] for f in NEW_FARMS}
     same = all(f"{stored[f]:.4f}" == f"{t['errors_pct_rated']['mae']['24']['published_windfm'][f]:.4f}"
                for f in NEW_FARMS)
@@ -1100,15 +1127,18 @@ def test_claims() -> list[tuple[str, str]]:
         f"weather through either curve (fitted {err(t, 'nwp_fitted', farm='hill_of_towie')}, library "
         f"{err(t, 'nwp_library', farm='hill_of_towie')})",
         f"On day 1 A's MAE was {day(t, 'A', 1)}% against the fitted curve's {day(t, 'nwp_fitted', 1)}%; on day 4 they "
-        f"were level ({day(t, 'A', 4)}% and {day(t, 'nwp_fitted', 4)}%), and on days 6 and 7 the curve's was lower "
-        f"({day(t, 'nwp_fitted', 6)}% and {day(t, 'nwp_fitted', 7)}% against {day(t, 'A', 6)}% and "
-        f"{day(t, 'A', 7)}%)",
-        f"On the dense windows the curve's MAE was also lower than A's on days 6 and 7 "
-        f"({day(dense, 'nwp_fitted', 6)}% and {day(dense, 'nwp_fitted', 7)}% against {day(dense, 'A', 6)}% and "
-        f"{day(dense, 'A', 7)}%)",
-        f"A's and C's medians were within {max(abs(x) for m in ('A', 'C') for x in me[m][:6]):.1f} points of "
-        f"unbiased on days 1 to 6; B's was too low by up to {max(me['B'][:6]):.1f} points on those days and by "
-        f"{me['B'][6]:.1f} on day 7, published WindFM's by up to {max(me['published_windfm']):.1f}",
+        f"were level ({day(t, 'A', 4)}% and {day(t, 'nwp_fitted', 4)}%), and on days {run_of(curve_days)} the curve's "
+        f"was lower ({pcts(t, 'nwp_fitted', curve_days)} against {pcts(t, 'A', curve_days)})",
+        f"B's MAE was also below A's on days {run_of(b_days)} ({pcts(t, 'B', b_days)})",
+        f"On the dense windows the curve's MAE was also lower than A's on days {run_of(dense_curve_days)} "
+        f"({pcts(dense, 'nwp_fitted', dense_curve_days)} against {pcts(dense, 'A', dense_curve_days)})",
+        f"and B's was {pcts(dense, 'B', b_days)} on days {run_of(b_days)} against A's {pcts(dense, 'A', b_days)}",
+        f"On days 1 to 6 the mean errors of A and C lay between {et.signed(lo[0], 2)} points ({lo[1]} on day {lo[2]}, "
+        f"a median {'too high' if lo[0] < 0 else 'NOT too high'}) and {et.signed(hi, 2)}; B's median was too low by "
+        f"up to {max(me['B'][:6]):.1f} points on those days and by {me['B'][6]:.1f} on day 7, published WindFM's by up "
+        f"to {max(me['published_windfm']):.1f}",
+        f"on lead days {run_of(curve_days)} the fitted curve's error was lower, "
+        f"{'and so was B' if b_days == curve_days else 'NOT B'}'s",
         f"at Hill of Towie the medians of A, C and the fitted curve were {signs['hill_of_towie']} on every lead day, "
         f"by {min(map(abs, by_farm['hill_of_towie'])):.1f} to {max(map(abs, by_farm['hill_of_towie'])):.1f} points; "
         f"at Kelmarsh {signs['kelmarsh']}, by {min(map(abs, by_farm['kelmarsh'])):.1f} to "
@@ -1116,7 +1146,11 @@ def test_claims() -> list[tuple[str, str]]:
         f"B's probabilistic score was slightly below A's on days 6 and 7 ({day(t, 'B', 6, 'prob')}% and "
         f"{day(t, 'B', 7, 'prob')}% against {day(t, 'A', 6, 'prob')}% and {day(t, 'A', 7, 'prob')}%)",
         f"A's 5–95% band was {day(t, 'A', 1, 'band_5_95')}% of rated power wide on day 1 and "
-        f"{day(t, 'A', 7, 'band_5_95')}% on day 7",
+        f"{day(t, 'A', 7, 'band_5_95')}% on day 7, and on the dense windows {day(dense, 'A', 1, 'band_5_95')}% and "
+        f"{day(dense, 'A', 7, 'band_5_95')}%: {kept}",
+        f"A's band narrowed most at {FARMS[most]}, from {day(t, 'A', 1, 'band_5_95', most)}% on day 1 to "
+        f"{day(t, 'A', 7, 'band_5_95', most)}% on day 7; on day 7 the issued forecast's hub-height wind there "
+        f"averaged {abs(wind7):.2f} m/s {'below' if wind7 < 0 else 'above'} the analysis",
         f"B's and C's were narrower, {day(t, 'B', 1, 'band_5_95')}% and {day(t, 'C', 1, 'band_5_95')}% on day 1",
         f"published WindFM's widened from {day(t, 'published_windfm', 1, 'band_5_95')}% to "
         f"{day(t, 'published_windfm', 7, 'band_5_95')}%",
@@ -1153,6 +1187,8 @@ def test_claims() -> list[tuple[str, str]]:
             NEW_FARMS.items()) + (" equals" if same else " DIFFERS FROM"),
     )] + [(R, p) for p in (
         f"the {n(t)} primary test windows of 2024",
+        f"had been scored before on the {sum(c['n_windows'] for c in checked.values())} "
+        + " and ".join(FARMS[f] for f in checked) + " windows of 2024",
         headline,
         f"A beats the weather through the fitted power curve by {et.signed(a_curve['skill'])} (95% interval "
         f"{et.signed(a_curve['ci95'][0])} to {et.signed(a_curve['ci95'][1])})",

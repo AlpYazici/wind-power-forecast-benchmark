@@ -7,11 +7,16 @@ trained: [study_protocol.md](study_protocol.md). Every number in this page's
 checked parts comes from a file under [`outputs/study/`](../outputs/study/)
 (`scripts/check_doc_numbers.py`).
 
-**The test has been scored, once.** After designs A, B and C were frozen, one
-run of `python scripts/study_score_once.py`, at commit `1a8075e`, scored every
-design and baseline on the 2024 and 2025 windows, as the protocol's plan of
-the one scoring lists; its twelve result files,
-`outputs/study/scores_<run>.json`, are committed unchanged. This page gives
+**The designs have been scored on the test, once.** After designs A, B and C
+were frozen, one run of `python scripts/study_score_once.py`, at commit
+`1a8075e`, scored every design and baseline on the 2024 and 2025 windows, as
+the protocol's plan of the one scoring lists; its twelve result files,
+`outputs/study/scores_<run>.json`, are committed unchanged. No design has a
+recorded score on 2024 or 2025 from before that run. Published WindFM and every baseline but the
+fitted curve had: the benchmark ([benchmark.md](benchmark.md)) scored them on
+the Kelmarsh and Penmanshiel windows of 2024, and a check of the study's scorer
+([`scorer_check.json`](../outputs/study/scorer_check.json)) scored those
+baselines again on the same 74 windows. This page gives
 the [test results](#test-results-2024-and-2025) first, then descriptive
 breakdowns and [what they do and do not
 show](#what-this-does-and-does-not-show). The [validation
@@ -89,10 +94,10 @@ Fine-tuning trains every weight except the tokenizer's to predict the tokens
 of the 168 forecast hours. Each hour is two tokens, a coarse one and a fine
 one given the coarse; as in the WindFM paper, the fine token is trained
 given a coarse token drawn from the model, and through the computation the
-sampler uses (the published training code computes it differently; see
-`src/study/windfm_b.py`). B draws 50 paths of the next 168 hours, hour by
-hour; their 19 quantiles, clipped to [0, rated power], are its forecast.
-Three more runs use B's chosen configuration:
+sampler uses (the published full-sequence forward pass computes it
+differently; see `src/study/windfm_b.py`). B draws 50 paths of the next 168
+hours, hour by hour; their 19 quantiles, clipped to [0, rated power], are
+its forecast. Three more runs use B's chosen configuration:
 
 - **published WindFM** is the untouched model (forecast input at zero,
   quantiles not clipped, as published) on the validation windows: the
@@ -107,25 +112,33 @@ Three more runs use B's chosen configuration:
 
 **A finding about the published WindFM code.** Building B showed that the
 published code computes the fine token one way when it samples and another
-way when it trains. When it samples (`decode_s2`), the layer that conditions
-the fine token on the coarse one attends over every position so far through
-a cross-attention whose rotary position embedding is built for a single
-query, so nothing is rotated. In the published training path
-(`WindFM.forward` in training mode) the same layer rotates queries and keys
-by position and masks causally. Unless the published weights were trained
-with other code, their fine-token head is sampled with a computation it was
-not trained with. B is fine-tuned through the computation its sampler uses
-(`src/study/windfm_b.py`); published WindFM is run as published. What the
-mismatch costs the published model was not measured.
+way in its full-sequence forward pass. When it samples (`decode_s2`), the
+layer that conditions the fine token on the coarse one attends over every
+position so far through a cross-attention whose rotary position embedding is
+built for a single query, so nothing is rotated. In the full-sequence forward
+pass (`WindFM.forward`, in training mode) the same layer rotates queries and
+keys by position and masks causally. No training script is released, so
+which of the two computations the published weights were trained through
+cannot be checked; if it was the forward pass, their fine-token head is
+sampled with a computation it was not trained with. B is fine-tuned through
+the computation its sampler uses (`src/study/windfm_b.py`); published WindFM
+is run as published. Post hoc, on the published weights, the sampling path
+gives the true fine token a slightly lower likelihood than the forward pass
+([`posthoc/windfm_fine_head.json`](../outputs/study/posthoc/windfm_fine_head.json));
+what the difference costs in forecast error was not measured.
 
-**Design C** is a small transformer trained from scratch: the control that
-shows whether what B gains comes from WindFM's pretraining or from using a
-transformer at all. An encoder reads the 240 h of measured SCADA before the
-origin in patches of six hours (power, wind speed, direction, density,
-temperature, pressure and the hour of day). Each of the 168 forecast hours
-is one query carrying the weather of that hour (A's weather inputs: the
-weather through the fitted curve, hub-height wind, direction, shear and
-density, plus the hour of day and the time of year); the queries attend to
+**Design C** is a small transformer trained from scratch. It differs from B
+in more than pretraining: in its architecture, its size (52,275 parameters
+for the chosen C1, about 4.1 million for B), what it predicts (quantiles of a
+correction to the fitted curve, where B predicts WindFM's tokens), its loss
+and the length of its training. Comparing B with C therefore does not
+isolate what WindFM's pretraining adds. An encoder reads the 240 h of
+measured SCADA before the origin in patches of six hours (power, wind speed,
+direction, density, temperature, pressure and the hour of day). Each of the
+168 forecast hours is one query carrying the weather of that hour (A's
+weather inputs: the weather through the fitted curve, hub-height wind,
+direction, shear and density, plus the hour of day and the time of year);
+the queries attend to
 each other and to the encoded history. Like B, C does not know which
 turbine it is. It forecasts a correction to the weather through the fitted
 curve: 19 quantiles of measured power minus the curve, added to the curve,
@@ -1271,14 +1284,18 @@ MAE on the 2024 dense windows:
 
 - **A's lead over the fitted curve is a short-range one.** On day 1 A's MAE
   was 8.9% against the fitted curve's 10.9%; on day 4 they were level (15.4%
-  and 15.5%), and on days 6 and 7 the curve's was lower (18.7% and 20.6%
-  against 19.2% and 21.2%). On the dense windows the curve's MAE was also
-  lower than A's on days 6 and 7 (19.7% and 21.0% against 20.1% and 21.4%).
-  These lead-day figures have no intervals; the 168 h comparisons, which
-  average all seven days, still favour A.
-- **Bias.** A's and C's medians were within 2.0 points of unbiased on days 1
-  to 6; B's was too low by up to 3.9 points on those days and by 6.1 on day
-  7, published WindFM's by up to 9.9. By farm (post hoc), at Hill of Towie
+  and 15.5%), and on days 5 to 7 the curve's was lower (17.2%, 18.7% and
+  20.6% against 17.5%, 19.2% and 21.2%). B's MAE was also below A's on days 5
+  to 7 (17.4%, 18.7% and 20.5%). On the dense windows the curve's MAE was also
+  lower than A's on days 5 to 7 (18.0%, 19.7% and 21.0% against 18.0%, 20.1%
+  and 21.4%), and B's was 18.0%, 20.0% and 21.3% on days 5 to 7 against A's 18.0%, 20.1%
+  and 21.4%. These lead-day figures have no intervals. The comparisons at
+  each horizon up to 168 h, which average every hour from the first, still
+  favour A over the curve, B and C.
+- **Bias.** On days 1 to 6 the mean errors of A and C lay between −2.04
+  points (C on day 6, a median too high) and +0.43; B's median was too low by
+  up to 3.9 points on those days and by 6.1 on day 7, published WindFM's by
+  up to 9.9. By farm (post hoc), at Hill of Towie
   the medians of A, C and the fitted curve were too high on every lead day,
   by 1.0 to 2.9 points; at Kelmarsh too low, by 2.1 to 9.1. The farm average
   hides biases of opposite sign.
@@ -1286,9 +1303,13 @@ MAE on the 2024 dense windows:
   days 6 and 7 (15.0% and 17.1% against 15.1% and 17.3%); on the other days
   A's was the lowest or equal lowest.
 - **Band width.** A's 5–95% band was 42.8% of rated power wide on day 1 and
-  36.9% on day 7, narrower although its error more than doubled. B's and C's
-  were narrower, 31.0% and 31.1% on day 1, and published WindFM's widened
-  from 60.1% to 72.5%.
+  36.9% on day 7, and on the dense windows 43.9% and 40.7%: it did not widen
+  while its error more than doubled. B's and C's were narrower, 31.0% and
+  31.1% on day 1, and published WindFM's widened from 60.1% to 72.5%. By
+  farm (post hoc), A's band narrowed most at Kelmarsh, from 36.6% on day 1 to
+  26.7% on day 7; on day 7 the issued forecast's hub-height wind there
+  averaged 0.95 m/s below the analysis, over the origins of its 2024 test
+  grid that have an issued run (`outputs/study/weather.json`).
 
 ### Calibration
 
@@ -1395,15 +1416,20 @@ wide. On the dense windows the widths were 0.079 and 0.041.
 
 - On these three farms in 2024, given the issued ECMWF forecast, gradient
   boosting on the forecast and the recent power (A) had a lower error than
-  both transformer designs at every horizon up to 168 h, on both scores.
+  both transformer designs at every horizon up to 168 h, with errors averaged
+  over every hour up to the horizon, on both scores.
   B's 24 h MAE skill against A is −0.202 (97.5% interval −0.342 to −0.066)
   and C's −0.163 (−0.226 to −0.112). Neither beats gradient boosting by the
-  pre-registered criterion; both intervals lie below 0.
-- The ranking held at Hill of Towie in 2025, a year no method had been scored
-  on, on the primary and the dense windows, raw and recalibrated.
+  pre-specified criterion; both intervals lie below 0.
+- At Hill of Towie in 2025, a year no method had been scored on, A again had
+  the lowest day-ahead MAE and both transformers lost to it at every horizon
+  on both scores, on the confirmation and the dense windows, raw and
+  recalibrated. The order of the others changed: on the 2025 confirmation
+  windows the fitted curve's day-ahead MAE was below B's and C's, where in
+  2024 it had been above both.
 - A beats the weather through either power curve at every horizon. Its lead
-  is largest on the first lead days; on the last two the fitted curve's error
-  was lower (descriptive, no intervals).
+  is largest on the first lead days; on lead days 5 to 7 the fitted curve's
+  error was lower, and so was B's (descriptive, no intervals).
 - WindFM fine-tuned with the forecast (B) is much better than the published
   WindFM, but no better than a small transformer trained from scratch (C),
   and no better than the fitted curve on the MAE.
@@ -1423,10 +1449,10 @@ wide. On the dense windows the widths were 0.079 and 0.041.
 - Anything beyond three farms in Great Britain, three turbine models, one
   weather model (ECMWF IFS HRES through Open-Meteo) and the years 2024 and
   2025.
-- That a recalibration cannot help: the one pre-registered rule made the
+- That a recalibration cannot help: the one pre-specified rule made the
   forecasts worse; no other rule was tried.
-- Whether the lead-day pattern (A ahead early, the curve ahead on the last
-  days) is more than noise: the lead-day figures carry no intervals.
+- Whether the lead-day pattern (A ahead early, the curve and B ahead on the
+  last days) is more than noise: the lead-day figures carry no intervals.
 
 **Sample sizes and the detectable difference.** The primary test set is the
 253 windows of 2024 that have an issued run (179 at Hill of Towie, 39 at
@@ -1444,7 +1470,7 @@ forecasts its 168 h error was far higher
 small except for C, whose validation lead over the fitted curve became a tie
 on the primary windows and a smaller lead on the dense ones.
 
-**The pre-registered threats** ([Known threats](study_protocol.md#known-threats)):
+**The pre-specified threats** ([Known threats](study_protocol.md#known-threats)):
 
 - *Analysis in training, issued forecasts in test* (the first): **it
   happened, mostly at long leads.** A's MAE rose from 8.9% of rated power on
@@ -1472,12 +1498,14 @@ on the primary windows and a smaller lead on the dense ones.
   benchmark (checked after scoring: published WindFM's day-ahead MAE of
   15.9% at Kelmarsh and 20.7% at Penmanshiel equals the stored benchmark's
   to four decimals). No design was fitted on those windows, and Hill of Towie
-  in 2025, which no method had been scored on, gives the same ranking.
+  in 2025, which no method had been scored on, again puts A ahead of B, C and
+  the fitted curve.
 
 **Post hoc material on this page**: the explanation offered for the
 recalibration's effect, the mean error by farm and lead day and its reading
-under the third threat, and the check of published WindFM against the stored
-benchmark. Everything else is on the plan of the one scoring.
+under the third threat, A's band width at Kelmarsh with the forecast wind
+there, and the check of published WindFM against the stored benchmark.
+Everything else is on the plan of the one scoring.
 <!-- check_doc_numbers: end -->
 
 ## Validation results (2023)
@@ -1576,7 +1604,7 @@ configurations.
   −0.161), and B loses to C at every horizon, on MAE and on the
   probabilistic score. On these windows the pretrained WindFM, fine-tuned,
   did worse than a transformer of 52,275 parameters trained from scratch on
-  much the same information.
+  similar inputs (neither reads the turbine's identity).
 - **C's error does not grow with lead time**: 9.1% at 24 h and 9.2% at
   168 h, flat like A's.
 - **C follows the forecast, and its history helps a little.** Given the
@@ -2156,14 +2184,19 @@ show](#what-this-does-and-does-not-show).
   24 March 2024 12:00 UTC on.
 - **Published WindFM** has been run on the 2024 test and 2025 confirmation
   windows (seed 0, 50 samples) and its forecasts stored as quantiles; on
-  Kelmarsh and Penmanshiel they reproduce the stored forecasts. They were
-  scored once, with the rest. For B's reference point it was also run on the 2023
-  validation windows, with B's sampler.
+  Kelmarsh and Penmanshiel they reproduce the stored forecasts. The one
+  scoring run scored them with the rest; their Kelmarsh and Penmanshiel
+  windows of 2024 had been scored before, by the benchmark. For B's reference
+  point it was also run on the 2023 validation windows, with B's sampler.
 - **The dense grids** are built: one window a day per turbine at 00 UTC, each
   with the issued run of 12 UTC the day before
   ([study_protocol.md, Changes](study_protocol.md#changes)).
 - **Scored once**: one run of `scripts/study_score_once.py` scored every
-  design and baseline on the 2024 and 2025 windows (above). Nothing is left to
-  score; under the protocol no design, configuration, prediction or scoring
-  rule changes now.
+  design and baseline on the 2024 and 2025 windows (above), the only time any
+  design was scored on those years. Every baseline but the fitted curve had
+  been scored before on the Kelmarsh and Penmanshiel windows of 2024, by the
+  benchmark and again by the scorer check
+  ([`scorer_check.json`](../outputs/study/scorer_check.json)). Nothing is left
+  to score; under the protocol no design, configuration, prediction or
+  scoring rule changes now.
 <!-- check_doc_numbers: end -->
