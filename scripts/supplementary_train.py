@@ -37,7 +37,8 @@ S_<A2|B2|C1>_seed0 with the frozen models (weights, and predictions on the
 primary test windows). Both write outputs/study/supplementary/seed0_check.json
 and read no measured power.
 
-A and C run on the CPU with THREADS threads, B on --device (MPS).
+A and C run on the CPU with --threads threads (default THREADS; OpenMP, BLAS and
+torch are held to it), B on --device (MPS).
 
 Usage (from the repository root):
     python scripts/supplementary_train.py --check_prediction_path
@@ -245,7 +246,7 @@ def training_inputs(design: str) -> list[Path]:
     return design_b.training_inputs() if design == "B" else design_c.training_inputs()
 
 
-def run_model(name: str, device: str) -> None:
+def run_model(name: str, device: str, threads: int = THREADS) -> None:
     spec, started = MODELS[name], time.time()
     if sp.record_path(name).exists():
         raise FileExistsError(f"{sp.record_path(name)} exists; each supplementary model is trained once")
@@ -286,7 +287,7 @@ def run_model(name: str, device: str) -> None:
                              "first_origin": str(windows["origin"].min()),
                              "last_target_hour": str(sp.last_hour(windows).max()), "s3_guard": guard},
         "issued_runs_read": runs_digest(read),
-        **extra, "fit": fit, "threads": THREADS, "device": device if design == "B" else "cpu",
+        **extra, "fit": fit, "threads": threads, "device": device if design == "B" else "cpu",
         "model_files_md5": md5s(paths), "predictions": preds,
         "seconds": {"training": round(trained - started), "predictions": round(time.time() - trained),
                     "total": round(time.time() - started)},
@@ -381,16 +382,17 @@ def compare_seed0() -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--device", default="mps")
+    p.add_argument("--threads", type=int, default=THREADS, help="CPU threads (OpenMP, BLAS, torch)")
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--model", choices=list(MODELS))
     mode.add_argument("--check_prediction_path", action="store_true")
     mode.add_argument("--compare_seed0", action="store_true")
     args = p.parse_args()
-    torch.set_num_threads(THREADS)
+    torch.set_num_threads(args.threads)
     torch.set_flush_denormal(True)
-    with threadpool_limits(THREADS):
+    with threadpool_limits(args.threads):
         if args.model:
-            run_model(args.model, args.device)
+            run_model(args.model, args.device, args.threads)
         elif args.check_prediction_path:
             check_prediction_path(args.device)
         else:
