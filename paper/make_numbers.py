@@ -22,8 +22,10 @@ FARMS, <h> a horizon of HORIZONS, <d> a lead day 1-7:
                                       width), le5 ... le95 (share of measured hours at or
                                       below the quantile)
   n.<run>.<farm>, blocks.<run>.<farm> windows and 14-day blocks (<farm> all: the sum)
-and the keys of special(). tests/test_paper.py fails if a generated file differs
-from what this script writes.
+and the keys of special() and posthoc(). A skill key ending in @2 is written with two
+decimals instead of three (running text, where the intervals are wide). The post hoc
+keys read outputs/study/posthoc/. tests/test_paper.py fails if a generated file
+differs from what this script writes.
 
 Usage (from the repository root):
     python paper/make_numbers.py
@@ -31,6 +33,7 @@ Usage (from the repository root):
 
 import json
 import re
+from datetime import datetime
 from functools import cache
 from pathlib import Path
 
@@ -61,8 +64,6 @@ NAMES = {"persistence": "persistence", "climatology": "climatology (mean)",
          "nwp_library": "forecast $\\to$ library curve", "nwp_fitted": "forecast $\\to$ fitted curve",
          "published_windfm": "published WindFM", "A": "A", "A_no_history": "A without history", "B": "B", "C": "C",
          "A_app": "A, unseen farm", "B_app": "B, unseen farm", "C_app": "C, unseen farm"}
-SHORT = {**NAMES, "climatological_distribution": "clim.\\ distribution", "nwp_library": "library curve",
-         "nwp_fitted": "fitted curve", "climatology": "climatology"}
 LEVELS = {"le5": 0, "le25": 4, "le50": 9, "le75": 14, "le95": 18}
 
 
@@ -81,6 +82,10 @@ def run(key: str) -> dict:
 
 def pooled() -> dict:
     return load("outputs/benchmark/pooled/results_pooled.json")["seeds"]["0"]
+
+
+def posthoc_record(name: str) -> dict:
+    return study(f"posthoc/{name}")
 
 
 # --- Formats ---------------------------------------------------------------
@@ -185,11 +190,16 @@ def special() -> dict[str, str]:
     sampler, windows = study("design_b_sampler.json"), study("windows.json")["counts"]
     pairs = recalibration_pairs()
     gains = [raw - fixed for raw, fixed in pairs if fixed < raw]
-    me = {m: mean_errors(m) for m in ("A", "B", "C", "pub")}
+    me = {m: mean_errors(m) for m in ("A", "B", "C")}
     by_farm = {f: [x for m in ("A", "C", "fit") for x in mean_errors(m, f)] for f in ("hot", "kel")}
     quarters = study("data_checks.json")["farms"]["hill_of_towie"]["power_vs_reference_curve"]["farm_median_by_quarter"]
     train = sum(windows[f]["train"]["complete_windows"] for f in windows)
     setpoint = setpoint_shares()
+    b_day7 = [lead_day(r, "7", "me", "B", f) for r, f in (("t", "avg"), ("c", "hot"), ("td", "avg"), ("cd", "hot"))]
+    issued = study("weather.json")["farms"]
+    wx = {f: [issued[f]["issued_minus_analysis"]["test"]["wind_speed_hub"][d]["mean_diff"] for d in DAYS] for f in issued}
+    bm_win = bm_skill["persistence"]["mae"]["24"]["by_window"]
+    rank = sampler["distribution"]
     out = {
         # Benchmark of published WindFM (outputs/benchmark/pooled/results_pooled.json, seed 0)
         "bm.n.all": count(pb["n_windows"]["total"]),
@@ -199,14 +209,13 @@ def special() -> dict[str, str]:
         "bm.n.issued": count(pb["n_windows_with_issued_forecast"]["total"]),
         "bm.mae24.windfm.avg": pct(bm_err["mae"]["24"]["windfm"]["farm_average"]),
         "bm.mae24.pers.avg": pct(bm_err["mae"]["24"]["persistence"]["farm_average"]),
-        "bm.mae24.blend.avg": pct(bm_err["mae"]["24"]["blend"]["farm_average"]),
         "bm.issued.mae24.windfm.avg": pct(is_err["mae"]["24"]["windfm"]["farm_average"]),
         "bm.issued.mae24.lib.avg": pct(is_err["mae"]["24"]["nwp_library"]["farm_average"]),
-        "bm.issued.mae24.emp.avg": pct(is_err["mae"]["24"]["nwp_empirical"]["farm_average"]),
-        "bm.mae24.windfm-pers.avg": signed(bm_skill["persistence"]["mae"]["24"]["farm_average"]["skill"]),
-        "bm.mae24.windfm-pers.avg:ci": interval(bm_skill["persistence"]["mae"]["24"]["farm_average"]["ci95"]),
-        "bm.issued.mae24.windfm-lib.avg": signed(is_skill["nwp_library"]["mae"]["24"]["farm_average"]["skill"]),
-        "bm.issued.mae24.windfm-lib.avg:ci": interval(is_skill["nwp_library"]["mae"]["24"]["farm_average"]["ci95"]),
+        "bm.mae24.windfm-pers.avg": signed(bm_skill["persistence"]["mae"]["24"]["farm_average"]["skill"], 2),
+        "bm.mae24.windfm-pers.avg:ci": interval(bm_skill["persistence"]["mae"]["24"]["farm_average"]["ci95"], 2),
+        "bm.issued.mae24.windfm-lib.avg": signed(is_skill["nwp_library"]["mae"]["24"]["farm_average"]["skill"], 2),
+        "bm.issued.mae24.windfm-lib.avg:ci": interval(is_skill["nwp_library"]["mae"]["24"]["farm_average"]["ci95"],
+                                                      2),
         # Weather: issued forecast minus analysis, hub-height wind, primary grids of 2024 and 2025
         "wx.day1.mae.min": f"{weather_range('1', 'mean_abs_diff')[0]:.1f}",
         "wx.day1.mae.max": f"{weather_range('1', 'mean_abs_diff')[1]:.1f}",
@@ -249,17 +258,128 @@ def special() -> dict[str, str]:
         "rec.b.A.d7": f"{fit_mean('tr', 'A', 'b', '7'):.2f}",
         "rec.s.A.d6": f"{fit_mean('tr', 'A', 's', '6'):.1f}",
         # Bias on the primary windows (mean error, points of rated power)
-        "me.AC.max6": points(max(abs(x) for m in ("A", "C") for x in me[m][:6])),
+        "me.AC.min6": signed(min(x for m in ("A", "C") for x in me[m][:6]), 2),
+        "me.AC.max6": signed(max(x for m in ("A", "C") for x in me[m][:6]), 2),
         "me.B.max6": points(max(me["B"][:6])),
-        "me.B.d7": points(me["B"][6]),
-        "me.pub.max": points(max(me["pub"])),
+        "me.B.d7.min": points(min(b_day7)),
+        "me.B.d7.max": points(max(b_day7)),
         "me.hot.min": points(min(map(abs, by_farm["hot"]))),
         "me.hot.max": points(max(map(abs, by_farm["hot"]))),
         "me.kel.min": points(min(map(abs, by_farm["kel"]))),
         "me.kel.max": points(max(map(abs, by_farm["kel"]))),
+        # Issued minus analysed hub-height wind by lead day, 2024 test grid with an issued run (m/s)
+        "wx.kel.min": signed(min(wx["kelmarsh"]), 2), "wx.kel.max": signed(max(wx["kelmarsh"]), 2),
+        "wx.kel.d7": signed(wx["kelmarsh"][6], 2),
+        "wx.hot.absmax": f"{max(map(abs, wx['hill_of_towie'])):.2f}",
+        # Part 1 pooled by window instead of farms weighted equally
+        "bm.mae24.windfm-pers.win": signed(bm_win["skill"], 3),
+        "bm.mae24.windfm-pers.win:ci": interval(bm_win["ci95"], 3),
+        # Design B's sampler: how far the mean rank lies from its expectation
+        "smp.rank.z": f"{abs(rank['mean_rank'] - rank['expected_mean_rank']) / rank['standard_error_of_mean_rank']:.1f}",
+        # Training length of the chosen configurations
+        "a.iter": count(a["configs"][chosen()["A"]]["max_iter"]),
+        "a.leaves": count(a["configs"][chosen()["A"]]["max_leaf_nodes"]),
+        "b.steps": count(b["train"]["fits"][chosen()["B"]]["steps"]),
+        "b.epochs": count(b["train"]["configs"][chosen()["B"]]["epochs"]),
+        "c.steps": count(c["train"]["fits"][chosen()["C"]]["steps"]),
+        # Lead days 5-7 on the dense grid: B against A
+        "ld.td.BA.max567": f"{max(abs(lead_day('td', d, 'mae', 'B') - lead_day('td', d, 'mae', 'A')) for d in '567'):.2f}",
     }
     if max(by_farm["hot"]) >= 0 or min(by_farm["kel"]) <= 0:
         raise ValueError("the text says every lead day is too high at Hill of Towie and too low at Kelmarsh")
+    if max(wx["kelmarsh"]) >= 0:
+        raise ValueError("the text says the issued wind was below the analysis at Kelmarsh on every lead day")
+    if not all(lead_day("t", d, "mae", m) < lead_day("t", d, "mae", "A") for d in "567" for m in ("B", "fit")):
+        raise ValueError("the text says B and the fitted curve were below A on lead days 5 to 7")
+    if skill("t", "mae", "24", "C", "A", "avg")["ci95"][1] >= skill("td", "mae", "24", "C", "A", "avg")["ci95"][0]:
+        raise ValueError("the text says C's primary and dense intervals against A do not overlap")
+    if not (error("c", "mae", "24", "A", "hot") < error("c", "mae", "24", "fit", "hot")
+            < error("c", "mae", "24", "B", "hot") < error("c", "mae", "24", "C", "hot")):
+        raise ValueError("the text gives the 2025 order A, fitted curve, B, C")
+    return out
+
+
+def change(x: float) -> str:
+    """A signed change in points with one decimal; 0.0 without a sign."""
+    return "$0.0$" if round(x, 1) == 0 else signed(x, 1)
+
+
+def when(stamp: str) -> str:
+    """'22:27' of an ISO time stamp."""
+    return f"{datetime.fromisoformat(stamp):%H:%M}"
+
+
+def hours_between(a: str, b: str) -> float:
+    return (datetime.fromisoformat(b) - datetime.fromisoformat(a)).total_seconds() / 3600
+
+
+def day_month(stamp: str) -> str:
+    t = datetime.fromisoformat(stamp)
+    return f"{t.day} {t:%B %Y}"
+
+
+def posthoc() -> dict[str, str]:
+    """Keys of the post hoc records under outputs/study/posthoc/ (labelled post hoc in the text)."""
+    ts, oh = posthoc_record("timestep.json"), posthoc_record("origin_hour.json")
+    fh, tl = posthoc_record("windfm_fine_head.json")["published"], posthoc_record("timeline.json")
+    d2 = ts["cache"]["wind_speed_80m_mean_abs_second_difference_m_s"]
+    leads, scores = ts["test_lead_times"], ts["validation_degraded"]["scores"]
+    names = {"A": "A", "C": "C", "fit": "nwp_fitted"}
+
+    def mae(kind: str, m: str, d: str) -> float:
+        return scores[kind][names[m]]["farm_average"]["by_lead_day"][d]["mae"]
+
+    out = {"ts.d2.analysis": f"{ts['cache']['analysis_2023_wind_speed_80m_mean_abs_second_difference_m_s']:.2f}",
+           "ts.runs": count(ts["cache"]["runs"]), "ts.n": count(ts["validation_degraded"]["windows"]),
+           "ts.age.min": str(leads["run_age_hours"][0]), "ts.age.max": str(leads["run_age_hours"][1]),
+           "ts.lead3.min": str(leads["first_lead_3_hourly"][0]), "ts.lead3.max": str(leads["first_lead_3_hourly"][1]),
+           "ts.lead6.min": str(leads["first_lead_6_hourly"][0]), "ts.lead6.max": str(leads["first_lead_6_hourly"][1])}
+    for name, key in (("hourly", "hourly"), ("3-hourly", "three"), ("6-hourly", "six")):
+        out[f"ts.d2.{key}"] = f"{d2[name]['all']:.2f}"
+    for m in names:
+        for d in "567":
+            out[f"ts.inc.{m}.d{d}"] = change(mae("steps_linear", m, d) - mae("analysis", m, d))
+        if change(mae("steps_cubic", m, "7") - mae("analysis", m, "7")) != out[f"ts.inc.{m}.d7"]:
+            raise ValueError("the text says cubic interpolation gives the same day-7 change to one decimal")
+    for d in "67":  # share of the validation-to-test change in A minus the curve that the time step reproduces
+        degraded = (mae("steps_linear", "A", d) - mae("steps_linear", "fit", d)) - (mae("analysis", "A", d)
+                                                                                   - mae("analysis", "fit", d))
+        observed = (lead_day("t", d, "mae", "A") - lead_day("t", d, "mae", "fit")) - (mae("analysis", "A", d)
+                                                                                     - mae("analysis", "fit", d))
+        out[f"ts.share.d{d}"] = f"{100 * degraded / observed:.0f}\\%"
+    for kind, key in (("analysis", "analysis"), ("steps_linear", "linear")):
+        out[f"ts.le95.A.d7.{key}"] = pct(scores[kind]["A"]["farm_average"]["by_lead_day"]["7"]["le95"])
+
+    hours, by_hour = oh["origin_hours"], oh["by_origin_hour"]
+    out["oh.t.hours"] = count(len(hours["test"]["hill_of_towie"]["windows_by_hour"]))
+    out["oh.same"] = count(sum(hours["test"][f]["turbines_with_training_origin_hour"] for f in hours["test"]))
+    out["oh.turbines"] = count(sum(hours["test"][f]["turbines"] for f in hours["test"]))
+    for split, key in (("test", "t"), ("confirmation", "c")):
+        a = [h["A"]["mae24"] for h in by_hour[split]["by_hour"].values()]
+        out[f"oh.{key}.A.min"], out[f"oh.{key}.A.max"] = pct(min(a)), pct(max(a))
+        out[f"per.{key}.first"] = day_month(min(f["first_origin"] for f in hours[split].values()))
+        out[f"per.{key}.last"] = day_month(max(f["last_origin"] for f in hours[split].values()))
+        if not all(h[m]["mae24"] > h["A"]["mae24"] for h in by_hour[split]["by_hour"].values() for m in "BC"):
+            raise ValueError("the text says B's and C's errors were above A's at every origin hour")
+
+    out.update({"fh.n": count(fh["windows"]), "fh.nll.f": f"{fh['nll_forward']:.2f}",
+                "fh.nll.d": f"{fh['nll_sampling']:.2f}",
+                "fh.diff": signed(fh["nll_difference_sampling_minus_forward"]),
+                "fh.diff:ci": interval(fh["block_bootstrap_ci95"]), "fh.se": f"{fh['naive_standard_error']:.3f}",
+                "fh.rel": pct(100 * fh["relative_difference"]), "fh.kl": f"{fh['kl_forward_sampling_mean']:.2f}",
+                "fh.top1": pct(100 * fh["top1_agreement"], 0), "fh.uniform": f"{fh['uniform_nll']:.2f}",
+                "fh.params": f"{fh['parameters'] / 1e6:.1f}"})
+
+    steps = {s["commit"]: s["author_date"] for s in tl["steps"]}
+    out.update({f"tl.{c}": when(stamp) for c, stamp in steps.items()})
+    rec = tl["records"]["design_a.json"]
+    seconds = rec["wall_time_seconds"]
+    out.update({"tl.rec.A.commit": rec["recorded_commit"]["commit"], "tl.rec.A": when(rec["recorded_commit"]["author_date"]),
+                "tl.rec.A.wall": f"{seconds // 3600} h {seconds % 3600 // 60} min",
+                "tl.h.protocol-scores": f"{hours_between(steps['dfefcc6'], steps['4f33dcc']):.0f}",
+                "tl.h.scores-paper": f"{hours_between(steps['4f33dcc'], steps['fe42cf8']):.0f}",
+                "tl.min.protocol-amendment": f"{60 * hours_between(steps['dfefcc6'], steps['799590f']):.0f}",
+                "tl.min.scorer-scores": f"{60 * hours_between(steps['229a025'], steps['4f33dcc']):.0f}"})
     return out
 
 
@@ -267,6 +387,13 @@ def resolve(key: str, specials: dict[str, str]) -> str:
     """The value of one key of the text."""
     if key in specials:
         return specials[key]
+    if key.endswith("@2"):
+        return resolve_skill(key[:-2], 2)
+    return resolve_skill(key, 3)
+
+
+def resolve_skill(key: str, digits: int) -> str:
+    """The value of a key of the general patterns; skills and intervals with *digits* decimals."""
     base, _, part = key.partition(":")
     if m := re.fullmatch(r"(n|blocks)\.(\w+)\.(\w+)", base):
         counts = run(m[2])["n_windows" if m[1] == "n" else "n_blocks"]
@@ -277,13 +404,13 @@ def resolve(key: str, specials: dict[str, str]) -> str:
     if m := re.fullmatch(r"(\w+)\.(mae|rmse|prob)(\d+)\.(\w+)-(\w+)\.(\w+)", base):
         s = skill(m[1], m[2], m[3], m[4], m[5], m[6])
         if part == "":
-            return signed(s["skill"])
+            return signed(s["skill"], digits)
         if part in ("ci", "ci975"):
-            return interval(s["ci95" if part == "ci" else "ci975"])
+            return interval(s["ci95" if part == "ci" else "ci975"], digits)
         if part == "v":
             return s["verdict"]
         if part == "w":
-            return f"{s['ci95'][1] - s['ci95'][0]:.3f}"
+            return f"{s['ci95'][1] - s['ci95'][0]:.{digits}f}"
     if m := re.fullmatch(r"(\w+)\.(mae|rmse|prob)(\d+)\.(\w+)\.(\w+)", base):
         if part == "":
             return pct(error(m[1], m[2], m[3], m[4], m[5]))
@@ -297,7 +424,7 @@ def keys_used(text: str) -> list[str]:
 
 
 def numbers_tex(text: str) -> str:
-    specials = special()
+    specials = {**special(), **posthoc()}
     lines = [HEADER,
              "\\newcommand{\\R}[1]{\\ifcsname R@#1\\endcsname\\csname R@#1\\endcsname\\else"
              "\\PackageError{numbers}{No number for key #1 in generated/numbers.tex}"
@@ -403,14 +530,15 @@ def table_criterion() -> str:
 
 
 def table_runs() -> str:
-    names = {"t": "2024 primary", "c": "2025", "td": "2024 dense", "cd": "2025 dense"}
+    names = {"v": "2023 validation", "t": "2024 primary", "c": "2025", "td": "2024 dense",
+             "cd": "2025 dense"}
     rows = []
-    for key in ("t", "c", "td", "cd", "tr", "cr", "tdr", "cdr"):
-        if key == "tr":
+    for key in ("v", "t", "c", "td", "cd", "tr", "cr", "tdr", "cdr"):
+        if key in ("t", "tr"):
             rows.append("\\midrule")
         r = run(key)
-        cells = [skill_cell(r["skill"][p]["mae"]["24"]["farm_average"], verdict=False) for p in
-                 ("B vs A", "C vs A", "A vs nwp_fitted")]
+        cells = [skill_cell(skill(key, "mae", "24", x, y, "avg"), verdict=False) for x, y in
+                 (("B", "A"), ("C", "A"), ("A", "fit"))]
         label = names[key] if key in names else names[key[:-1]] + ", recal."
         rows.append([label, count(sum(r["n_windows"].values()))] + cells)
     return tabular("lrlll", ["Windows", "$n$", "B against A", "C against A", "A against fitted curve"], rows)
@@ -457,33 +585,6 @@ def table_errors(run_key: str, farms: list[str]) -> str:
     return tabular("l" * (len(head) - 4) + "rrrr", head, rows)
 
 
-def pair_name(pair: str) -> str:
-    x, y = pair.split(" vs ")
-    return f"{SHORT[x]} vs {SHORT[y]}"
-
-
-def table_comparisons(run_key: str, metric: str) -> str:
-    """Every comparison of a run at 24 and 168 h, farm average; the criterion table has 48 and 72 h of the main ones."""
-    rows = [[pair_name(p)] + [skill_cell(all_metrics[metric][h]["farm_average"], verdict=False) for h in ("24", "168")]
-            for p, all_metrics in run(run_key)["skill"].items()]
-    return tabular("lll", ["Comparison", "24 h", "168 h"], rows)
-
-
-def table_recalibration() -> str:
-    names = {"t": "2024 primary", "c": "2025", "td": "2024 dense", "cd": "2025 dense", "at": "2024 unseen",
-             "atd": "2024 unseen, dense"}
-    rows = []
-    for i, key in enumerate(RAW_RUNS):
-        if i:
-            rows.append("\\midrule")
-        raw, fixed = run(key)["errors_pct_rated"], run(RECALIBRATED[key])["errors_pct_rated"]
-        for j, m in enumerate(run(RECALIBRATED[key])["recalibrated"]):
-            rows.append([names[key] if j == 0 else "", NAMES[m]]
-                        + [f"{num(raw[k][h][m]['farm_average'])} $\\to$ {num(fixed[k][h][m]['farm_average'])}"
-                           for k in ("mae", "prob") for h in ("24", "168")])
-    return tabular("llrrrr", ["Windows", "Method", "MAE 24 h", "MAE 168 h", "Prob.\\ 24 h", "Prob.\\ 168 h"], rows)
-
-
 def table_validation() -> str:
     v = run("v")["errors_pct_rated"]
     order = ["persistence", "climatology", "climatological_distribution", "blend", "nwp_library", "nwp_fitted",
@@ -501,8 +602,38 @@ def table_validation() -> str:
     return tabular("lrrrr", ["Method", "MAE 24 h", "MAE 168 h", "Prob.\\ 24 h", "Prob.\\ 168 h"], rows)
 
 
+def table_timeline() -> str:
+    """The dated steps of outputs/study/posthoc/timeline.json: author date as git records it, commit, step."""
+    rows, last_day = [], None
+    for s in posthoc_record("timeline.json")["steps"]:
+        t = datetime.fromisoformat(s["author_date"])
+        day = f"{t.day} Dec" if t.day != last_day else ""
+        last_day = t.day
+        rows.append([day, f"{t:%H:%M}", f"\\texttt{{{s['commit']}}}", s["step"]])
+    return tabular("llll", ["Day", "Time", "Commit", "Step"], rows).replace(
+        "\\begin{tabular}{llll}", "\\begin{tabular}{@{}lll>{\\raggedright\\arraybackslash}p{0.62\\textwidth}@{}}")
+
+
+def table_origin_hour() -> str:
+    """Hill of Towie, primary 2024 and 2025 windows: day-ahead MAE by origin hour (post hoc)."""
+    by_hour = posthoc_record("origin_hour.json")["by_origin_hour"]
+    methods = ["A", "B", "C", "nwp_fitted"]
+    rows = []
+    for split, label in (("test", "2024"), ("confirmation", "2025")):
+        if rows:
+            rows.append("\\midrule")
+        for i, (hour, x) in enumerate(by_hour[split]["by_hour"].items()):
+            rows.append([label if i == 0 else "", f"{int(hour):02d}", count(x["windows"])]
+                        + [num(x[m]["mae24"]) for m in methods])
+        x = by_hour[split]["all_hours"]
+        rows.append(["", "all", count(x["windows"])] + [num(x[m]["mae24"]) for m in methods])
+    return tabular("llrrrrr", ["Year", "Origin (UTC)", "$n$", "A", "B", "C", "fitted curve"], rows)
+
+
 def tables() -> dict[str, str]:
     return {
+        "tab_timeline.tex": table_timeline(),
+        "tab_originhour.tex": table_origin_hour(),
         "tab_windows.tex": table_windows(),
         "tab_benchmark.tex": table_benchmark(),
         "tab_primary.tex": table_primary(),
@@ -510,13 +641,9 @@ def tables() -> dict[str, str]:
         "tab_runs.tex": table_runs(),
         "tab_unseen.tex": table_unseen(),
         "tab_unseen_skill.tex": table_unseen_skill(),
-        "tab_test_full.tex": table_errors("t", list(FARM_NAMES)),
         "tab_confirmation.tex": table_errors("c", ["hill_of_towie"]),
         "tab_dense.tex": table_errors("td", ["farm_average"]),
         "tab_dense_confirmation.tex": table_errors("cd", ["hill_of_towie"]),
-        "tab_comparisons_mae.tex": table_comparisons("t", "mae"),
-        "tab_comparisons_prob.tex": table_comparisons("t", "prob"),
-        "tab_recalibration.tex": table_recalibration(),
         "tab_validation.tex": table_validation(),
     }
 

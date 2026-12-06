@@ -47,3 +47,10 @@ def test_no_result_is_typed_by_hand():
 def test_an_unknown_key_is_refused():
     with pytest.raises(KeyError):
         make_numbers.resolve("t.mae24.nonexistent.avg", {})
+
+
+def test_a_two_decimal_key_gives_the_skill_and_interval_with_two_decimals():
+    s = make_numbers.skill("t", "mae", "24", "B", "A", "avg")
+    assert make_numbers.resolve("t.mae24.B-A.avg@2", {}) == f"${s['skill']:+.2f}$"
+    low, high = s["ci975"]
+    assert make_numbers.resolve("t.mae24.B-A.avg:ci975@2", {}) == f"${low:+.2f}$ to ${high:+.2f}$"

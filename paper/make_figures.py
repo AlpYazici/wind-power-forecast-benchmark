@@ -5,11 +5,10 @@ Writes whitespace-separated tables under paper/generated/, which the pgfplots
 code in windsight.tex plots; all values are farm averages (farms weighted
 equally) on the 2024 primary test windows unless named otherwise.
 
-  fig_leadday.dat  MAE by lead day (hours 24d-23 to 24d), every method of the primary run
-  fig_skill.dat    skill with its 95% interval at 24, 48, 72 and 168 h: B and C against A
-                   (MAE and probabilistic score), A, B and C against the fitted curve (MAE)
-  fig_valtest.dat  MAE over hours 1 to h, 2023 validation windows (analysis weather) and
-                   2024 primary test windows (issued forecasts), for A, B, C and the fitted curve
+  fig_leadday.dat  MAE by lead day (hours 24d-23 to 24d), every method of the primary run, and
+                   dA, dB, dC: A's, B's and C's MAE minus the fitted curve's
+  fig_skill.dat    MAE skill with its 95% interval at 24, 48, 72 and 168 h: A, B and C against
+                   the fitted curve (B and C against A are in the criterion table)
   fig_calib.dat    share of measured hours at or below the 5% and 95% quantiles and width of
                    the 5-95% band, by lead day, for A, B, C and published WindFM
 
@@ -19,12 +18,10 @@ Usage (from the repository root):
     python paper/make_figures.py
 """
 
-from make_numbers import DAYS, GENERATED, HORIZONS, ROOT, lead_day, method, run
+from make_numbers import DAYS, GENERATED, HORIZONS, ROOT, lead_day, run
 
 LEADDAY = ["pers", "clim", "cdist", "blend", "lib", "fit", "pub", "A", "Anh", "B", "C"]
-SKILLS = {"BvA": ("B", "A", "mae"), "CvA": ("C", "A", "mae"), "BvAp": ("B", "A", "prob"), "CvAp": ("C", "A", "prob"),
-          "Avf": ("A", "nwp_fitted", "mae"), "Bvf": ("B", "nwp_fitted", "mae"), "Cvf": ("C", "nwp_fitted", "mae")}
-VALTEST = ["A", "B", "C", "fit"]
+SKILLS = {"Avf": ("A", "nwp_fitted", "mae"), "Bvf": ("B", "nwp_fitted", "mae"), "Cvf": ("C", "nwp_fitted", "mae")}
 CALIB = ["A", "B", "C", "pub"]
 
 
@@ -35,8 +32,9 @@ def table(columns: list[str], rows: list[list[float]], digits: int = 3) -> str:
 
 
 def leadday() -> str:
-    rows = [[int(d)] + [lead_day("t", d, "mae", m) for m in LEADDAY] for d in DAYS]
-    return table(["day"] + LEADDAY, rows)
+    rows = [[int(d)] + [lead_day("t", d, "mae", m) for m in LEADDAY]
+            + [lead_day("t", d, "mae", m) - lead_day("t", d, "mae", "fit") for m in ("A", "B", "C")] for d in DAYS]
+    return table(["day"] + LEADDAY + ["dA", "dB", "dC"], rows)
 
 
 def skill() -> str:
@@ -47,16 +45,6 @@ def skill() -> str:
         for row, h in zip(rows, HORIZONS):
             s = t[f"{x} vs {y}"][metric][h]["farm_average"]
             row += [s["skill"], s["skill"] - s["ci95"][0], s["ci95"][1] - s["skill"]]
-    return table(columns, rows)
-
-
-def valtest() -> str:
-    v, t = run("v")["errors_pct_rated"]["mae"], run("t")["errors_pct_rated"]["mae"]
-    columns, rows = ["h", "pos"], [[int(h), i] for i, h in enumerate(HORIZONS)]
-    for name in VALTEST:
-        columns += [f"{name}val", f"{name}test"]
-        for row, h in zip(rows, HORIZONS):
-            row += [v[h][method(name, "v")]["farm_average"], t[h][method(name, "t")]["farm_average"]]
     return table(columns, rows)
 
 
@@ -71,8 +59,7 @@ def calib() -> str:
 
 def build() -> dict[str, str]:
     """Every generated file of this script, by name under paper/generated/."""
-    return {"fig_leadday.dat": leadday(), "fig_skill.dat": skill(), "fig_valtest.dat": valtest(),
-            "fig_calib.dat": calib()}
+    return {"fig_leadday.dat": leadday(), "fig_skill.dat": skill(), "fig_calib.dat": calib()}
 
 
 def main() -> None:
