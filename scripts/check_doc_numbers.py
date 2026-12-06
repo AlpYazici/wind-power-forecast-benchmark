@@ -2,9 +2,10 @@
 """
 Trace the numbers that README.md and docs/evaluation.md quote for the new
 farms (Kelmarsh, Penmanshiel, La Haute Borne) and for the pooled evaluation
-to the stored result files under outputs/evaluation/.
+to the stored result files under outputs/evaluation/, and those of
+docs/study.md to the forecasting study's files under outputs/study/.
 
-The checked parts of the two files lie between the lines
+The checked parts of the files lie between the lines
 <!-- check_doc_numbers: start --> and <!-- check_doc_numbers: end -->.
 Every number in them must be
   - in a table line that is rebuilt here from the stored JSON (table_lines),
@@ -43,11 +44,12 @@ import evaluate_nwp as en  # noqa: E402
 import evaluation_tables as et  # noqa: E402
 import fit_power_curve as fpc  # noqa: E402
 import pooled_evaluation as pe  # noqa: E402
+import study_tables as stt  # noqa: E402
 from src.data import hot_loader  # noqa: E402
 from src.data.turbine_db import get_turbine  # noqa: E402
 from src.pipeline.synthetic_power import generate_synthetic_power  # noqa: E402
 
-FILES = ["README.md", "docs/evaluation.md"]
+FILES = ["README.md", "docs/evaluation.md", "docs/study.md"]
 START, END = "<!-- check_doc_numbers: start -->", "<!-- check_doc_numbers: end -->"
 NUMBER = re.compile(r"(?<![\w.\-])[+−]?\d+(?:[.,]\d+)*%?")
 NOT_CHECKED = re.compile(r"`[^`\n]*`|\]\([^)\s]*\)")
@@ -246,6 +248,7 @@ def table_lines() -> set[str]:
         lines += app_lines(farm) + robustness_lines(farm) + wind_lines(farm)
     lines += "\n".join([*pe.markdown_tables(pooled()), pe.readme_table(pooled())]).splitlines()
     lines += curve_lines() + readme_farm_lines() + readme_forecast_lines()
+    lines += "\n".join(stt.tables()).splitlines()
     return {line for line in lines if line.startswith("|") and NUMBER.search(line)}
 
 
@@ -751,7 +754,83 @@ def claims() -> list[tuple[str, str]]:
         f"{words[curve_types.count('generic')].capitalize()} of the {len(curve_types)} power curves",
         f"about {latency['mps'][30]:.0f} s on an Apple M5 Pro (MPS) and\n  about {latency['cpu'][30]:.0f} s on its CPU",
         )
-    return out
+    return out + study_claims()
+
+
+def study_claims() -> list[tuple[str, str]]:
+    """(file, passage) pairs of docs/study.md, rendered from outputs/study/."""
+    S = "docs/study.md"
+    scores, a = stt.load("scores_validation.json"), stt.load("design_a.json")
+    e, sk = scores["errors_pct_rated"], scores["skill"]
+    chosen = a["choice"]["chosen"]
+    cal = scores["calibration"][chosen]["farm_average"]["1"]
+    width = a["band_width_5_95_pct_rated_by_lead_day"][chosen]
+    hot = a["curtailment_hill_of_towie_2023"]
+    others = [hot[chosen][q] for q in ("Q2", "Q3", "Q4")]
+    clip = a["validation"][chosen]
+    weather = stt.load("weather.json")["farms"]
+    hub = [v["wind_speed_hub"] for f in weather.values()
+           for split, v in f["issued_minus_analysis"].items() if split in ("test", "confirmation")]
+
+    def err(m, h="24", metric="mae"):
+        return f"{e[metric][h][m]['farm_average']:.1f}%"
+
+    def skill(pair, h="24", farm="farm_average", metric="mae"):
+        return sk[pair][metric][h][farm]
+
+    def with_ci(c):
+        return f"{et.signed(c['skill'])} ({et.signed(c['ci95'][0])} to {et.signed(c['ci95'][1])})"
+
+    def tie(c):
+        return f"{et.signed(c['skill'])}, {et.signed(c['ci95'][0])} to {et.signed(c['ci95'][1])}"
+
+    vs_curve, vs_history = f"{chosen} vs nwp_fitted", f"{chosen} vs A_no_history"
+    return [(S, p) for p in (
+        f"{err(chosen)} of rated power (farm average), against {err('nwp_fitted')} for the curve: a skill\n  of "
+        f"{et.signed(skill(vs_curve)['skill'])} (95% interval {et.signed(skill(vs_curve)['ci95'][0])} to "
+        f"{et.signed(skill(vs_curve)['ci95'][1])})",
+        f"its probabilistic score was {err(chosen, metric='prob')}\n  against {err('nwp_fitted', metric='prob')}",
+        f"is a tie ({tie(skill(vs_curve, '168', 'hill_of_towie', 'rmse'))})",
+        f"A's MAE was {err(chosen)} at 24 h and {err(chosen, '168')} at\n  168 h, the fitted curve's "
+        f"{one(err('nwp_fitted', h) for h in ('24', '168'))} at both",
+        f"Without it, A's day-ahead MAE was\n  {err('A_no_history')}. A with history beats A without by "
+        f"{with_ci(skill(vs_history))} at 24 h\n  and ties at 168 h ({tie(skill(vs_history, '168'))})",
+        f"had a day-ahead MAE of\n  {err('A_app')} against {err('nwp_library')} for the weather through the "
+        f"library curve: a skill of\n  {with_ci(skill('A_app vs nwp_library'))} in the farm average",
+        f"it ties ({tie(skill('A_app vs nwp_library', farm='hill_of_towie'))})",
+        f"Kelmarsh ({et.signed(skill('A_app vs nwp_library', farm='kelmarsh')['skill'])}) and Penmanshiel "
+        f"({et.signed(skill('A_app vs nwp_library', farm='penmanshiel')['skill'])})",
+        f"{100 * cal[18]:.1f}% of the measured hours lay at or below A's 95% quantile and {100 * cal[14]:.1f}% at "
+        f"or below its 75% quantile",
+        f"{100 * cal[4]:.1f}% lay at or below its 25% quantile and {100 * cal[9]:.1f}% at or below its median",
+        f"{width['7']:.1f}% against {width['1']:.1f}% of rated power",
+        f"A's day-ahead MAE there was\n  {hot[chosen]['Q1']['mae']:.1f}% and its median was "
+        f"{-hot[chosen]['Q1']['mean_error']:.1f} percentage points too high on average; in the\n  other quarters "
+        f"{min(q['mae'] for q in others):.1f}% to {max(q['mae'] for q in others):.1f}%, within "
+        f"{max(abs(q['mean_error']) for q in others):.1f} points",
+        f"({hot['nwp_fitted']['Q1']['mae']:.1f}% and {-hot['nwp_fitted']['Q1']['mean_error']:.1f} points too high "
+        f"in that quarter)",
+        f"A without history was {-hot['A_no_history']['Q1']['mean_error']:.1f} points too high",
+        f"trained on {a['train_rows']:,} (window, hour) rows",
+        f"{chosen} was chosen: its farm-averaged\nday-ahead MAE was "
+        + ", against ".join(f"{a['choice']['mae_24h_farm_average_pct_rated'][c]:.2f}%" + ("" if c == chosen else
+                                                                                         f" for {c}")
+                            for c in [chosen, *(c for c in a["configs"] if c != chosen)][:2])
+        + f" and {a['choice']['mae_24h_farm_average_pct_rated'][list(a['configs'])[-1]]:.2f}% for "
+          f"{list(a['configs'])[-1]}",
+        f"changed {100 * (clip['quantiles_below_0'] + clip['quantiles_above_rated']):.1f}% of the chosen "
+        f"configuration's",
+        f"differs from the analysis by {span([h['1']['mean_abs_diff'] for h in hub], lambda x: f'{x:.1f}')} m/s on "
+        f"day 1 and {span([h['7']['mean_abs_diff'] for h in hub], lambda x: f'{x:.1f}')} m/s on day 7",
+        f"falls to\n{span([h['7']['correlation'] for h in hub], lambda x: f'{x:.2f}')}",
+        f"configuration {chosen}",
+    )]
+
+
+def one(values):
+    """The value that all *values* share."""
+    (value,) = set(values)
+    return value
 
 
 # ---------------------------------------------------------------------------

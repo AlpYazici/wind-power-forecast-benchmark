@@ -65,11 +65,11 @@ def calibration_table() -> str:
     a = chosen()
     cal = load("scores_validation.json")["calibration"][a]["farm_average"]
     width = load("design_a.json")["band_width_5_95_pct_rated_by_lead_day"][a]
-    rows = ["| Lead day | " + " | ".join(f"below {k}" for k in LEVELS) + " | inside 5–95% | 5–95% width |",
-            "|---" * (len(LEVELS) + 3) + "|"]
+    rows = ["| Lead day | " + " | ".join(f"at or below {k}" for k in LEVELS) + " | 5–95% width |",
+            "|---" * (len(LEVELS) + 2) + "|"]
     for day, shares in cal.items():
         rows.append(f"| {day} | " + " | ".join(f"{100 * shares[i]:.1f}%" for i in LEVELS.values())
-                    + f" | {100 * (shares[18] - shares[0]):.1f}% | {width[day]:.1f}% |")
+                    + f" | {width[day]:.1f}% |")
     return "\n".join(rows)
 
 
