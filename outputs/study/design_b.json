@@ -679,5 +679,25 @@
     "seconds": 1524
    }
   }
+ },
+ "predict_confirmation_dense": {
+  "command": "python scripts/study_design_b.py --predict confirmation_dense",
+  "git_commit": "e649a9427a3b9b58deb7adff905637ffaaf6140f",
+  "git_dirty": false,
+  "inputs_md5": {
+   "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360",
+   "models/study/B/B2.pt": "84cef614b8e5a3a74f3cd0943b74a96a"
+  },
+  "outputs_md5": {
+   "data/study/processed/predictions/B/confirmation_dense.parquet": "7365d5d266934c2822df479119ba1182"
+  },
+  "torch": "2.15.0",
+  "wall_time_seconds": 1207,
+  "runs": {
+   "B": {
+    "n_windows": 5804,
+    "seconds": 1207
+   }
+  }
  }
 }
