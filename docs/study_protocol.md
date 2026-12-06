@@ -368,3 +368,57 @@ put this outside the protocol.
   measurements; that fold is not a clean case of a site without
   measurements. Penmanshiel's Senvion MM82 has only a generic placeholder
   curve.
+
+### 6 December 2026: decisions made while building the shared code and design A
+
+Made after design A was trained and validated and before anything was scored
+on 2024 or 2025. None draws on a 2024 or 2025 score.
+
+**1. Published WindFM is rerun, not reused.** The stored Kelmarsh and
+Penmanshiel 2024 results hold each window's error sums, not the quantiles
+the probabilistic score needs. `scripts/study_published_windfm.py` reruns the
+published model on every 2024 test window and every 2025 confirmation window
+(seed 0, 50 samples, temperature 1, top-p 1) and stores 19 quantiles per
+hour. For Kelmarsh and Penmanshiel it reads the tables `evaluate.py` read, and
+it stops unless each window's absolute-error sum equals the stored one within
+1e-9 MW; the largest difference was 3e-14 MW
+([`published_windfm.json`](../outputs/study/published_windfm.json)). The
+study's hourly table cannot be used for them: its hour of 00:00 on 1 January
+2024 pools the 10-minute records of the 2023 and 2024 files, and the stored
+windows saw one file.
+
+**2. Climatology and the blend match the stored 2024 numbers to within
+0.0004 percentage points, not exactly.** `study_score.py --check_stored`
+([`scorer_check.json`](../outputs/study/scorer_check.json)) re-derives the
+stored MAE and RMSE of persistence, the forecast through the library curve
+and the climatological median, and the stored skill interval, to within
+1e-13 percentage points. Climatology and the blend differ by up to 3.7e-4
+(Kelmarsh) and 7.3e-5 (Penmanshiel) percentage points, because of the same
+pooled hour, which ends their 2023 reference period. They are kept as the
+study builds them.
+
+**3. The dense grids as built.** Every dense origin has the 12 UTC run of the
+day before, so no earlier run was needed: 286 runs per farm in 2024 and 349
+at Hill of Towie in 2025. Complete windows: 5,397 at Hill of Towie, 1,175 at
+Kelmarsh and 1,061 at Penmanshiel in 2024, and 5,804 at Hill of Towie in 2025.
+The window index was rebuilt to add them after design A was trained; its
+other 75,303 rows are unchanged (compared row by row), so the index MD5 that
+A's report and frozen configuration record is that of the earlier file.
+
+**4. What design A is.** Fixed in `scripts/study_design_a.py` before its first
+validation score: the inputs of the design table as the script reads them;
+one scikit-learn `HistGradientBoostingRegressor` (version 1.9.1) per quantile
+level; crossing quantiles sorted, then clipped to [0, rated]; 4,000,000 of
+the 10.9 million training (window, hour) rows drawn with seed 0, since each
+measured hour is the target of up to seven overlapping training windows; three
+configurations. Two more models use the chosen configuration: A without the
+measured history (last power, mean power of the last 24 h and recent forecast
+bias), which shows what the history adds, and the app-eligible variant of
+amendment 4. All three are frozen together in `outputs/study/frozen/A.json`
+and all three are scored on the test and confirmation windows; A without
+history and the app variant are secondary.
+
+**5. The app test and the recalibration as code.** `study_score.py
+--first_origin 2024-03-24T12:00` scores the windows of amendment 4. The
+rolling recalibration of amendment 3 is `src/study/recalibration.py`,
+written and tested before any test score.
