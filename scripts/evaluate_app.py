@@ -66,7 +66,7 @@ for p in (PROJECT_ROOT / "scripts", PROJECT_ROOT):
         sys.path.insert(0, str(p))
 
 import evaluate as ev  # noqa: E402  (also puts WindFM/ on sys.path)
-from src.api import weather  # noqa: E402
+from src.weather import open_meteo as weather  # noqa: E402
 from src.data.turbine_db import get_turbine  # noqa: E402
 from src.evaluation.baselines import climatology_crps, reference_statistics  # noqa: E402
 from src.evaluation.metrics import (  # noqa: E402

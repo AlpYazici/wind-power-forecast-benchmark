@@ -10,7 +10,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from src.api.weather import (
+from src.weather.open_meteo import (
     air_density,
     wind_shear_exponent,
     extrapolate_wind,

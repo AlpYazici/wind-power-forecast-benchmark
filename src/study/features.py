@@ -29,7 +29,7 @@ from functools import cache
 import numpy as np
 import pandas as pd
 
-from src.api import weather
+from src.weather import open_meteo as weather
 from src.data import study
 from src.data.turbine_db import get_turbine
 from src.pipeline.synthetic_power import generate_synthetic_power

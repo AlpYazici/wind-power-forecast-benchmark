@@ -47,7 +47,7 @@ for p in (PROJECT_ROOT / "scripts", PROJECT_ROOT):
         sys.path.insert(0, str(p))
 
 import evaluate_nwp  # noqa: E402
-from src.api import weather  # noqa: E402
+from src.weather import open_meteo as weather  # noqa: E402
 from src.data import study  # noqa: E402
 
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"

@@ -468,7 +468,7 @@ windsight/
 │   ├── data/study.py             # The study's files, farms, splits, origin rule, data paths and provenance records
 │   ├── data/*_loader.py, scada.py  # SCADA loaders (Hill of Towie, Kelmarsh and Penmanshiel, La Haute Borne), 10-minute records to hours
 │   ├── data/turbine_db.py        # Turbine specs and power-curve lookup
-│   ├── api/weather.py            # Open-Meteo answers to hub-height wind, direction, air density (the package name dates from the app)
+│   ├── weather/open_meteo.py     # Open-Meteo answers to hub-height wind, direction, air density
 │   ├── evaluation/               # Metrics, block bootstrap, naive baselines
 │   ├── models/windfm_wrapper.py  # Loading and sampling the published WindFM, device choice
 │   └── pipeline/                 # The former app's forecast steps (scored by evaluate_app.py), wind through a power curve

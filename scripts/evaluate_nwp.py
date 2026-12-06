@@ -75,7 +75,7 @@ import evaluate as ev  # noqa: E402
 import evaluate_app as ea  # noqa: E402
 import evaluation_tables as et  # noqa: E402
 import fit_power_curve as fpc  # noqa: E402
-from src.api import weather  # noqa: E402
+from src.weather import open_meteo as weather  # noqa: E402
 from src.data.turbine_db import get_turbine  # noqa: E402
 from src.evaluation.baselines import reference_statistics  # noqa: E402
 from src.pipeline.predictor import FORECAST_HOURS  # noqa: E402
