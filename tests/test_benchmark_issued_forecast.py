@@ -272,7 +272,7 @@ class TestScore:
             assert set(results[h]["skill"]) == {"windfm", "nwp_library", "nwp_empirical"}
             assert set(results[h]["skill"]["nwp_library"]) == {"persistence", "blend"}
 
-    def test_app_pipeline_is_added_when_given(self):
+    def test_weather_history_is_added_when_given(self):
         df, ref_df = _tables()
         measured = _measured(df, ref_df)
         *_, (results, records) = _score(measured, _app(measured))
