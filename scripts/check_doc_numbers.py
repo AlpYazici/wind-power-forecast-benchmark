@@ -824,7 +824,78 @@ def study_claims() -> list[tuple[str, str]]:
         f"day 1 and {span([h['7']['mean_abs_diff'] for h in hub], lambda x: f'{x:.1f}')} m/s on day 7",
         f"falls to\n{span([h['7']['correlation'] for h in hub], lambda x: f'{x:.2f}')}",
         f"configuration {chosen}",
+    )] + design_b_claims()
+
+
+def design_b_claims() -> list[tuple[str, str]]:
+    """(file, passage) pairs of docs/study.md about design B, rendered from outputs/study/."""
+    S = "docs/study.md"
+    scores, d, sampler = stt.load("scores_validation.json"), stt.load("design_b.json"), stt.load("design_b_sampler.json")
+    frozen = stt.load("frozen/B.json")
+    e, sk = scores["errors_pct_rated"], scores["skill"]
+    a, b = stt.chosen(), stt.chosen_b()
+    cal = scores["calibration"][b]["farm_average"]
+    width = d["validate"]["band_width_5_95_pct_rated_by_lead_day"][b]
+    hot = d["validate"]["curtailment_hill_of_towie_2023"]
+    hot_a = stt.load("design_a.json")["curtailment_hill_of_towie_2023"][a]
+    mae = d["validate"]["choice"]["mae_24h_farm_average_pct_rated"]
+    exact, dist = sampler["same_stream"], sampler["distribution"]
+    first = frozen["app_first_origin"]
+
+    def err(m, h="24", metric="mae"):
+        return f"{e[metric][h][m]['farm_average']:.1f}%"
+
+    def skill(pair, h="24", farm="farm_average", metric="mae"):
+        return sk[pair][metric][h][farm]
+
+    def tie(c):
+        return f"{et.signed(c['skill'])}, {et.signed(c['ci95'][0])} to {et.signed(c['ci95'][1])}"
+
+    curve, vs_a, pub = f"{b} vs nwp_fitted", f"{b} vs {a}", f"{b} vs published_windfm"
+    others = sorted((c for c in mae if c != b), key=mae.get)
+    return [(S, p) for p in (
+        f"B's day-ahead MAE was {err(b)} of rated power\n  (farm average), against {err('nwp_fitted')} for the "
+        f"weather through the fitted curve and\n  {err(a)} for A: a tie with the curve ({tie(skill(curve))}) and a "
+        f"loss\n  to A ({tie(skill(vs_a))})",
+        f"At Kelmarsh it lost to the curve\n  ({et.signed(skill(curve, farm='kelmarsh')['skill'])})",
+        f"Its probabilistic score, {err(b, metric='prob')}, beat the curve's\n  {err('nwp_fitted', metric='prob')} "
+        f"but not A's {err(a, metric='prob')}",
+        f"from {err(b)} at 24 h to {err(b, '168')} at\n  168 h",
+        f"At 168 h B loses to the curve\n  ({tie(skill(curve, '168'))})",
+        f"The untouched published WindFM had a\n  day-ahead MAE of {err('published_windfm')} on these windows; B beats "
+        f"it by\n  {et.signed(skill(pub)['skill'])} ({et.signed(skill(pub)['ci95'][0])} to "
+        f"{et.signed(skill(pub)['ci95'][1])})",
+        f"B's day-ahead MAE rose to {err('B_shuffled_forecast')}, worse than\n  climatology's {err('climatology')}",
+        f"On day 1, {100 * cal['1'][18]:.1f}% of the measured\n  hours lay at or below B's 95% quantile and "
+        f"{100 * cal['1'][14]:.1f}% at or below its 75%\n  quantile; on day 7, {100 * cal['7'][18]:.1f}% and "
+        f"{100 * cal['7'][14]:.1f}%",
+        f"Its 5–95% band widened from {width['1']:.1f}% to\n  {width['7']:.1f}% of rated power",
+        f"B's day-ahead MAE there\n  was {hot[b]['Q1']['mae']:.1f}%, above A's {hot_a['Q1']['mae']:.1f}%, but its "
+        f"median was on average\n  {hot[b]['Q1']['mean_error']:.1f} points too low",
+        f"In the third and fourth quarters its median was {hot[b]['Q3']['mean_error']:.1f} and\n  "
+        f"{hot[b]['Q4']['mean_error']:.1f} points too low",
+        f"had a\n  day-ahead MAE of {err('B_app')} against {err('nwp_library')} for the weather through the "
+        f"library\n  curve: it loses ({tie(skill('B_app vs nwp_library'))})",
+        f"Its probabilistic score,\n  {err('B_app', metric='prob')}, beats the library curve's "
+        f"{err('nwp_library', metric='prob')}",
+        f"It loses to A's app-eligible\n  variant ({tie(skill('B_app vs A_app'))})",
+        f"{b} was chosen: its farm-averaged day-ahead MAE was\n{mae[b]:.2f}%, against {mae[others[0]]:.2f}% for "
+        f"{others[0]} and {mae[others[1]]:.2f}% for {others[1]}",
+        f"It took {sampler['seconds_per_window_by_windows_per_batch']['32']:.2f} s per window on MPS, against\n"
+        f"{sampler['published_sampler_seconds_per_window']:.0f} s for the published code",
+        f"reproduced the stored published-WindFM quantiles of\n{exact['windows_with_max_abs_diff_below_1e-4_mw']} of "
+        f"{exact['n_windows']} test windows",
+        f"mean rank {dist['mean_rank']:.1f}, against\n{dist['expected_mean_rank']:.1f} expected",
+        f"samples {frozen['sampling']['windows_per_batch']} windows at once",
+        f"from {pd_day_month(first)} on",
     )]
+
+
+def pd_day_month(stamp: str) -> str:
+    """'24 March 2024 12:00 UTC' of a timestamp string."""
+    from datetime import datetime
+    t = datetime.fromisoformat(stamp)
+    return f"{t.day} {t:%B %Y %H:%M} UTC"
 
 
 def one(values):

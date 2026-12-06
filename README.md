@@ -582,9 +582,17 @@ for s in test confirmation test_dense confirmation_dense; do
     python scripts/study_design_a.py --predict $s         # the frozen models' predictions (not scored)
 done
 python scripts/study_published_windfm.py --device mps    # published WindFM on the test and confirmation windows (about 2 h)
+python scripts/study_design_b.py --check_sampler         # design B's cached sampler against the published one (about 6 min on MPS)
+python scripts/study_design_b.py --train                 # design B: B1-B3 fine-tuned from the published weights (about 1 h on MPS)
+python scripts/study_design_b.py --validate              # 2023 validation, choice, untouched and shuffled-forecast runs (about 3 h)
+python scripts/study_design_b.py --app                   # the app-eligible variant, leave one farm out (about 1.5 h)
+python scripts/study_design_b.py --freeze                # outputs/study/frozen/B.json; committing it freezes B
+for s in test confirmation test_dense confirmation_dense; do
+    python scripts/study_design_b.py --predict $s         # the frozen models' predictions (not scored; about 1.3 h in all)
+done
 python scripts/study_score.py --split validation \
-    --methods persistence,climatology,climatological_distribution,blend,nwp_library,nwp_fitted,A1,A2,A3,A_no_history,A_app \
-    --skill A1:nwp_fitted,A2:nwp_fitted,A3:nwp_fitted,A2:A_no_history,A_app:nwp_library \
+    --methods persistence,climatology,climatological_distribution,blend,nwp_library,nwp_fitted,A1,A2,A3,A_no_history,A_app,published_windfm,B1,B2,B3,B_shuffled_forecast,B_app \
+    --skill A1:nwp_fitted,A2:nwp_fitted,A3:nwp_fitted,A2:A_no_history,A_app:nwp_library,B2:nwp_fitted,B2:published_windfm,B2:A2,B2:B_shuffled_forecast,B_app:nwp_library,B_app:A_app \
     --out outputs/study/scores_validation.json
 python scripts/study_score.py --check_stored --out outputs/study/scorer_check.json
 python scripts/study_tables.py                           # the tables of docs/study.md
@@ -594,7 +602,8 @@ python scripts/check_doc_numbers.py                      # every number of docs/
 Predictions are stored per method and split under
 `data/study/processed/predictions/` (19 quantiles per window and hour) and
 models under `models/study/`, both git-ignored; their MD5s are in the JSON
-files under `outputs/study/`. Every script uses seed 0.
+files under `outputs/study/`. Every script uses seed 0. The design B steps
+use MPS (`--device`; one MPS process at a time).
 
 ## Project structure
 
@@ -613,7 +622,8 @@ windsight/
 │   ├── models/windfm_wrapper.py  # WindFM inference wrapper, device choice
 │   ├── pipeline/predictor.py # End-to-end forecast pipeline
 │   ├── evaluation/           # Metrics, block bootstrap, naive baselines
-│   └── study/                # Study inputs with leakage guards, baselines, prediction store, recalibration
+│   └── study/                # Study inputs with leakage guards, baselines, prediction store, recalibration,
+│                             # design B's WindFM with a forecast input and its cached sampler
 ├── scripts/evaluate.py       # WindFM on measured history vs naive baselines
 ├── scripts/evaluate_app.py   # Backtest of the app's weather-driven pipeline
 ├── scripts/evaluate_nwp.py   # Issued weather forecast through the power curve, on the same windows
@@ -633,6 +643,7 @@ windsight/
 ├── scripts/check_study_data.py # Power and direction against the analysed weather
 ├── scripts/study_baselines.py  # The study's baselines into the prediction store
 ├── scripts/study_design_a.py   # Design A: training, choice, freeze, predictions
+├── scripts/study_design_b.py   # Design B: sampler check, fine-tuning, choice, freeze, predictions
 ├── scripts/study_published_windfm.py # Published WindFM on the study's test and confirmation windows
 ├── scripts/study_score.py      # The study's scorer: errors, skill, block bootstrap, calibration
 ├── scripts/study_tables.py     # Tables of docs/study.md from outputs/study/
