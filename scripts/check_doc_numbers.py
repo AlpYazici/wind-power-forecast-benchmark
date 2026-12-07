@@ -72,6 +72,23 @@ def j(path: str) -> dict:
     return json.loads((PROJECT_ROOT / "outputs" / "benchmark" / path).read_text())
 
 
+@cache
+def _paper_numbers():
+    """paper/make_numbers.py and its special keys: the paper's numbers, computed from the same records."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("make_numbers", PROJECT_ROOT / "paper" / "make_numbers.py")
+    mn = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mn)
+    return mn, {**mn.special(), **mn.posthoc(), **mn.posthoc_checks(), **mn.supplementary()}
+
+
+def P(key: str) -> str:
+    """The paper's number for *key* (paper/make_numbers.py), written as the docs write numbers:
+    "+0.49" for "$+0.49$", "−0.07" for "$-0.07$", "9.08%" for "9.08\\%"."""
+    mn, specials = _paper_numbers()
+    return re.sub(r"-(?=\d)", "−", mn.resolve(key, specials).replace("$", "").replace("\\%", "%"))
+
+
 def measured(farm: str, seed: int = 0) -> dict:
     """benchmark_measured_history.py results by horizon."""
     return j(pe.FILES[seed][farm]["measured"].removeprefix("outputs/benchmark/"))["results"][farm]
@@ -272,6 +289,7 @@ SETTINGS = [
     r"\b(?:14|28|42)-(?:day\b|,| and)|\b(?:14|28|42) days\b",   # bootstrap block lengths
     r"\b2,000 (?:bootstrap )?resamples\b",
     r"\b(?:30|50)[- ]samples?\b|\b30 sampled\b",                 # samples drawn per window
+    r"\b20 samples\b|\btemperature 0\.[69]\b|\btop-p 0\.9\b",        # the WindFM paper's point-forecast settings
     r"\btemperature 1\b|\btop-p 1\b|\bseeds 0 and 1\b|\b[Ss]eeds? [01]\b|\bseed-1\b",
     r"\b95% (?:CI|block-bootstrap|interval|intervals)\b|\b95%(?=,)",
     r"\b5–95%|\b25–75%|\b5th–95th|\b25th–75th|\b5th to 95th\b|\b90% band\b",  # band names
@@ -781,8 +799,8 @@ def study_claims() -> list[tuple[str, str]]:
         f"{one(err('nwp_fitted', h) for h in ('24', '168'))} at both",
         f"Without it, A's day-ahead MAE was\n  {err('A_no_history')}. A with history beats A without by "
         f"{with_ci(skill(vs_history))} at 24 h\n  and ties at 168 h ({tie(skill(vs_history, '168'))})",
-        f"had a day-ahead MAE of\n  {err('A_app')} against {err('nwp_library')} for the weather through the "
-        f"library curve: a skill of\n  {with_ci(skill('A_app vs nwp_library'))} in the farm average",
+        f"had a day-ahead MAE of\n  {err('A_app')} against {err('nwp_library')} for the library power "
+        f"curve: a skill of\n  {with_ci(skill('A_app vs nwp_library'))} in the farm average",
         f"it ties ({tie(skill('A_app vs nwp_library', farm='hill_of_towie'))})",
         f"Kelmarsh ({et.signed(skill('A_app vs nwp_library', farm='kelmarsh')['skill'])}) and Penmanshiel "
         f"({et.signed(skill('A_app vs nwp_library', farm='penmanshiel')['skill'])})",
@@ -841,7 +859,7 @@ def design_b_claims() -> list[tuple[str, str]]:
     others = sorted((c for c in mae if c != b), key=mae.get)
     return [(S, p) for p in (
         f"B's day-ahead MAE was {err(b)} of rated power\n  (farm average), against {err('nwp_fitted')} for the "
-        f"weather through the fitted curve and\n  {err(a)} for A: a tie with the curve ({tie(skill(curve))}) and a "
+        f"fitted power curve and\n  {err(a)} for A: a tie with the curve ({tie(skill(curve))}) and a "
         f"loss\n  to A ({tie(skill(vs_a))})",
         f"At Kelmarsh it lost to the curve\n  ({et.signed(skill(curve, farm='kelmarsh')['skill'])})",
         f"Its probabilistic score, {err(b, metric='prob')}, beat the curve's\n  {err('nwp_fitted', metric='prob')} "
@@ -860,8 +878,8 @@ def design_b_claims() -> list[tuple[str, str]]:
         f"median was on average\n  {hot[b]['Q1']['mean_error']:.1f} points too low",
         f"In the third and fourth quarters its median was {hot[b]['Q3']['mean_error']:.1f} and\n  "
         f"{hot[b]['Q4']['mean_error']:.1f} points too low",
-        f"had a\n  day-ahead MAE of {err('B_app')} against {err('nwp_library')} for the weather through the "
-        f"library\n  curve: it loses ({tie(skill('B_app vs nwp_library'))})",
+        f"had a\n  day-ahead MAE of {err('B_app')} against {err('nwp_library')} for the library power "
+        f"curve: it loses ({tie(skill('B_app vs nwp_library'))})",
         f"Its probabilistic score,\n  {err('B_app', metric='prob')}, beats the library curve's "
         f"{err('nwp_library', metric='prob')}",
         f"It loses to A's variant\n  for an unseen farm ({tie(skill('B_app vs A_app'))})",
@@ -906,8 +924,8 @@ def design_c_claims() -> list[tuple[str, str]]:
     curve, vs_a, b_c = f"{c} vs nwp_fitted", f"{c} vs {a}", f"{b} vs {c}"
     hist = skill(f"{c} vs C_shuffled_history")
     return [(S, p) for p in (
-        f"C's day-ahead MAE was {err(c)} of rated\n  power (farm average), against {err('nwp_fitted')} for the weather "
-        f"through the fitted\n  curve and {err(a)} for A: it beats the curve ({tie(skill(curve))}) and\n  loses to A "
+        f"C's day-ahead MAE was {err(c)} of rated\n  power (farm average), against {err('nwp_fitted')} for the fitted "
+        f"power curve and {err(a)} for A: it beats the curve ({tie(skill(curve))}) and\n  loses to A "
         f"({tie(skill(vs_a))})",
         f"By farm it loses to A at Penmanshiel\n  ({sign(vs_a, 'penmanshiel')}) and ties at Hill of Towie "
         f"({sign(vs_a, 'hill_of_towie')}) and Kelmarsh ({sign(vs_a, 'kelmarsh')})",
@@ -929,7 +947,7 @@ def design_c_claims() -> list[tuple[str, str]]:
         f"median was on\n  average {-hot[c]['Q1']['mean_error']:.1f} points too high, against A's "
         f"{-hot[a]['Q1']['mean_error']:.1f}. Given the history of another\n  window it was "
         f"{-hot['C_shuffled_history']['Q1']['mean_error']:.1f} points too high",
-        f"had a day-ahead MAE of\n  {err('C_app')} against {err('nwp_library')} for the weather through the library "
+        f"had a day-ahead MAE of\n  {err('C_app')} against {err('nwp_library')} for the library power "
         f"curve: a tie\n  ({tie(skill('C_app vs nwp_library'))})",
         f"It beats the library curve at Kelmarsh\n  ({sign('C_app vs nwp_library', 'kelmarsh')}) and Penmanshiel "
         f"({sign('C_app vs nwp_library', 'penmanshiel')}) and loses at Hill of Towie "
@@ -1052,24 +1070,28 @@ def test_claims() -> list[tuple[str, str]]:
                for f in NEW_FARMS)
     primary = (f"the {n(t)} windows of 2024 that have an issued run ({t['n_windows']['hill_of_towie']} at Hill of "
                f"Towie, {t['n_windows']['kelmarsh']} at Kelmarsh, {t['n_windows']['penmanshiel']} at Penmanshiel)")
-    headline = (f"B's 24 h MAE skill against A is {et.signed(b1['skill'])} (97.5% interval {et.signed(b1['ci975'][0])} "
-                f"to {et.signed(b1['ci975'][1])}) and C's {et.signed(c1['skill'])} ({et.signed(c1['ci975'][0])} to "
+    headline = (f"The fine-tuned WindFM's 24 h MAE skill against gradient boosting is {et.signed(b1['skill'])} "
+                f"(97.5% interval {et.signed(b1['ci975'][0])} to {et.signed(b1['ci975'][1])}) and the small "
+                f"transformer's {et.signed(c1['skill'])} ({et.signed(c1['ci975'][0])} to "
                 f"{et.signed(c1['ci975'][1])})")
     a_curve = sk(t, "A vs nwp_fitted")
     conf_24 = conf["errors_pct_rated"]["mae"]["24"]
     a_first = min(conf_24, key=lambda m: conf_24[m]["farm_average"]) == "A"
+    dense_first = all(min(e, key=lambda m: e[m]["farm_average"]) == "A"
+                      for e in (r["errors_pct_rated"]["mae"]["24"] for r in (dense, cdense)))
     return [(S, p) for p in (
         primary,
         f"the confirmation set is Hill of Towie's {n(conf)} windows of 2025",
-        f"A had the lowest day-ahead MAE in the farm average, {err(t, 'A')}, against {err(t, 'C')} for C, "
-        f"{err(t, 'B')} for B and {err(t, 'nwp_fitted')} for the weather through the fitted curve",
+        f"had the lowest day-ahead MAE in the farm average, {err(t, 'A')}, against "
+        f"{err(t, 'C')} for the small transformer, {err(t, 'B')} for the fine-tuned WindFM and "
+        f"{err(t, 'nwp_fitted')} for the fitted power curve",
         f"Its 24 h MAE skill against A is {et.signed(b1['skill'])}, with a 97.5% interval of "
         f"{et.signed(b1['ci975'][0])} to {et.signed(b1['ci975'][1])}, {below['B']}",
         f"Its 24 h MAE skill against A is {et.signed(c1['skill'])}, with a 97.5% interval of "
         f"{et.signed(c1['ci975'][0])} to {et.signed(c1['ci975'][1])}, {below['C']}",
         f"A beats the fitted curve on the 24 h MAE by {ci(a_curve)}",
         f"The method the protocol's question picks is {t['question_rule']['chosen']}",
-        f"A beats the weather through the fitted curve {every(t, 'A vs nwp_fitted', 'beats', ('mae', 'prob'))}, on "
+        f"A beats the fitted power curve {every(t, 'A vs nwp_fitted', 'beats', ('mae', 'prob'))}, on "
         f"the MAE ({et.signed(a_curve['skill'])} at 24 h, {et.signed(sk(t, 'A vs nwp_fitted', '168')['skill'])} at "
         f"168 h; 95% intervals {et.signed(a_curve['ci95'][0])} to {et.signed(a_curve['ci95'][1])} and "
         f"{et.signed(sk(t, 'A vs nwp_fitted', '168')['ci95'][0])} to "
@@ -1133,8 +1155,8 @@ def test_claims() -> list[tuple[str, str]]:
         f"{where(app_dense, 'B_app vs nwp_library', 'loses')}",
         f"A's day-ahead MAE there was {err(t, 'A', farm='hill_of_towie')} against {err(t, 'A', farm='kelmarsh')} at "
         f"Kelmarsh and {err(t, 'A', farm='penmanshiel')} at Penmanshiel",
-        f"B ({err(t, 'B', farm='hill_of_towie')}) and C ({err(t, 'C', farm='hill_of_towie')}) were close to the "
-        f"weather through either curve (fitted {err(t, 'nwp_fitted', farm='hill_of_towie')}, library "
+        f"B ({err(t, 'B', farm='hill_of_towie')}) and C ({err(t, 'C', farm='hill_of_towie')}) were close to "
+        f"either power curve (fitted {err(t, 'nwp_fitted', farm='hill_of_towie')}, library "
         f"{err(t, 'nwp_library', farm='hill_of_towie')})",
         f"On day 1 A's MAE was {day(t, 'A', 1)}% against the fitted curve's {day(t, 'nwp_fitted', 1)}%; on day 4 they "
         f"were level ({day(t, 'A', 4)}% and {day(t, 'nwp_fitted', 4)}%), and on days {run_of(curve_days)} the curve's "
@@ -1147,8 +1169,6 @@ def test_claims() -> list[tuple[str, str]]:
         f"a median {'too high' if lo[0] < 0 else 'NOT too high'}) and {et.signed(hi, 2)}; B's median was too low by "
         f"up to {max(me['B'][:6]):.1f} points on those days and by {me['B'][6]:.1f} on day 7, published WindFM's by up "
         f"to {max(me['published_windfm']):.1f}",
-        f"on lead days {run_of(curve_days)} the fitted curve's error was lower, "
-        f"{'and so was B' if b_days == curve_days else 'NOT B'}'s",
         f"at Hill of Towie the medians of A, C and the fitted curve were {signs['hill_of_towie']} on every lead day, "
         f"by {min(map(abs, by_farm['hill_of_towie'])):.1f} to {max(map(abs, by_farm['hill_of_towie'])):.1f} points; "
         f"at Kelmarsh {signs['kelmarsh']}, by {min(map(abs, by_farm['kelmarsh'])):.1f} to "
@@ -1197,20 +1217,21 @@ def test_claims() -> list[tuple[str, str]]:
             NEW_FARMS.items()) + (" equals" if same else " DIFFERS FROM"),
     )] + [(R, p) for p in (
         f"on the primary test set, {n(t)} forecasts made in 2024",
-        f"gradient boosting (A) had a mean absolute error of {err(t, 'A')} of the turbine's rated power over the "
+        f"gradient boosting had a mean absolute error of {err(t, 'A')} of the turbine's rated power over the "
         f"first 24 h",
-        f"against {err(t, 'C')} for a small transformer (C), {err(t, 'B')} for the fine-tuned WindFM (B) and "
+        f"against {err(t, 'C')} for a small transformer, {err(t, 'B')} for the fine-tuned WindFM and "
         f"{err(t, 'nwp_fitted')} for the weather forecast put through a fitted power curve",
-        f"Gradient boosting {'also came first' if a_first else 'did NOT come first'} on the second-year test set",
+        f"Gradient boosting {'also came first' if a_first else 'did NOT come first'} on the second-year test set "
+        f"(Hill of Towie in 2025) {'and on the daily test sets' if dense_first else 'NOT on the daily test sets'}",
         f"the {n(t)} primary test windows of 2024",
         f"had been scored before on the {sum(c['n_windows'] for c in checked.values())} "
         + " and ".join(FARMS[f] for f in checked) + " windows of 2024",
         headline,
-        f"A beats the weather through the fitted power curve by {et.signed(a_curve['skill'])} (95% interval "
+        f"Gradient boosting beats the fitted power curve by {et.signed(a_curve['skill'])} (95% interval "
         f"{et.signed(a_curve['ci95'][0])} to {et.signed(a_curve['ci95'][1])})",
         f"the result {'held' if cr['held'] else 'did not hold'} at Hill of Towie in 2025 ({et.signed(cr['skill'])}, "
         f"{et.signed(cr['ci95'][0])} to {et.signed(cr['ci95'][1])})",
-        f"only A's variant beats the library curve on a farm it was not trained on "
+        f"only gradient boosting's variant beats the library power curve on a farm it was not trained on "
         f"({tie(sk(app, 'A_app vs nwp_library'))})",
     )] + [(S, headline)] + supplementary_claims()
 
@@ -1235,7 +1256,7 @@ def supplementary_claims() -> list[tuple[str, str]]:
     cross = [t["seeds"]["gaps"][f"{x} vs {y}"]["mae_24"] for x in ("A", "A_nt") for y in ("B", "C")]
     below = "below" if all(not g["overlap"] and g["lower"] in ("A", "A_nt") for g in cross) else "NOT below"
     verdicts = [v for r in runs for per in r["seed_verdicts"].values() for v in per.values()]
-    none = "NOT none" if any(v["n_pairings_met"] for v in verdicts) else "None"
+    none = "NOT no" if any(v["n_pairings_met"] for v in verdicts) else "no"
     first = all(r["ranking"][f"seed {k}"]["lowest_first"][:2] == [f"S_srv_A2_seed{k}", f"S_srv_A2_no_turbine_seed{k}"]
                 for r in runs for k in seeds)
     nt = sorted({f"{at(t, 'A_nt', k):.1f}%" for k in seeds})
@@ -1243,28 +1264,31 @@ def supplementary_claims() -> list[tuple[str, str]]:
     shares = [(at(r, "A_nt", k) - at(r, "A", k)) / (at(r, d, k) - at(r, "A", k))
               for r in (t, c) for d in "BC" for k in seeds]
     bt, bc = mae24(t, "B"), mae24(c, "B")
-    frozen_b = (f"the frozen B's day-ahead MAE, {bt['frozen']:.1f}%, was "
-                f"{'below' if bt['frozen'] < bt['min'] else 'NOT below'} that of each retrained B "
+    frozen_b = (f"original fine-tuned WindFM's day-ahead MAE, {bt['frozen']:.1f}%, was "
+                f"{'below' if bt['frozen'] < bt['min'] else 'NOT below'} that of each retrained one "
                 f"({bt['min']:.1f}% to {bt['max']:.1f}%)")
-    pairings = (f"{none} of the {one(len(v['pairings']) for v in verdicts)} pairings of a B or C seed with an A seed "
-                f"met the success criterion")
+    pairings = (f"{one(len(v['pairings']) for v in verdicts)} pairings per transformer, and again with each one "
+                f"without the turbine; {none} pairing met the success criterion")
     return [(S, p) for p in (
-        f"the day-ahead MAE of a design's seeds spread by {mae24(t, 'A')['spread']:.2f} points for A, "
-        f"{mae24(t, 'B')['spread']:.2f} for B and {mae24(t, 'C')['spread']:.2f} for C, while the seed ranges of A "
-        f"and of A without turbine lay {min(g['gap_between_ranges'] for g in cross):.2f} to "
-        f"{max(g['gap_between_ranges'] for g in cross):.2f} points {below} those of B and C",
+        f"the day-ahead MAE of a method's three seeds spread by {mae24(t, 'A')['spread']:.2f} points for "
+        f"gradient boosting, {mae24(t, 'B')['spread']:.2f} for the fine-tuned WindFM and "
+        f"{mae24(t, 'C')['spread']:.2f} for the small transformer, while the seed ranges of gradient boosting, "
+        f"with and without the turbine, lay {min(g['gap_between_ranges'] for g in cross):.2f} to "
+        f"{max(g['gap_between_ranges'] for g in cross):.2f} points {below} those of both transformers",
         pairings,
-        f"Without the turbine's identity A's day-ahead MAE was {nt} on the primary windows, "
-        f"{'still below' if first else 'NOT below'} B's and C's in every seed; the identity accounts for "
-        f"{100 * min(shares):.0f}% to {100 * max(shares):.0f}% of A's day-ahead lead over B and C on the primary "
-        f"and 2025 windows",
+        f"Without the turbine's identity gradient boosting's day-ahead MAE was {nt} on the primary windows, "
+        f"{'still below' if first else 'NOT below'} both transformers' in every seed; it lost "
+        f"{100 * min(shares):.0f}% to {100 * max(shares):.0f}% of its day-ahead lead over the two transformers on "
+        f"the primary and 2025 windows",
         f"{frozen_b}, {'though not' if bc['frozen'] >= bc['min'] else 'and also'} in 2025",
     )] + [(R, p) for p in (
         pairings,
-        f"A without the turbine's identity (day-ahead MAE {nt}) {'still came' if first else 'NOT'} before B and C "
-        f"in every seed",
+        f"Gradient boosting without the turbine's identity\n  (day-ahead MAE {nt}) "
+        f"{'still came' if first else 'NOT'} before both transformers in every seed",
+        f"without it gradient boosting lost {100 * min(shares):.0f}% to {100 * max(shares):.0f}% of its day-ahead "
+        f"lead over them",
         f"{frozen_b} on the primary windows",
-    )] + rerun_claims()
+    )] + rerun_claims() + posthoc_claims()
 
 
 def rerun_claims() -> list[tuple[str, str]]:
@@ -1315,6 +1339,115 @@ def rerun_claims() -> list[tuple[str, str]]:
         f"by up to {laptop['designs']['B']['test_predictions']['max_abs_diff_mw']:.2f} MW in single forecast values",
     )]
 
+
+
+def ci_of(key: str) -> tuple[float, float]:
+    """The two ends of an interval the paper writes for *key* (P(key) is "lo to hi")."""
+    lo, hi = P(key).replace("−", "-").split(" to ")
+    return float(lo), float(hi)
+
+
+def posthoc_claims() -> list[tuple[str, str]]:
+    """(file, passage) pairs of the checks added after scoring, in the README and docs/study.md, with
+    the numbers the paper gives for them (paper/make_numbers.py, from outputs/study/posthoc/ and the
+    score files). A verdict word turns into NOT... if the interval it rests on no longer supports it."""
+    R = "README.md"
+
+    def zero_in(key):
+        lo, hi = ci_of(key)
+        return lo <= 0 <= hi
+
+    late = (f"Over forecast days 5 to 7 together, gradient boosting's MAE was higher than the fitted power "
+            f"curve's by {P('ld.t.Afit.567')} points on the primary test set (95% interval "
+            f"{P('ld.t.Afit.567:ci')}){'' if not zero_in('ld.t.Afit.567:ci') else ' NOT'}, "
+            f"{'but not' if zero_in('ld.c.Afit.567:ci') else 'NOT but not'} at Hill of Towie in 2025 "
+            f"({P('ld.c.Afit.567')}; {P('ld.c.Afit.567:ci')})")
+    S = "docs/study.md"
+    seeds = stt.load("posthoc/interval_seeds.json")
+    (a72,) = [v for v in seeds["verdicts"] if v["pair"] == "A vs A_no_history" and v["horizon_h"] == 72
+              and v["run"] == "scores_test.json" and v["score"] == "mae" and v["farm"] == "farm_average"]
+    big = seeds["procedure"]["large_run"]["resamples"]
+    val = {k: float(P(k).rstrip("%")) for k in ("c.mae24.fit.hot", "c.mae24.B.hot", "c.mae24.C.hot",
+                                                 "cd.mae24.C.hot", "cd.mae24.fit.hot", "cd.mae24.B.hot")}
+    places = (val["c.mae24.fit.hot"] < val["c.mae24.B.hot"] < val["c.mae24.C.hot"]
+              and val["cd.mae24.C.hot"] < val["cd.mae24.fit.hot"] < val["cd.mae24.B.hot"])
+    study = [(S, p) for p in (
+        f"the second-year test set the fitted power curve ({P('c.mae24.fit.hot')}) "
+        f"{'came before' if places else 'did NOT come before'} the fine-tuned WindFM ({P('c.mae24.B.hot')}) and "
+        f"the small transformer ({P('c.mae24.C.hot')}), but on the daily 2025 set the small transformer "
+        f"({P('cd.mae24.C.hot')}) was ahead of the curve ({P('cd.mae24.fit.hot')}) and the fine-tuned WindFM "
+        f"({P('cd.mae24.B.hot')})",
+        f"over days 5 to 7 together the curve's MAE was "
+        f"{'lower' if ci_of('ld.t.Afit.567:ci')[0] > 0 else 'NOT lower'} in 2024, "
+        f"{'though not' if zero_in('ld.c.Afit.567:ci') else 'NOT though not'} at Hill of Towie in 2025",
+        f"all {P('ws.ovl.kp')} primary windows of Kelmarsh and Penmanshiel are also daily windows, with the same "
+        f"weather run, and at Hill of Towie {P('ws.ovl.hot.t')} of the {P('n.t.hot')} are",
+        f"168 h MAE rose by {P('ws.rise.fit.t.168')} points, {P('ws.share.t.168')} of gradient boosting's rise of "
+        f"{P('ws.rise.A.t.168')} points",
+        f"{P('sh.share.growth.primary')} to {P('sh.share.growth.zero')} of it, if the effect measured on 2023 "
+        f"carries over",
+        f"only {P('oh.same')} of the {P('oh.turbines')} test turbines keep their training hour",
+        f"(standard deviations {P('sh.v.sd.C')} and {P('sh.v.sd.A')} points) and correlated with them at "
+        f"{P('sh.v.corr.CA')}",
+        f"correlated {P('sh.t.C.owner')} with the validation correction of the turbine that had that start hour in "
+        f"training and only {P('sh.t.C.own')} with its own (gradient boosting: {P('sh.t.A.owner')} and "
+        f"{P('sh.t.A.own')})",
+        f"day-ahead MAE rose from {P('sh.mae.stored.C')} to {P('sh.mae.zero.C')} with every forecast starting at "
+        f"00 UTC, as on the daily test sets, and to {P('sh.mae.primary.C')} with each turbine's primary-test hour, "
+        f"while gradient boosting's stayed between {P('sh.mae.A.min')} and {P('sh.mae.A.max')}",
+        f"it adds {P('sh.effect.zero')} to {P('sh.effect.primary')} points to the small transformer's day-ahead gap "
+        f"to gradient boosting: about half of that gap on the test sets ({P('sh.share.gap.zero')} of "
+        f"{P('sh.gap.td')} points on the daily 2024 set, {P('sh.share.gap.primary')} of {P('sh.gap.t')} on the "
+        f"primary set), and {P('sh.share.growth.primary')} to {P('sh.share.growth.zero')} of its growth from "
+        f"validation, where the gap was {P('sh.gap.v')} points",
+        f"skills against it were {P('sh.Cnt.td')} on the daily 2024 set",
+        f"forecast days 5 to 7 together, gradient boosting's MAE was higher than the fitted power curve's by "
+        f"{P('ld.t.Afit.567')} points on the primary test set (95% interval {P('ld.t.Afit.567:ci')}) and by "
+        f"{P('ld.td.Afit.567')} ({P('ld.td.Afit.567:ci')}) on the daily 2024 set, "
+        f"{'but not' if zero_in('ld.c.Afit.567:ci') and zero_in('ld.cd.Afit.567:ci') else 'NOT but not'} at Hill "
+        f"of Towie in 2025 ({P('ld.c.Afit.567')}; {P('ld.c.Afit.567:ci')}) or on the daily 2025 set "
+        f"({P('ld.cd.Afit.567')}; {P('ld.cd.Afit.567:ci')})",
+        f"the fine-tuned WindFM's was {P('ld.t.AB.567')} points ({P('ld.t.AB.567:ci')}) on the primary test set, "
+        f"and its interval {'contained' if all(zero_in(f'ld.{r}.AB.567:ci') for r in ('t', 'td', 'c', 'cd')) else 'did NOT contain'} "
+        f"zero on every set",
+        f"{P('t.rmse24.A-fit.avg')} at 24 h (95% interval {P('t.rmse24.A-fit.avg:ci')}) on the primary test set, an "
+        f"error {P('t.rmse24.A-fit.avg:pct')} lower; over 168 h it "
+        f"{'lost' if ci_of('t.rmse168.A-fit.avg:ci')[1] < 0 else 'did NOT lose'} to the curve "
+        f"({P('t.rmse168.A-fit.avg')}; {P('t.rmse168.A-fit.avg:ci')}; daily 2024 set {P('td.rmse168.A-fit.avg')}), "
+        f"and at Hill of Towie in 2025 it {'tied' if zero_in('c.rmse24.A-fit.hot:ci') else 'did NOT tie'} with it "
+        f"at 24 h ({P('c.rmse24.A-fit.hot')}; {P('c.rmse24.A-fit.hot:ci')})",
+        f"({P('fl.td.used')} of {P('fl.td.all')} in 2024, {P('fl.cd.used')} of {P('fl.cd.all')} in 2025)",
+        f"farm's day-ahead MAE was {P('fl.td.farm.mae24.A')} for gradient boosting, {P('fl.td.farm.mae24.C')} "
+        f"for the small transformer and {P('fl.td.farm.mae24.B')} for the fine-tuned WindFM",
+        f"fell from {P('fl.td.turb.Afit.24')} for single turbines on the same windows to "
+        f"{P('fl.td.farm.Afit.24')} for the farm, and over 168 h it "
+        f"{'tied' if zero_in('fl.td.farm.Afit.168:ci') else 'did NOT tie'} with the curve "
+        f"({P('fl.td.farm.Afit.168')}; {P('fl.td.farm.Afit.168:ci')})",
+        f"within {P('is.nearvalue')} of zero were recomputed with {a72['other_seeds']['n']} "
+        f"other bootstrap seeds: gradient boosting's win over gradient boosting without history at 72 h held in "
+        f"only {P('is.Anh72.same')}, and with {big:,} resamples it is a {a72['resamples_200000']['verdict']}; the "
+        f"small transformer's intervals against gradient boosting on the primary and the daily 2024 windows did not "
+        f"overlap in {P('is.ovl.no')}",
+        f"rose by {P('ws.rise.fit.t.168')} points, {P('ws.share.t.168')} of gradient boosting's rise "
+        f"({P('ws.rise.A.t.168')} points); on the same primary windows the curve's 168 h MAE was "
+        f"{P('ws.curve.t.analysis.168')} fed with the analysis of the forecast hours and "
+        f"{P('ws.curve.t.issued.168')} fed with the issued forecast",
+        f"On {P('tok.n')} validation windows, turning the measured series into WindFM's tokens and back, with no "
+        f"forecasting at all, left an MAE of {P('tok.mae24.avg')} and an RMSE of {P('tok.rmse24.avg')}",
+    )]
+    return study + [(R, p) for p in (
+        f"day-ahead MAE rose from {P('sh.mae.stored.C')} to {P('sh.mae.zero.C')}, while gradient boosting's "
+        f"stayed between {P('sh.mae.A.min')} and {P('sh.mae.A.max')}",
+        f"gradient boosting ({P('sh.share.gap.zero')} of {P('sh.gap.td')} points on the daily 2024 set, "
+        f"{P('sh.share.gap.primary')} of {P('sh.gap.t')} on the primary set)",
+        late,
+        f"{'cannot' if zero_in('ld.t.AB.567:ci') else 'NOT cannot'} be told apart ({P('ld.t.AB.567')}; "
+        f"{P('ld.t.AB.567:ci')})",
+        f"gradient boosting {'lost' if ci_of('t.rmse168.A-fit.avg:ci')[1] < 0 else 'did NOT lose'} to the fitted "
+        f"power curve over 168 h ({P('t.rmse168.A-fit.avg')}; {P('t.rmse168.A-fit.avg:ci')})",
+        f"farm's day-ahead MAE was {P('fl.td.farm.mae24.A')} for gradient boosting, {P('fl.td.farm.mae24.C')} "
+        f"for the small\n  transformer and {P('fl.td.farm.mae24.B')} for the fine-tuned WindFM",
+    )]
 
 def pd_day_month(stamp: str) -> str:
     """'24 March 2024 12:00 UTC' of a timestamp string."""

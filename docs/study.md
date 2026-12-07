@@ -5,20 +5,31 @@
 ([Question](study_protocol.md#question)): "Does a transformer that reads the
 issued forecast and the turbine's measured history (design B or C) have a
 lower day-ahead error than gradient boosting given the same information
-(design A)?" B is WindFM fine-tuned with the forecast, C a small transformer
-trained from scratch, A gradient boosting
-([What is compared](#what-is-compared)).
+(design A)?" Design A is gradient boosting, design B WindFM fine-tuned to
+read the forecast (the fine-tuned WindFM) and design C a small transformer
+trained from scratch ([What is compared](#what-is-compared)). As built, they
+did not get the same information: only gradient boosting is told which
+turbine it forecasts, it reads three summaries of the measured history where
+the transformers read all of it, and only it reads weather from before the
+forecast start. In training, the small transformer could also work out the
+turbine from the hour at which its forecasts started ([Start
+hours](#start-hours), post hoc). The question answered is therefore narrower
+than the one written down.
 
 **The answer: no.** On the primary test set, the 253 windows of 2024 that
 have an issued run (179 at Hill of Towie, 39 at Kelmarsh, 35 at Penmanshiel),
-A had the lowest day-ahead MAE in the farm average, 8.9%, against 10.4% for
-C, 10.7% for B and 10.9% for the weather through the fitted curve. B's 24 h
-MAE skill against A is −0.202 (97.5% interval −0.342 to −0.066) and C's
-−0.163 (−0.226 to −0.112): both intervals lie below 0, so neither transformer
-beats gradient boosting by the pre-specified criterion, and both also lose to
-A at longer horizons and on the probabilistic score. On the second-year test
-set, Hill of Towie in 2025, A again had the lowest day-ahead MAE. The tables
-are under [Test results](#test-results-2024-and-2025).
+gradient boosting had the lowest day-ahead MAE in the farm average, 8.9%,
+against 10.4% for the small transformer, 10.7% for the fine-tuned WindFM and
+10.9% for the fitted power curve. The fine-tuned WindFM's 24 h MAE skill
+against gradient boosting is −0.202 (97.5% interval −0.342 to −0.066) and the
+small transformer's −0.163 (−0.226 to −0.112): both intervals lie below 0, so
+neither transformer beats gradient boosting by the pre-specified criterion,
+and both also lose to it at longer horizons and on the probabilistic score.
+For the small transformer the size of the loss is partly an artefact of the
+start hours (post hoc, [Start hours](#start-hours)). On the second-year test
+set, Hill of Towie in 2025, and on the daily test sets gradient boosting again
+had the lowest day-ahead MAE. The tables are under [Test
+results](#test-results-2024-and-2025).
 <!-- check_doc_numbers: end -->
 
 ## What this does and does not show
@@ -27,64 +38,72 @@ are under [Test results](#test-results-2024-and-2025).
 **What it shows.**
 
 - On these three farms in 2024, given the issued ECMWF forecast, gradient
-  boosting on the forecast and the recent power (A) had a lower error than
-  both transformer designs at every horizon up to 168 h, with errors averaged
-  over every hour up to the horizon, on both scores.
-  B's 24 h MAE skill against A is −0.202 (97.5% interval −0.342 to −0.066)
-  and C's −0.163 (−0.226 to −0.112). Neither beats gradient boosting by the
-  pre-specified criterion; both intervals lie below 0.
-- At Hill of Towie in 2025, a year no method had been scored on, A again had
-  the lowest day-ahead MAE and both transformers lost to it at every horizon
-  on both scores, on the second-year test set and its daily test set, raw and
-  recalibrated. The order of the others changed: on the second-year test
-  set the fitted curve's day-ahead MAE was below B's and C's, where in 2024
-  it had been above both.
-- A beats the weather through either power curve at every horizon. Its lead
-  is largest on the first lead days; on lead days 5 to 7 the fitted curve's
-  error was lower, and so was B's (descriptive, no intervals).
-- WindFM fine-tuned with the forecast (B) is much better than the published
-  WindFM, but no better than a small transformer trained from scratch (C),
-  and no better than the fitted curve on the MAE.
+  boosting had a lower error than both transformers at every horizon up to
+  168 h, with errors averaged over every hour up to the horizon, on the MAE
+  and the probabilistic score. Neither transformer meets the pre-specified
+  criterion; both intervals lie below 0.
+- At Hill of Towie in 2025, a year no method had been scored on, gradient
+  boosting again had the lowest day-ahead MAE and both transformers lost to it
+  at every horizon on both scores, on the second-year test set and its daily
+  test set, raw and recalibrated. The places of the others are not firm: on
+  the second-year test set the fitted power curve (12.7%) came before the
+  fine-tuned WindFM (13.0%) and the small transformer (13.2%), but on the
+  daily 2025 set the small transformer (12.0%) was ahead of the curve (12.3%)
+  and the fine-tuned WindFM (12.7%).
+- On the MAE gradient boosting beats either power curve at every horizon, by
+  less as the horizon grows. By forecast day its lead over the fitted power
+  curve is a short-range one: over days 5 to 7 together the curve's MAE was
+  lower in 2024, though not at Hill of Towie in 2025, and over those days
+  gradient boosting and the fine-tuned WindFM cannot be told apart (post hoc
+  intervals, [Late forecast days](#late-forecast-days-rmse-and-whole-farms)).
+  On the RMSE, which the protocol also names but the planned write-up did not
+  report, gradient boosting lost to the fitted power curve over 168 h (post
+  hoc, same section).
+- The fine-tuned WindFM is much better than the published WindFM, but no
+  better than the small transformer trained from scratch, and no better than
+  the fitted power curve on the MAE.
 - Without the farm's measurements, only gradient boosting's variant beat the
-  library curve at a farm it had not been trained on.
+  library power curve at a farm it had not been trained on. This rests on one
+  clean farm: at Hill of Towie the library curve is a fit to that farm's own
+  SCADA, and at Penmanshiel it is a generic placeholder, so beating it says
+  little; only Kelmarsh, with a published curve, is a clean test ([Other
+  checks](#other-checks)).
+- For whole farms the errors were lower and the order of the three methods
+  the same (post hoc, [Late forecast
+  days](#late-forecast-days-rmse-and-whole-farms)).
 
 **What it does not show.**
 
 - That a transformer cannot beat gradient boosting on this task. One
-  fine-tuned and one from-scratch design were tested, each with at most three
-  configurations, all chosen on 2023 with the analysed weather; no design, A
-  included, was trained on forecast errors.
-- Why B and C lost. They differ from A in more than being transformers
-  (inputs, outputs and training), and from each other in more than
-  pretraining (B samples tokens; C corrects the fitted curve and outputs
-  quantiles). Nothing in the study separates these.
+  fine-tuned and one from-scratch transformer were tested, each with at most
+  three configurations, all chosen on 2023 with the analysed weather; no
+  method was trained on forecast errors, and the methods did not get the same
+  information.
+- Why the transformers lost. They differ from gradient boosting in more than
+  being transformers (inputs, outputs and training), and from each other in
+  more than pretraining (the fine-tuned WindFM samples tokens; the small
+  transformer corrects the fitted curve and outputs quantiles). Part of the
+  small transformer's loss is the start-hour shortcut; nothing in the study
+  separates the rest.
+- How the small transformer would do without that shortcut: it was not
+  retrained with start hours that do not identify the turbine.
+- How the two WindFMs would do with the WindFM paper's own point-forecast
+  settings: both were sampled at temperature 1 and top-p 1 and scored on the
+  median of 50 samples, not the mean of 20 samples at temperature 0.6 and
+  top-p 0.9 that paper uses for the MAE, and over 168 hours, beyond that
+  paper's longest test. Their point errors may be higher than those settings
+  would give, which was not measured.
 - Anything beyond three farms in Great Britain, three turbine models, one
   weather model (ECMWF IFS HRES through Open-Meteo) and the years 2024 and
   2025.
 - That a recalibration cannot help: the one pre-specified rule made the
   forecasts worse; no other rule was tried.
-- Whether the lead-day pattern (A ahead early, the curve and B ahead on the
-  last days) is more than noise: the lead-day figures carry no intervals.
-- How much the result owes to the one trained model of each design and to
-  A's reading the turbine's identity, from the pre-specified models alone:
-  each design was trained once, with one seed, and only A reads the turbine.
-  The post hoc models below bear on both, descriptively.
-
-**Post hoc: seeds and the turbine's identity.** After the scoring, A2, B2 and
-C1 were retrained on another machine with three seeds each, and A2 also
-without the turbine input ([supplementary.md](supplementary.md); descriptive,
-outside the protocol). On the primary windows the day-ahead MAE of a design's
-seeds spread by 0.02 points for A, 0.19 for B and 0.15 for C, while the seed
-ranges of A and of A without turbine lay 1.10 to 1.88 points below those of B
-and C. None of the 9 pairings of a B or C seed with an A seed met the success
-criterion, on any set of windows. Without the turbine's identity A's
-day-ahead MAE was 9.3% on the primary windows, still below B's and C's in
-every seed; the identity accounts for 18% to 33% of A's day-ahead lead over B
-and C on the primary and 2025 windows. Retraining did not reproduce the
-frozen models: on the primary windows the frozen B's day-ahead MAE, 10.7%,
-was below that of each retrained B (10.8% to 11.0%), though not in 2025. C
-with a turbine embedding and training on issued forecasts were planned with
-these models and not run.
+- How much the result owes to the one trained model of each method and to
+  the turbine's identity, from the pre-specified models alone: each was
+  trained once, with one seed, and only gradient boosting is told the turbine,
+  though the small transformer could infer it from the start hour in
+  training, and did. The post hoc models bear on both, descriptively ([Seeds
+  and the turbine's identity](#seeds-and-the-turbines-identity)).
 
 **Sample sizes and the detectable difference.** The primary test set is the
 253 windows of 2024 that have an issued run (179 at Hill of Towie, 39 at
@@ -92,15 +111,21 @@ Kelmarsh, 35 at Penmanshiel), in 21, 16 and 18 blocks of 14 days. As
 [The size of difference the primary test could detect](#the-size-of-difference-the-primary-test-could-detect)
 shows, a true skill of about half an interval's width could end as a tie. The
 farm-averaged verdicts of the success criterion are not ties; many per-farm
-ties may only mean that the data cannot tell. The daily test sets narrow the intervals but are not independent of the
-primary test set.
+ties may only mean that the data cannot tell. The daily test sets narrow the
+intervals but are not independent of the primary test set: all 74 primary
+windows of Kelmarsh and Penmanshiel are also daily windows, with the same
+weather run, and at Hill of Towie 25 of the 179 are (post hoc).
 
 **Validation against test.** With the analysed weather of 2023 the error of
 every method that reads the weather hardly grew with the horizon; with issued
 forecasts its 168 h error was far higher
-([Validation against test](#validation-against-test)). At 24 h the gap was
-small except for C, whose validation lead over the fitted curve became a tie
-on the primary test set and a smaller lead on its daily test set.
+([Validation against test](#validation-against-test)). The fitted power
+curve, which learns nothing, lost most of what gradient boosting lost: its
+168 h MAE rose by 4.7 points, 76% of gradient boosting's rise of 6.2 points
+(post hoc). At 24 h the gap was small except for the small transformer, and
+most of its growth comes from the changed start hours, not from issued
+forecasts: 63% to 83% of it, if the effect measured on 2023 carries over
+(post hoc, [Start hours](#start-hours)).
 
 **The pre-specified threats** ([Known threats](study_protocol.md#known-threats)):
 
@@ -109,7 +134,8 @@ on the primary test set and a smaller lead on its daily test set.
   day 1 to 21.2% on day 7, and A's band, which had been as wide on every lead
   day at validation, was too narrow by day 7, with 67.3% of measured hours at
   or below its 95% quantile on day 7. At 24 h the validation-to-test gap was
-  small except for C. The protocol's answer, the rolling recalibration, made
+  small except for the small transformer, and that mostly through the start
+  hours (post hoc). The protocol's answer, the rolling recalibration, made
   the forecasts worse.
 - *Few test windows* (the second): **as predicted for the per-farm
   comparisons, not for the primary ones.** B against A at Penmanshiel, −0.209
@@ -133,12 +159,155 @@ on the primary test set and a smaller lead on its daily test set.
   in 2025, which no method had been scored on, again puts A ahead of B, C and
   the fitted curve.
 
-**Post hoc material on this page**: the explanation offered for the
-recalibration's effect, the mean error by farm and lead day and its reading
-under the third threat, A's band width at Kelmarsh with the forecast wind
-there, the check of published WindFM against the stored benchmark, and the
-summary of the retrained seeds and of A without the turbine's identity.
-Everything else is on the plan of the one scoring.
+**Post hoc material on this page**: everything marked post hoc, the section
+[Checks added after scoring](#checks-added-after-scoring-post-hoc), the
+explanation offered for the recalibration's effect, the mean error by farm and
+lead day and its reading under the third threat, A's band width at Kelmarsh
+with the forecast wind there, and the check of published WindFM against the
+stored benchmark. Everything else is on the plan of the one scoring.
+<!-- check_doc_numbers: end -->
+
+## Checks added after scoring (post hoc)
+
+None of these checks was in the plan of the one scoring. Each reads stored
+forecasts, score files or the frozen models, writes its own record under
+[`outputs/study/posthoc/`](../outputs/study/posthoc/) (scripts
+`scripts/posthoc_*.py`), and retrains nothing, except the retrained seeds of
+[supplementary.md](supplementary.md). They describe the planned results and
+do not replace them; the paper reports them in its section "Checks added
+after scoring".
+
+<!-- check_doc_numbers: start -->
+### Start hours
+
+Each turbine always starts its forecasts at the same hour of the day. In
+training these hours differ between the turbines of a farm, so a model that is
+not told the turbine can work it out from the time of day; in the test this
+link is mostly broken: every Kelmarsh and Penmanshiel forecast starts at
+00 UTC, and only 2 of the 32 test turbines keep their training hour.
+A method's correction is its median minus the fitted power curve's forecast,
+hours 1–24, averaged over a turbine's windows
+([`start_hour.json`](../outputs/study/posthoc/start_hour.json)).
+
+- On the 2023 validation windows at Hill of Towie, which keep the training
+  hours, the small transformer's corrections varied by turbine as much as
+  gradient boosting's (standard deviations 4.9 and 4.3 points) and correlated
+  with them at +0.99, although only gradient boosting is told the turbine.
+- On the primary test set at Hill of Towie, the small transformer's correction
+  for a turbine correlated +0.89 with the validation correction of the turbine
+  that had that start hour in training and only +0.22 with its own (gradient
+  boosting: +0.21 and +0.93).
+- Run again on the 2023 validation turbines with the analysed weather, the
+  frozen small transformer's day-ahead MAE rose from 9.08% to 9.59% with
+  every forecast starting at 00 UTC, as on the daily test sets, and to 9.80%
+  with each turbine's primary-test hour, while gradient boosting's stayed
+  between 8.78% and 8.82%.
+- If that effect carries over to 2024, which is an assumption, it adds 0.47
+  to 0.72 points to the small transformer's day-ahead gap to gradient
+  boosting: about half of that gap on the test sets (52% of 0.89 points on
+  the daily 2024 set, 49% of 1.46 on the primary set), and 63% to 83% of its
+  growth from validation, where the gap was 0.33 points.
+
+The direction of the result does not rest on it: gradient boosting without
+the turbine, which shows no sign of using the hour, came before the small
+transformer in every seed on every test set (the retrained small
+transformers' skills against it were −0.064 to −0.048 on the daily 2024 set).
+The small transformer was not retrained with start hours that do not
+identify the turbine, so its deficit without the shortcut is not known. The
+fine-tuned WindFM's stored forecasts show no sign of the shortcut.
+
+### Late forecast days, RMSE and whole farms
+
+**Late forecast days**
+([`lead_day.json`](../outputs/study/posthoc/lead_day.json); intervals by the
+study's block bootstrap, not corrected for looking at seven days). Over
+forecast days 5 to 7 together, gradient boosting's MAE was higher than the
+fitted power curve's by +0.49 points on the primary test set (95% interval
++0.12 to +0.87) and by +0.27 (+0.06 to +0.49) on the daily 2024 set, but
+not at Hill of Towie in 2025 (−0.07; −0.53 to +0.32) or on the daily 2025
+set (−0.03; −0.22 to +0.16). Gradient boosting's MAE over those days minus
+the fine-tuned WindFM's was +0.44 points (−0.37 to +1.16) on the primary test
+set, and its interval contained zero on every set: on those days the two cannot
+be told apart.
+
+**RMSE** ([`rmse.json`](../outputs/study/posthoc/rmse.json)). The scoring
+stored the RMSE, which the protocol names, but the planned write-up reported
+only the MAE. On the RMSE gradient boosting's lead over the fitted power
+curve was smaller: +0.082 at 24 h (95% interval +0.030 to +0.145) on the
+primary test set, an error 8% lower; over 168 h it lost to the curve
+(−0.024; −0.036 to −0.012; daily 2024 set −0.019), and at Hill of Towie in
+2025 it tied with it at 24 h (+0.030; −0.007 to +0.083). Gradient boosting's
+point forecast is a median, which the absolute error rewards, while the
+fitted curve gives the mean power at each wind speed, which the squared
+error rewards.
+
+**Whole farms** ([`farm_level.json`](../outputs/study/posthoc/farm_level.json)).
+On the daily test sets, forecasts and measured power can be summed over the
+farm-days on which every turbine has a window (403 of 730 in 2024, 78 of 319
+in 2025). The farm's errors were lower than the turbines', and the order of
+the three methods stayed the same: on the daily 2024 set the farm's
+day-ahead MAE was 8.3% for gradient boosting, 9.0% for the small transformer
+and 9.9% for the fine-tuned WindFM. Gradient boosting's skill against the
+fitted power curve fell from +0.140 for single turbines on the same windows
+to +0.108 for the farm, and over 168 h it tied with the curve (+0.002;
+−0.015 to +0.021).
+
+### Seeds and the turbine's identity
+
+After the scoring, the chosen configuration of each method (A2, B2 and C1 in
+the files) was retrained on another machine with three seeds, and
+gradient boosting's also without the turbine input
+([supplementary.md](supplementary.md); descriptive, outside the protocol). On
+the primary windows the day-ahead MAE of a method's three seeds spread by
+0.02 points for gradient boosting, 0.19 for the fine-tuned WindFM and 0.15
+for the small transformer, while the seed ranges of gradient boosting, with
+and without the turbine, lay 1.10 to 1.88 points below those of both
+transformers. Each retrained transformer was paired with each retrained
+gradient boosting, 9 pairings per transformer, and again with each one
+without the turbine; no pairing met the success criterion, on any set of
+windows. Without the turbine's identity gradient boosting's day-ahead MAE was
+9.3% on the primary windows, still below both transformers' in every seed; it
+lost 18% to 33% of its day-ahead lead over the two transformers on the
+primary and 2025 windows. What the transformers would gain from being given
+the identity was not tested. Retraining did not reproduce the frozen models:
+on the primary windows the original fine-tuned WindFM's day-ahead MAE, 10.7%,
+was below that of each retrained one (10.8% to 11.0%), though not in 2025, so
+the planned result shows it at the favourable end of what its training gives.
+The small transformer with a turbine embedding and training on issued
+forecasts were planned with these models and not run.
+
+### Other checks
+
+- **Verdicts near zero**
+  ([`interval_seeds.json`](../outputs/study/posthoc/interval_seeds.json)).
+  Verdicts resting on an interval end within 0.005 of zero were recomputed with
+  100 other bootstrap seeds: gradient boosting's win over gradient boosting
+  without history at 72 h held in only 22, and with 200,000 resamples it is
+  a tie; the small transformer's intervals against gradient boosting on the
+  primary and the daily 2024 windows did not overlap in 43.
+- **The weather forecast's own error**
+  ([`window_sets.json`](../outputs/study/posthoc/window_sets.json)). From
+  validation to test the fitted power curve's 168 h MAE rose by 4.7 points,
+  76% of gradient boosting's rise (6.2 points); on the same primary windows
+  the curve's 168 h MAE was 10.2% fed with the analysis of the forecast hours
+  and 15.5% fed with the issued forecast. The same record gives the overlap
+  of the primary and daily test sets quoted above.
+- **WindFM's tokens**
+  ([`tokenizer.json`](../outputs/study/posthoc/tokenizer.json)). On 900
+  validation windows, turning the measured series into WindFM's tokens and
+  back, with no forecasting at all, left an MAE of 2.05% and an RMSE of 3.56%
+  of rated power over hours 1–24.
+- **The unseen-farm curves**
+  ([`unseen_farm_curves.json`](../outputs/study/posthoc/unseen_farm_curves.json)).
+  The library curve that the variants for an unseen farm are compared with is
+  a fit to the farm's own 2019 SCADA at Hill of Towie, a published curve at
+  Kelmarsh and a generic cubic at Penmanshiel; only Kelmarsh is a clean test
+  of a farm without measurements.
+- **Weather values**
+  ([`weather_values.json`](../outputs/study/posthoc/weather_values.json)). A
+  checksum of the hourly values of every cached weather answer is recorded;
+  `python scripts/posthoc_weather_values.py --compare DIR` compares a fresh
+  download with it.
 <!-- check_doc_numbers: end -->
 
 ## How these results were produced
@@ -214,17 +383,17 @@ The baselines:
 | climatology (mean) | the turbine's mean power in the year before |
 | climatological distribution | the 19 quantiles of the turbine's hourly power in the year before |
 | blend | climatology plus a decaying share of the last power's distance from it |
-| weather → library curve | the hub-height wind of the weather through the turbine model's catalogue power curve |
-| weather → fitted curve | the same wind through a power curve fitted per farm on 2017–2022 SCADA |
+| library power curve | the issued forecast's hub-height wind through the turbine model's catalogue power curve |
+| fitted power curve | the same wind through a power curve fitted per farm on 2017–2022 SCADA |
 
 **Design A** is gradient boosting (scikit-learn's
 `HistGradientBoostingRegressor`), one model per quantile. For every forecast
 hour it reads the weather of that hour (hub-height wind speed, direction,
-wind shear, air density), the weather through the fitted curve from 3 h
+wind shear, air density), the fitted power curve from 3 h
 before to 3 h after that hour, the lead time, hour of day and month, and
 three numbers from the measured power before the origin: the last hour's
 power, the mean of the last 24 hours, and how far measured power stood above
-or below the weather through the fitted curve in the hours just before the
+or below the fitted power curve in the hours just before the
 origin. It also knows which turbine it is. Where its 19 quantiles cross, they
 are sorted; then they are clipped to [0, rated power].
 
@@ -236,7 +405,7 @@ Two more models use A's chosen configuration:
   site measurements: no turbine identity, no measured power, and the
   catalogue curve instead of the fitted one. It is trained on two farms and
   scored on the third, for each farm in turn (*leave one farm out*), and
-  compared with the weather through the library curve. The protocol calls
+  compared with the library power curve. The protocol calls
   these variants *app-eligible*, because the removed web app could have run
   them at a site without measurements; their identifiers (`A_app`, `B_app`,
   `C_app`, and the sets of windows `app_test` and `app_test_dense`) keep that suffix.
@@ -246,8 +415,7 @@ adds the weather of the next hour to each of WindFM's inputs from the last
 hour before the origin on, the way WindFM adds the time of day. The layer
 starts at zero, so before fine-tuning B is the published model. B reads the
 240 h of measured SCADA before the origin as WindFM does and, for every
-forecast hour, seven numbers from the weather of that hour: the weather
-through the fitted curve (in the window's own power scale and as a share of
+forecast hour, seven numbers from the weather of that hour: the fitted power curve (in the window's own power scale and as a share of
 rated power), the hub-height wind speed (in the window's wind-speed scale),
 the sine and cosine of the direction, the shear exponent and the air density.
 Fine-tuning trains every weight except the tokenizer's to predict the tokens
@@ -296,12 +464,11 @@ isolate what WindFM's pretraining adds. An encoder reads the 240 h of
 measured SCADA before the origin in patches of six hours (power, wind speed,
 direction, density, temperature, pressure and the hour of day). Each of the
 168 forecast hours is one query carrying the weather of that hour (A's
-weather inputs: the weather through the fitted curve, hub-height wind,
+weather inputs: the fitted power curve, hub-height wind,
 direction, shear and density, plus the hour of day and the time of year);
 the queries attend to
 each other and to the encoded history. Like B, C does not know which
-turbine it is. It forecasts a correction to the weather through the fitted
-curve: 19 quantiles of measured power minus the curve, added to the curve,
+turbine it is. It forecasts a correction to the fitted power curve: 19 quantiles of measured power minus the curve, added to the curve,
 sorted where they cross and clipped to [0, rated power]. It is trained with
 the pinball loss for a fixed number of epochs from a random start, in three
 sizes. Three more models use C's chosen configuration:
@@ -340,16 +507,17 @@ metric.
 | climatology (mean) | 21.9% | 23.2% | 27.4% | 24.2% |
 | climatological distribution | 21.2% | 20.5% | 24.2% | 22.0% |
 | blend | 17.2% | 17.8% | 20.8% | 18.6% |
-| weather → library curve | 12.5% | 10.6% | 14.0% | 12.4% |
-| weather → fitted curve | 12.7% | 8.9% | 11.0% | 10.9% |
+| library power curve | 12.5% | 10.6% | 14.0% | 12.4% |
+| fitted power curve | 12.7% | 8.9% | 11.0% | 10.9% |
 | published WindFM | 17.9% | 15.9% | 20.7% | 18.1% |
-| A | 10.7% | 7.2% | 8.9% | 8.9% |
-| A without history | 10.9% | 7.5% | 8.9% | 9.1% |
-| B | 12.8% | 8.6% | 10.7% | 10.7% |
-| C | 12.6% | 8.4% | 10.2% | 10.4% |
+| gradient boosting (A) | 10.7% | 7.2% | 8.9% | 8.9% |
+| gradient boosting without history | 10.9% | 7.5% | 8.9% | 9.1% |
+| fine-tuned WindFM (B) | 12.8% | 8.6% | 10.7% | 10.7% |
+| small transformer (C) | 12.6% | 8.4% | 10.2% | 10.4% |
 
-A had the lowest day-ahead MAE in the farm average, 8.9%, against 10.4% for
-C, 10.7% for B and 10.9% for the weather through the fitted curve.
+Gradient boosting had the lowest day-ahead MAE in the farm average, 8.9%,
+against 10.4% for the small transformer, 10.7% for the fine-tuned WindFM and
+10.9% for the fitted power curve.
 
 ### Does a transformer beat gradient boosting?
 
@@ -386,7 +554,7 @@ transformer, not merely as good.
 
 **The method the protocol's question picks is A.** Its rule
 ([Question](study_protocol.md#question), with "beats" fixed in the plan of the
-one scoring) starts from the weather through the fitted curve and lets a more
+one scoring) starts from the fitted power curve and lets a more
 complex candidate replace the current choice only if it beats it. A beats the
 fitted curve on the 24 h MAE by +0.178 (+0.129 to +0.228), and neither C nor
 B beats A. The web app the choice was meant for has been removed, so this is a
@@ -416,92 +584,92 @@ climatology, the blend and the two curves) the two scores are equal.
 | blend | Kelmarsh | 17.8 / 17.8 | 19.5 / 19.5 | 20.5 / 20.5 | 21.5 / 21.5 |
 | blend | Penmanshiel | 20.8 / 20.8 | 25.3 / 25.3 | 25.9 / 25.9 | 25.4 / 25.4 |
 | blend | farm average | 18.6 / 18.6 | 21.3 / 21.3 | 22.1 / 22.1 | 22.6 / 22.6 |
-| weather → library curve | Hill of Towie | 12.5 / 12.5 | 12.7 / 12.7 | 13.5 / 13.5 | 17.0 / 17.0 |
-| weather → library curve | Kelmarsh | 10.6 / 10.6 | 10.8 / 10.8 | 11.5 / 11.5 | 15.2 / 15.2 |
-| weather → library curve | Penmanshiel | 14.0 / 14.0 | 15.6 / 15.6 | 17.2 / 17.2 | 18.8 / 18.8 |
-| weather → library curve | farm average | 12.4 / 12.4 | 13.0 / 13.0 | 14.1 / 14.1 | 17.0 / 17.0 |
-| weather → fitted curve | Hill of Towie | 12.7 / 12.7 | 12.9 / 12.9 | 13.6 / 13.6 | 16.9 / 16.9 |
-| weather → fitted curve | Kelmarsh | 8.9 / 8.9 | 9.0 / 9.0 | 9.7 / 9.7 | 12.9 / 12.9 |
-| weather → fitted curve | Penmanshiel | 11.0 / 11.0 | 12.0 / 12.0 | 12.9 / 12.9 | 16.6 / 16.6 |
-| weather → fitted curve | farm average | 10.9 / 10.9 | 11.3 / 11.3 | 12.1 / 12.1 | 15.5 / 15.5 |
+| library power curve | Hill of Towie | 12.5 / 12.5 | 12.7 / 12.7 | 13.5 / 13.5 | 17.0 / 17.0 |
+| library power curve | Kelmarsh | 10.6 / 10.6 | 10.8 / 10.8 | 11.5 / 11.5 | 15.2 / 15.2 |
+| library power curve | Penmanshiel | 14.0 / 14.0 | 15.6 / 15.6 | 17.2 / 17.2 | 18.8 / 18.8 |
+| library power curve | farm average | 12.4 / 12.4 | 13.0 / 13.0 | 14.1 / 14.1 | 17.0 / 17.0 |
+| fitted power curve | Hill of Towie | 12.7 / 12.7 | 12.9 / 12.9 | 13.6 / 13.6 | 16.9 / 16.9 |
+| fitted power curve | Kelmarsh | 8.9 / 8.9 | 9.0 / 9.0 | 9.7 / 9.7 | 12.9 / 12.9 |
+| fitted power curve | Penmanshiel | 11.0 / 11.0 | 12.0 / 12.0 | 12.9 / 12.9 | 16.6 / 16.6 |
+| fitted power curve | farm average | 10.9 / 10.9 | 11.3 / 11.3 | 12.1 / 12.1 | 15.5 / 15.5 |
 | published WindFM | Hill of Towie | 17.9 / 13.3 | 19.4 / 14.3 | 20.0 / 14.7 | 21.2 / 15.5 |
 | published WindFM | Kelmarsh | 15.9 / 11.9 | 18.3 / 13.8 | 19.9 / 15.0 | 20.5 / 15.3 |
 | published WindFM | Penmanshiel | 20.7 / 15.9 | 25.7 / 19.4 | 26.2 / 19.9 | 25.6 / 19.3 |
 | published WindFM | farm average | 18.1 / 13.7 | 21.2 / 15.8 | 22.0 / 16.5 | 22.4 / 16.7 |
-| A | Hill of Towie | 10.7 / 8.1 | 11.3 / 8.5 | 12.2 / 9.2 | 16.3 / 12.5 |
-| A | Kelmarsh | 7.2 / 5.5 | 7.7 / 5.9 | 8.4 / 6.5 | 12.2 / 9.8 |
-| A | Penmanshiel | 8.9 / 6.8 | 10.4 / 7.9 | 11.4 / 8.6 | 16.7 / 12.9 |
-| A | farm average | 8.9 / 6.8 | 9.8 / 7.4 | 10.7 / 8.1 | 15.0 / 11.7 |
-| A without history | Hill of Towie | 10.9 / 8.3 | 11.4 / 8.6 | 12.3 / 9.3 | 16.4 / 12.7 |
-| A without history | Kelmarsh | 7.5 / 5.7 | 7.8 / 6.0 | 8.5 / 6.6 | 12.3 / 9.9 |
-| A without history | Penmanshiel | 8.9 / 6.8 | 10.5 / 7.9 | 11.4 / 8.7 | 16.7 / 13.0 |
-| A without history | farm average | 9.1 / 6.9 | 9.9 / 7.5 | 10.7 / 8.2 | 15.1 / 11.8 |
-| B | Hill of Towie | 12.8 / 9.8 | 13.2 / 10.1 | 13.7 / 10.6 | 16.7 / 13.2 |
-| B | Kelmarsh | 8.6 / 6.7 | 9.4 / 7.3 | 10.5 / 8.1 | 13.7 / 10.9 |
-| B | Penmanshiel | 10.7 / 8.3 | 12.8 / 9.8 | 13.8 / 10.6 | 17.0 / 13.6 |
-| B | farm average | 10.7 / 8.3 | 11.8 / 9.1 | 12.7 / 9.8 | 15.8 / 12.6 |
-| C | Hill of Towie | 12.6 / 9.7 | 13.2 / 10.2 | 13.8 / 10.7 | 17.2 / 13.8 |
-| C | Kelmarsh | 8.4 / 6.3 | 8.5 / 6.4 | 9.1 / 7.0 | 12.6 / 10.2 |
-| C | Penmanshiel | 10.2 / 7.8 | 11.2 / 8.5 | 12.1 / 9.3 | 17.2 / 13.9 |
-| C | farm average | 10.4 / 7.9 | 11.0 / 8.4 | 11.7 / 9.0 | 15.7 / 12.6 |
+| gradient boosting (A) | Hill of Towie | 10.7 / 8.1 | 11.3 / 8.5 | 12.2 / 9.2 | 16.3 / 12.5 |
+| gradient boosting (A) | Kelmarsh | 7.2 / 5.5 | 7.7 / 5.9 | 8.4 / 6.5 | 12.2 / 9.8 |
+| gradient boosting (A) | Penmanshiel | 8.9 / 6.8 | 10.4 / 7.9 | 11.4 / 8.6 | 16.7 / 12.9 |
+| gradient boosting (A) | farm average | 8.9 / 6.8 | 9.8 / 7.4 | 10.7 / 8.1 | 15.0 / 11.7 |
+| gradient boosting without history | Hill of Towie | 10.9 / 8.3 | 11.4 / 8.6 | 12.3 / 9.3 | 16.4 / 12.7 |
+| gradient boosting without history | Kelmarsh | 7.5 / 5.7 | 7.8 / 6.0 | 8.5 / 6.6 | 12.3 / 9.9 |
+| gradient boosting without history | Penmanshiel | 8.9 / 6.8 | 10.5 / 7.9 | 11.4 / 8.7 | 16.7 / 13.0 |
+| gradient boosting without history | farm average | 9.1 / 6.9 | 9.9 / 7.5 | 10.7 / 8.2 | 15.1 / 11.8 |
+| fine-tuned WindFM (B) | Hill of Towie | 12.8 / 9.8 | 13.2 / 10.1 | 13.7 / 10.6 | 16.7 / 13.2 |
+| fine-tuned WindFM (B) | Kelmarsh | 8.6 / 6.7 | 9.4 / 7.3 | 10.5 / 8.1 | 13.7 / 10.9 |
+| fine-tuned WindFM (B) | Penmanshiel | 10.7 / 8.3 | 12.8 / 9.8 | 13.8 / 10.6 | 17.0 / 13.6 |
+| fine-tuned WindFM (B) | farm average | 10.7 / 8.3 | 11.8 / 9.1 | 12.7 / 9.8 | 15.8 / 12.6 |
+| small transformer (C) | Hill of Towie | 12.6 / 9.7 | 13.2 / 10.2 | 13.8 / 10.7 | 17.2 / 13.8 |
+| small transformer (C) | Kelmarsh | 8.4 / 6.3 | 8.5 / 6.4 | 9.1 / 7.0 | 12.6 / 10.2 |
+| small transformer (C) | Penmanshiel | 10.2 / 7.8 | 11.2 / 8.5 | 12.1 / 9.3 | 17.2 / 13.9 |
+| small transformer (C) | farm average | 10.4 / 7.9 | 11.0 / 8.4 | 11.7 / 9.0 | 15.7 / 12.6 |
 
 Every comparison on these windows, farm average, with its 95% interval and
 verdict:
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
-| B vs A | MAE | −0.202 [−0.323, −0.083] loses | −0.206 [−0.292, −0.122] loses | −0.190 [−0.256, −0.126] loses | −0.050 [−0.082, −0.019] loses |
-| B vs A | probabilistic score | −0.218 [−0.340, −0.097] loses | −0.225 [−0.307, −0.141] loses | −0.207 [−0.269, −0.141] loses | −0.069 [−0.100, −0.040] loses |
-| C vs A | MAE | −0.163 [−0.217, −0.118] loses | −0.118 [−0.153, −0.088] loses | −0.096 [−0.125, −0.070] loses | −0.044 [−0.060, −0.027] loses |
-| C vs A | probabilistic score | −0.166 [−0.220, −0.121] loses | −0.129 [−0.165, −0.095] loses | −0.112 [−0.142, −0.085] loses | −0.075 [−0.092, −0.058] loses |
-| A vs weather → fitted curve | MAE | +0.178 [+0.129, +0.228] beats | +0.134 [+0.095, +0.176] beats | +0.117 [+0.087, +0.149] beats | +0.027 [+0.012, +0.042] beats |
-| A vs weather → fitted curve | probabilistic score | +0.376 [+0.342, +0.410] beats | +0.345 [+0.318, +0.373] beats | +0.329 [+0.308, +0.348] beats | +0.240 [+0.227, +0.252] beats |
-| A vs weather → library curve | MAE | +0.278 [+0.182, +0.363] beats | +0.248 [+0.176, +0.317] beats | +0.242 [+0.190, +0.298] beats | +0.115 [+0.088, +0.143] beats |
-| A vs weather → library curve | probabilistic score | +0.452 [+0.384, +0.512] beats | +0.432 [+0.379, +0.481] beats | +0.424 [+0.384, +0.462] beats | +0.309 [+0.286, +0.330] beats |
-| A vs blend | MAE | +0.519 [+0.452, +0.577] beats | +0.540 [+0.483, +0.591] beats | +0.517 [+0.463, +0.565] beats | +0.334 [+0.292, +0.375] beats |
-| A vs blend | probabilistic score | +0.635 [+0.584, +0.676] beats | +0.653 [+0.610, +0.688] beats | +0.633 [+0.593, +0.668] beats | +0.480 [+0.446, +0.511] beats |
-| A vs climatological distribution | MAE | +0.593 [+0.526, +0.651] beats | +0.575 [+0.515, +0.627] beats | +0.536 [+0.480, +0.585] beats | +0.313 [+0.261, +0.362] beats |
-| A vs climatological distribution | probabilistic score | +0.580 [+0.517, +0.631] beats | +0.558 [+0.502, +0.607] beats | +0.515 [+0.462, +0.562] beats | +0.269 [+0.219, +0.316] beats |
-| A vs climatology (mean) | MAE | +0.630 [+0.569, +0.681] beats | +0.605 [+0.551, +0.652] beats | +0.568 [+0.520, +0.612] beats | +0.374 [+0.330, +0.415] beats |
-| A vs climatology (mean) | probabilistic score | +0.719 [+0.674, +0.756] beats | +0.702 [+0.662, +0.735] beats | +0.672 [+0.637, +0.704] beats | +0.511 [+0.477, +0.543] beats |
-| A vs persistence | MAE | +0.514 [+0.438, +0.577] beats | +0.554 [+0.494, +0.606] beats | +0.544 [+0.489, +0.593] beats | +0.398 [+0.350, +0.444] beats |
-| A vs persistence | probabilistic score | +0.631 [+0.575, +0.677] beats | +0.663 [+0.617, +0.701] beats | +0.653 [+0.612, +0.690] beats | +0.530 [+0.492, +0.565] beats |
-| B vs weather → fitted curve | MAE | +0.012 [−0.070, +0.082] tie | −0.044 [−0.104, +0.013] tie | −0.051 [−0.100, −0.007] loses | −0.022 [−0.048, +0.005] tie |
-| B vs weather → fitted curve | probabilistic score | +0.240 [+0.171, +0.299] beats | +0.198 [+0.150, +0.242] beats | +0.190 [+0.153, +0.225] beats | +0.187 [+0.164, +0.210] beats |
-| B vs weather → library curve | MAE | +0.132 [+0.054, +0.206] beats | +0.094 [+0.032, +0.155] beats | +0.099 [+0.043, +0.151] beats | +0.071 [+0.041, +0.102] beats |
-| B vs weather → library curve | probabilistic score | +0.332 [+0.269, +0.393] beats | +0.304 [+0.255, +0.352] beats | +0.305 [+0.260, +0.346] beats | +0.261 [+0.235, +0.287] beats |
-| B vs blend | MAE | +0.422 [+0.368, +0.475] beats | +0.446 [+0.391, +0.496] beats | +0.426 [+0.373, +0.476] beats | +0.301 [+0.256, +0.345] beats |
-| B vs blend | probabilistic score | +0.555 [+0.513, +0.597] beats | +0.574 [+0.534, +0.613] beats | +0.557 [+0.516, +0.597] beats | +0.444 [+0.406, +0.480] beats |
-| B vs climatological distribution | MAE | +0.511 [+0.449, +0.574] beats | +0.488 [+0.428, +0.542] beats | +0.447 [+0.390, +0.502] beats | +0.279 [+0.229, +0.325] beats |
-| B vs climatological distribution | probabilistic score | +0.488 [+0.426, +0.549] beats | +0.458 [+0.400, +0.512] beats | +0.414 [+0.357, +0.469] beats | +0.219 [+0.166, +0.267] beats |
-| B vs climatology (mean) | MAE | +0.556 [+0.497, +0.609] beats | +0.524 [+0.469, +0.574] beats | +0.486 [+0.436, +0.533] beats | +0.342 [+0.297, +0.386] beats |
-| B vs climatology (mean) | probabilistic score | +0.658 [+0.613, +0.699] beats | +0.634 [+0.593, +0.672] beats | +0.604 [+0.565, +0.641] beats | +0.477 [+0.438, +0.513] beats |
-| B vs persistence | MAE | +0.416 [+0.349, +0.476] beats | +0.462 [+0.405, +0.515] beats | +0.457 [+0.401, +0.510] beats | +0.368 [+0.320, +0.415] beats |
-| B vs persistence | probabilistic score | +0.550 [+0.497, +0.598] beats | +0.587 [+0.541, +0.627] beats | +0.582 [+0.537, +0.623] beats | +0.497 [+0.456, +0.535] beats |
-| C vs weather → fitted curve | MAE | +0.043 [−0.013, +0.097] tie | +0.031 [−0.012, +0.076] tie | +0.032 [−0.005, +0.068] tie | −0.016 [−0.033, +0.003] tie |
-| C vs weather → fitted curve | probabilistic score | +0.272 [+0.228, +0.315] beats | +0.260 [+0.224, +0.296] beats | +0.253 [+0.223, +0.283] beats | +0.183 [+0.167, +0.199] beats |
-| C vs weather → library curve | MAE | +0.160 [+0.048, +0.258] beats | +0.159 [+0.081, +0.233] beats | +0.169 [+0.108, +0.227] beats | +0.076 [+0.043, +0.106] beats |
-| C vs weather → library curve | probabilistic score | +0.361 [+0.276, +0.436] beats | +0.358 [+0.297, +0.415] beats | +0.359 [+0.310, +0.405] beats | +0.257 [+0.229, +0.281] beats |
-| C vs blend | MAE | +0.440 [+0.364, +0.505] beats | +0.486 [+0.421, +0.543] beats | +0.471 [+0.411, +0.524] beats | +0.305 [+0.261, +0.346] beats |
-| C vs blend | probabilistic score | +0.574 [+0.515, +0.625] beats | +0.608 [+0.557, +0.652] beats | +0.592 [+0.543, +0.634] beats | +0.441 [+0.406, +0.475] beats |
-| C vs climatological distribution | MAE | +0.526 [+0.448, +0.595] beats | +0.525 [+0.456, +0.584] beats | +0.491 [+0.432, +0.544] beats | +0.283 [+0.231, +0.332] beats |
-| C vs climatological distribution | probabilistic score | +0.510 [+0.432, +0.576] beats | +0.501 [+0.433, +0.560] beats | +0.460 [+0.398, +0.515] beats | +0.214 [+0.162, +0.264] beats |
-| C vs climatology (mean) | MAE | +0.570 [+0.501, +0.627] beats | +0.559 [+0.498, +0.612] beats | +0.527 [+0.473, +0.574] beats | +0.346 [+0.303, +0.389] beats |
-| C vs climatology (mean) | probabilistic score | +0.673 [+0.620, +0.717] beats | +0.663 [+0.616, +0.704] beats | +0.635 [+0.592, +0.673] beats | +0.474 [+0.438, +0.509] beats |
-| C vs persistence | MAE | +0.434 [+0.351, +0.505] beats | +0.501 [+0.435, +0.560] beats | +0.500 [+0.440, +0.554] beats | +0.372 [+0.324, +0.418] beats |
-| C vs persistence | probabilistic score | +0.570 [+0.504, +0.624] beats | +0.619 [+0.567, +0.665] beats | +0.614 [+0.567, +0.658] beats | +0.494 [+0.456, +0.533] beats |
-| B vs C | MAE | −0.033 [−0.143, +0.066] tie | −0.078 [−0.158, −0.001] loses | −0.085 [−0.147, −0.024] loses | −0.006 [−0.035, +0.024] tie |
-| B vs C | probabilistic score | −0.045 [−0.162, +0.065] tie | −0.085 [−0.170, −0.003] loses | −0.085 [−0.149, −0.019] loses | +0.005 [−0.024, +0.035] tie |
-| A vs A without history | MAE | +0.016 [+0.004, +0.034] beats | +0.010 [+0.001, +0.021] beats | +0.008 [+0.000, +0.018] beats | +0.005 [+0.001, +0.011] beats |
-| A vs A without history | probabilistic score | +0.022 [+0.009, +0.041] beats | +0.015 [+0.005, +0.026] beats | +0.013 [+0.003, +0.025] beats | +0.007 [+0.001, +0.015] beats |
-| weather → fitted curve vs weather → library curve | MAE | +0.122 [+0.041, +0.193] beats | +0.132 [+0.076, +0.185] beats | +0.142 [+0.102, +0.182] beats | +0.091 [+0.067, +0.113] beats |
-| weather → fitted curve vs weather → library curve | probabilistic score | +0.122 [+0.041, +0.193] beats | +0.132 [+0.076, +0.185] beats | +0.142 [+0.102, +0.182] beats | +0.091 [+0.067, +0.113] beats |
-| weather → fitted curve vs persistence | MAE | +0.409 [+0.328, +0.478] beats | +0.485 [+0.424, +0.536] beats | +0.484 [+0.427, +0.533] beats | +0.382 [+0.334, +0.426] beats |
-| weather → fitted curve vs persistence | probabilistic score | +0.409 [+0.328, +0.478] beats | +0.485 [+0.424, +0.536] beats | +0.484 [+0.427, +0.533] beats | +0.382 [+0.334, +0.426] beats |
-| weather → library curve vs persistence | MAE | +0.327 [+0.228, +0.412] beats | +0.407 [+0.336, +0.467] beats | +0.398 [+0.331, +0.457] beats | +0.320 [+0.265, +0.372] beats |
-| weather → library curve vs persistence | probabilistic score | +0.327 [+0.228, +0.412] beats | +0.407 [+0.336, +0.467] beats | +0.398 [+0.331, +0.457] beats | +0.320 [+0.265, +0.372] beats |
-| B vs published WindFM | MAE | +0.408 [+0.349, +0.469] beats | +0.442 [+0.388, +0.494] beats | +0.424 [+0.362, +0.485] beats | +0.296 [+0.246, +0.342] beats |
-| B vs published WindFM | probabilistic score | +0.397 [+0.339, +0.454] beats | +0.427 [+0.373, +0.477] beats | +0.409 [+0.347, +0.469] beats | +0.248 [+0.192, +0.298] beats |
+| fine-tuned WindFM (B) vs gradient boosting (A) | MAE | −0.202 [−0.323, −0.083] loses | −0.206 [−0.292, −0.122] loses | −0.190 [−0.256, −0.126] loses | −0.050 [−0.082, −0.019] loses |
+| fine-tuned WindFM (B) vs gradient boosting (A) | probabilistic score | −0.218 [−0.340, −0.097] loses | −0.225 [−0.307, −0.141] loses | −0.207 [−0.269, −0.141] loses | −0.069 [−0.100, −0.040] loses |
+| small transformer (C) vs gradient boosting (A) | MAE | −0.163 [−0.217, −0.118] loses | −0.118 [−0.153, −0.088] loses | −0.096 [−0.125, −0.070] loses | −0.044 [−0.060, −0.027] loses |
+| small transformer (C) vs gradient boosting (A) | probabilistic score | −0.166 [−0.220, −0.121] loses | −0.129 [−0.165, −0.095] loses | −0.112 [−0.142, −0.085] loses | −0.075 [−0.092, −0.058] loses |
+| gradient boosting (A) vs fitted power curve | MAE | +0.178 [+0.129, +0.228] beats | +0.134 [+0.095, +0.176] beats | +0.117 [+0.087, +0.149] beats | +0.027 [+0.012, +0.042] beats |
+| gradient boosting (A) vs fitted power curve | probabilistic score | +0.376 [+0.342, +0.410] beats | +0.345 [+0.318, +0.373] beats | +0.329 [+0.308, +0.348] beats | +0.240 [+0.227, +0.252] beats |
+| gradient boosting (A) vs library power curve | MAE | +0.278 [+0.182, +0.363] beats | +0.248 [+0.176, +0.317] beats | +0.242 [+0.190, +0.298] beats | +0.115 [+0.088, +0.143] beats |
+| gradient boosting (A) vs library power curve | probabilistic score | +0.452 [+0.384, +0.512] beats | +0.432 [+0.379, +0.481] beats | +0.424 [+0.384, +0.462] beats | +0.309 [+0.286, +0.330] beats |
+| gradient boosting (A) vs blend | MAE | +0.519 [+0.452, +0.577] beats | +0.540 [+0.483, +0.591] beats | +0.517 [+0.463, +0.565] beats | +0.334 [+0.292, +0.375] beats |
+| gradient boosting (A) vs blend | probabilistic score | +0.635 [+0.584, +0.676] beats | +0.653 [+0.610, +0.688] beats | +0.633 [+0.593, +0.668] beats | +0.480 [+0.446, +0.511] beats |
+| gradient boosting (A) vs climatological distribution | MAE | +0.593 [+0.526, +0.651] beats | +0.575 [+0.515, +0.627] beats | +0.536 [+0.480, +0.585] beats | +0.313 [+0.261, +0.362] beats |
+| gradient boosting (A) vs climatological distribution | probabilistic score | +0.580 [+0.517, +0.631] beats | +0.558 [+0.502, +0.607] beats | +0.515 [+0.462, +0.562] beats | +0.269 [+0.219, +0.316] beats |
+| gradient boosting (A) vs climatology (mean) | MAE | +0.630 [+0.569, +0.681] beats | +0.605 [+0.551, +0.652] beats | +0.568 [+0.520, +0.612] beats | +0.374 [+0.330, +0.415] beats |
+| gradient boosting (A) vs climatology (mean) | probabilistic score | +0.719 [+0.674, +0.756] beats | +0.702 [+0.662, +0.735] beats | +0.672 [+0.637, +0.704] beats | +0.511 [+0.477, +0.543] beats |
+| gradient boosting (A) vs persistence | MAE | +0.514 [+0.438, +0.577] beats | +0.554 [+0.494, +0.606] beats | +0.544 [+0.489, +0.593] beats | +0.398 [+0.350, +0.444] beats |
+| gradient boosting (A) vs persistence | probabilistic score | +0.631 [+0.575, +0.677] beats | +0.663 [+0.617, +0.701] beats | +0.653 [+0.612, +0.690] beats | +0.530 [+0.492, +0.565] beats |
+| fine-tuned WindFM (B) vs fitted power curve | MAE | +0.012 [−0.070, +0.082] tie | −0.044 [−0.104, +0.013] tie | −0.051 [−0.100, −0.007] loses | −0.022 [−0.048, +0.005] tie |
+| fine-tuned WindFM (B) vs fitted power curve | probabilistic score | +0.240 [+0.171, +0.299] beats | +0.198 [+0.150, +0.242] beats | +0.190 [+0.153, +0.225] beats | +0.187 [+0.164, +0.210] beats |
+| fine-tuned WindFM (B) vs library power curve | MAE | +0.132 [+0.054, +0.206] beats | +0.094 [+0.032, +0.155] beats | +0.099 [+0.043, +0.151] beats | +0.071 [+0.041, +0.102] beats |
+| fine-tuned WindFM (B) vs library power curve | probabilistic score | +0.332 [+0.269, +0.393] beats | +0.304 [+0.255, +0.352] beats | +0.305 [+0.260, +0.346] beats | +0.261 [+0.235, +0.287] beats |
+| fine-tuned WindFM (B) vs blend | MAE | +0.422 [+0.368, +0.475] beats | +0.446 [+0.391, +0.496] beats | +0.426 [+0.373, +0.476] beats | +0.301 [+0.256, +0.345] beats |
+| fine-tuned WindFM (B) vs blend | probabilistic score | +0.555 [+0.513, +0.597] beats | +0.574 [+0.534, +0.613] beats | +0.557 [+0.516, +0.597] beats | +0.444 [+0.406, +0.480] beats |
+| fine-tuned WindFM (B) vs climatological distribution | MAE | +0.511 [+0.449, +0.574] beats | +0.488 [+0.428, +0.542] beats | +0.447 [+0.390, +0.502] beats | +0.279 [+0.229, +0.325] beats |
+| fine-tuned WindFM (B) vs climatological distribution | probabilistic score | +0.488 [+0.426, +0.549] beats | +0.458 [+0.400, +0.512] beats | +0.414 [+0.357, +0.469] beats | +0.219 [+0.166, +0.267] beats |
+| fine-tuned WindFM (B) vs climatology (mean) | MAE | +0.556 [+0.497, +0.609] beats | +0.524 [+0.469, +0.574] beats | +0.486 [+0.436, +0.533] beats | +0.342 [+0.297, +0.386] beats |
+| fine-tuned WindFM (B) vs climatology (mean) | probabilistic score | +0.658 [+0.613, +0.699] beats | +0.634 [+0.593, +0.672] beats | +0.604 [+0.565, +0.641] beats | +0.477 [+0.438, +0.513] beats |
+| fine-tuned WindFM (B) vs persistence | MAE | +0.416 [+0.349, +0.476] beats | +0.462 [+0.405, +0.515] beats | +0.457 [+0.401, +0.510] beats | +0.368 [+0.320, +0.415] beats |
+| fine-tuned WindFM (B) vs persistence | probabilistic score | +0.550 [+0.497, +0.598] beats | +0.587 [+0.541, +0.627] beats | +0.582 [+0.537, +0.623] beats | +0.497 [+0.456, +0.535] beats |
+| small transformer (C) vs fitted power curve | MAE | +0.043 [−0.013, +0.097] tie | +0.031 [−0.012, +0.076] tie | +0.032 [−0.005, +0.068] tie | −0.016 [−0.033, +0.003] tie |
+| small transformer (C) vs fitted power curve | probabilistic score | +0.272 [+0.228, +0.315] beats | +0.260 [+0.224, +0.296] beats | +0.253 [+0.223, +0.283] beats | +0.183 [+0.167, +0.199] beats |
+| small transformer (C) vs library power curve | MAE | +0.160 [+0.048, +0.258] beats | +0.159 [+0.081, +0.233] beats | +0.169 [+0.108, +0.227] beats | +0.076 [+0.043, +0.106] beats |
+| small transformer (C) vs library power curve | probabilistic score | +0.361 [+0.276, +0.436] beats | +0.358 [+0.297, +0.415] beats | +0.359 [+0.310, +0.405] beats | +0.257 [+0.229, +0.281] beats |
+| small transformer (C) vs blend | MAE | +0.440 [+0.364, +0.505] beats | +0.486 [+0.421, +0.543] beats | +0.471 [+0.411, +0.524] beats | +0.305 [+0.261, +0.346] beats |
+| small transformer (C) vs blend | probabilistic score | +0.574 [+0.515, +0.625] beats | +0.608 [+0.557, +0.652] beats | +0.592 [+0.543, +0.634] beats | +0.441 [+0.406, +0.475] beats |
+| small transformer (C) vs climatological distribution | MAE | +0.526 [+0.448, +0.595] beats | +0.525 [+0.456, +0.584] beats | +0.491 [+0.432, +0.544] beats | +0.283 [+0.231, +0.332] beats |
+| small transformer (C) vs climatological distribution | probabilistic score | +0.510 [+0.432, +0.576] beats | +0.501 [+0.433, +0.560] beats | +0.460 [+0.398, +0.515] beats | +0.214 [+0.162, +0.264] beats |
+| small transformer (C) vs climatology (mean) | MAE | +0.570 [+0.501, +0.627] beats | +0.559 [+0.498, +0.612] beats | +0.527 [+0.473, +0.574] beats | +0.346 [+0.303, +0.389] beats |
+| small transformer (C) vs climatology (mean) | probabilistic score | +0.673 [+0.620, +0.717] beats | +0.663 [+0.616, +0.704] beats | +0.635 [+0.592, +0.673] beats | +0.474 [+0.438, +0.509] beats |
+| small transformer (C) vs persistence | MAE | +0.434 [+0.351, +0.505] beats | +0.501 [+0.435, +0.560] beats | +0.500 [+0.440, +0.554] beats | +0.372 [+0.324, +0.418] beats |
+| small transformer (C) vs persistence | probabilistic score | +0.570 [+0.504, +0.624] beats | +0.619 [+0.567, +0.665] beats | +0.614 [+0.567, +0.658] beats | +0.494 [+0.456, +0.533] beats |
+| fine-tuned WindFM (B) vs small transformer (C) | MAE | −0.033 [−0.143, +0.066] tie | −0.078 [−0.158, −0.001] loses | −0.085 [−0.147, −0.024] loses | −0.006 [−0.035, +0.024] tie |
+| fine-tuned WindFM (B) vs small transformer (C) | probabilistic score | −0.045 [−0.162, +0.065] tie | −0.085 [−0.170, −0.003] loses | −0.085 [−0.149, −0.019] loses | +0.005 [−0.024, +0.035] tie |
+| gradient boosting (A) vs gradient boosting without history | MAE | +0.016 [+0.004, +0.034] beats | +0.010 [+0.001, +0.021] beats | +0.008 [+0.000, +0.018] beats | +0.005 [+0.001, +0.011] beats |
+| gradient boosting (A) vs gradient boosting without history | probabilistic score | +0.022 [+0.009, +0.041] beats | +0.015 [+0.005, +0.026] beats | +0.013 [+0.003, +0.025] beats | +0.007 [+0.001, +0.015] beats |
+| fitted power curve vs library power curve | MAE | +0.122 [+0.041, +0.193] beats | +0.132 [+0.076, +0.185] beats | +0.142 [+0.102, +0.182] beats | +0.091 [+0.067, +0.113] beats |
+| fitted power curve vs library power curve | probabilistic score | +0.122 [+0.041, +0.193] beats | +0.132 [+0.076, +0.185] beats | +0.142 [+0.102, +0.182] beats | +0.091 [+0.067, +0.113] beats |
+| fitted power curve vs persistence | MAE | +0.409 [+0.328, +0.478] beats | +0.485 [+0.424, +0.536] beats | +0.484 [+0.427, +0.533] beats | +0.382 [+0.334, +0.426] beats |
+| fitted power curve vs persistence | probabilistic score | +0.409 [+0.328, +0.478] beats | +0.485 [+0.424, +0.536] beats | +0.484 [+0.427, +0.533] beats | +0.382 [+0.334, +0.426] beats |
+| library power curve vs persistence | MAE | +0.327 [+0.228, +0.412] beats | +0.407 [+0.336, +0.467] beats | +0.398 [+0.331, +0.457] beats | +0.320 [+0.265, +0.372] beats |
+| library power curve vs persistence | probabilistic score | +0.327 [+0.228, +0.412] beats | +0.407 [+0.336, +0.467] beats | +0.398 [+0.331, +0.457] beats | +0.320 [+0.265, +0.372] beats |
+| fine-tuned WindFM (B) vs published WindFM | MAE | +0.408 [+0.349, +0.469] beats | +0.442 [+0.388, +0.494] beats | +0.424 [+0.362, +0.485] beats | +0.296 [+0.246, +0.342] beats |
+| fine-tuned WindFM (B) vs published WindFM | probabilistic score | +0.397 [+0.339, +0.454] beats | +0.427 [+0.373, +0.477] beats | +0.409 [+0.347, +0.469] beats | +0.248 [+0.192, +0.298] beats |
 | published WindFM vs persistence | MAE | +0.013 [−0.052, +0.075] tie | +0.037 [−0.039, +0.103] tie | +0.059 [−0.014, +0.118] tie | +0.102 [+0.046, +0.157] beats |
 | published WindFM vs persistence | probabilistic score | +0.254 [+0.200, +0.306] beats | +0.279 [+0.220, +0.330] beats | +0.292 [+0.237, +0.339] beats | +0.331 [+0.285, +0.375] beats |
 | published WindFM vs blend | MAE | +0.023 [−0.042, +0.097] tie | +0.007 [−0.061, +0.077] tie | +0.004 [−0.064, +0.070] tie | +0.007 [−0.049, +0.064] tie |
@@ -510,79 +678,79 @@ verdict:
 | published WindFM vs climatology (mean) | probabilistic score | +0.433 [+0.364, +0.503] beats | +0.362 [+0.301, +0.423] beats | +0.330 [+0.276, +0.384] beats | +0.304 [+0.261, +0.346] beats |
 | published WindFM vs climatological distribution | MAE | +0.174 [+0.079, +0.273] beats | +0.082 [+0.011, +0.159] beats | +0.041 [−0.023, +0.105] tie | −0.024 [−0.062, +0.015] tie |
 | published WindFM vs climatological distribution | probabilistic score | +0.150 [+0.058, +0.245] beats | +0.054 [−0.018, +0.131] tie | +0.008 [−0.057, +0.076] tie | −0.040 [−0.082, +0.005] tie |
-| published WindFM vs weather → fitted curve | MAE | −0.669 [−0.876, −0.485] loses | −0.870 [−1.064, −0.686] loses | −0.823 [−1.031, −0.650] loses | −0.451 [−0.549, −0.355] loses |
-| published WindFM vs weather → fitted curve | probabilistic score | −0.262 [−0.420, −0.115] loses | −0.400 [−0.548, −0.264] loses | −0.371 [−0.523, −0.243] loses | −0.081 [−0.152, −0.011] loses |
-| published WindFM vs weather → library curve | MAE | −0.466 [−0.670, −0.294] loses | −0.624 [−0.811, −0.464] loses | −0.564 [−0.748, −0.412] loses | −0.320 [−0.416, −0.229] loses |
-| published WindFM vs weather → library curve | probabilistic score | −0.108 [−0.255, +0.024] tie | −0.215 [−0.350, −0.095] loses | −0.176 [−0.309, −0.065] loses | +0.017 [−0.053, +0.083] tie |
+| published WindFM vs fitted power curve | MAE | −0.669 [−0.876, −0.485] loses | −0.870 [−1.064, −0.686] loses | −0.823 [−1.031, −0.650] loses | −0.451 [−0.549, −0.355] loses |
+| published WindFM vs fitted power curve | probabilistic score | −0.262 [−0.420, −0.115] loses | −0.400 [−0.548, −0.264] loses | −0.371 [−0.523, −0.243] loses | −0.081 [−0.152, −0.011] loses |
+| published WindFM vs library power curve | MAE | −0.466 [−0.670, −0.294] loses | −0.624 [−0.811, −0.464] loses | −0.564 [−0.748, −0.412] loses | −0.320 [−0.416, −0.229] loses |
+| published WindFM vs library power curve | probabilistic score | −0.108 [−0.255, +0.024] tie | −0.215 [−0.350, −0.095] loses | −0.176 [−0.309, −0.065] loses | +0.017 [−0.053, +0.083] tie |
 
 The main comparisons per farm:
 
 | Comparison | Metric | Farm | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|---|
-| B vs A | MAE | Hill of Towie | −0.196 [−0.304, −0.105] loses | −0.169 [−0.259, −0.095] loses | −0.123 [−0.195, −0.062] loses | −0.024 [−0.065, +0.016] tie |
-| B vs A | MAE | Kelmarsh | −0.202 [−0.359, −0.071] loses | −0.234 [−0.332, −0.154] loses | −0.255 [−0.342, −0.183] loses | −0.124 [−0.176, −0.072] loses |
-| B vs A | MAE | Penmanshiel | −0.209 [−0.543, +0.067] tie | −0.225 [−0.440, −0.031] loses | −0.213 [−0.366, −0.067] loses | −0.021 [−0.087, +0.043] tie |
-| B vs A | MAE | farm average | −0.202 [−0.323, −0.083] loses | −0.206 [−0.292, −0.122] loses | −0.190 [−0.256, −0.126] loses | −0.050 [−0.082, −0.019] loses |
-| B vs A | probabilistic score | Hill of Towie | −0.219 [−0.315, −0.131] loses | −0.194 [−0.273, −0.126] loses | −0.153 [−0.211, −0.101] loses | −0.054 [−0.087, −0.021] loses |
-| B vs A | probabilistic score | Kelmarsh | −0.214 [−0.385, −0.074] loses | −0.239 [−0.335, −0.157] loses | −0.250 [−0.348, −0.169] loses | −0.117 [−0.168, −0.070] loses |
-| B vs A | probabilistic score | Penmanshiel | −0.221 [−0.559, +0.073] tie | −0.248 [−0.471, −0.037] loses | −0.232 [−0.386, −0.072] loses | −0.048 [−0.115, +0.017] tie |
-| B vs A | probabilistic score | farm average | −0.218 [−0.340, −0.097] loses | −0.225 [−0.307, −0.141] loses | −0.207 [−0.269, −0.141] loses | −0.069 [−0.100, −0.040] loses |
-| C vs A | MAE | Hill of Towie | −0.174 [−0.246, −0.109] loses | −0.167 [−0.223, −0.114] loses | −0.131 [−0.182, −0.082] loses | −0.059 [−0.091, −0.025] loses |
-| C vs A | MAE | Kelmarsh | −0.162 [−0.275, −0.079] loses | −0.104 [−0.183, −0.042] loses | −0.093 [−0.149, −0.045] loses | −0.037 [−0.071, −0.009] loses |
-| C vs A | MAE | Penmanshiel | −0.152 [−0.244, −0.063] loses | −0.076 [−0.117, −0.031] loses | −0.062 [−0.096, −0.024] loses | −0.033 [−0.052, −0.014] loses |
-| C vs A | MAE | farm average | −0.163 [−0.217, −0.118] loses | −0.118 [−0.153, −0.088] loses | −0.096 [−0.125, −0.070] loses | −0.044 [−0.060, −0.027] loses |
-| C vs A | probabilistic score | Hill of Towie | −0.199 [−0.263, −0.138] loses | −0.202 [−0.256, −0.149] loses | −0.172 [−0.224, −0.121] loses | −0.104 [−0.137, −0.068] loses |
-| C vs A | probabilistic score | Kelmarsh | −0.142 [−0.265, −0.057] loses | −0.086 [−0.171, −0.023] loses | −0.077 [−0.135, −0.027] loses | −0.037 [−0.068, −0.009] loses |
-| C vs A | probabilistic score | Penmanshiel | −0.148 [−0.245, −0.049] loses | −0.084 [−0.127, −0.029] loses | −0.075 [−0.115, −0.034] loses | −0.076 [−0.090, −0.060] loses |
-| C vs A | probabilistic score | farm average | −0.166 [−0.220, −0.121] loses | −0.129 [−0.165, −0.095] loses | −0.112 [−0.142, −0.085] loses | −0.075 [−0.092, −0.058] loses |
-| B vs C | MAE | Hill of Towie | −0.019 [−0.076, +0.031] tie | −0.002 [−0.057, +0.048] tie | +0.007 [−0.043, +0.053] tie | +0.033 [−0.003, +0.069] tie |
-| B vs C | MAE | Kelmarsh | −0.034 [−0.195, +0.096] tie | −0.117 [−0.226, −0.019] loses | −0.149 [−0.239, −0.070] loses | −0.084 [−0.121, −0.044] loses |
-| B vs C | MAE | Penmanshiel | −0.049 [−0.355, +0.184] tie | −0.138 [−0.358, +0.050] tie | −0.142 [−0.301, +0.000] tie | +0.012 [−0.052, +0.076] tie |
-| B vs C | MAE | farm average | −0.033 [−0.143, +0.066] tie | −0.078 [−0.158, −0.001] loses | −0.085 [−0.147, −0.024] loses | −0.006 [−0.035, +0.024] tie |
-| B vs C | probabilistic score | Hill of Towie | −0.017 [−0.081, +0.035] tie | +0.007 [−0.053, +0.059] tie | +0.017 [−0.037, +0.066] tie | +0.045 [+0.006, +0.085] beats |
-| B vs C | probabilistic score | Kelmarsh | −0.063 [−0.232, +0.069] tie | −0.141 [−0.239, −0.053] loses | −0.160 [−0.251, −0.084] loses | −0.077 [−0.110, −0.043] loses |
-| B vs C | probabilistic score | Penmanshiel | −0.064 [−0.396, +0.197] tie | −0.152 [−0.389, +0.055] tie | −0.145 [−0.311, +0.006] tie | +0.026 [−0.040, +0.091] tie |
-| B vs C | probabilistic score | farm average | −0.045 [−0.162, +0.065] tie | −0.085 [−0.170, −0.003] loses | −0.085 [−0.149, −0.019] loses | +0.005 [−0.024, +0.035] tie |
-| A vs weather → fitted curve | MAE | Hill of Towie | +0.156 [+0.116, +0.199] beats | +0.128 [+0.093, +0.167] beats | +0.105 [+0.075, +0.138] beats | +0.039 [+0.019, +0.059] beats |
-| A vs weather → fitted curve | MAE | Kelmarsh | +0.187 [+0.116, +0.271] beats | +0.147 [+0.093, +0.212] beats | +0.141 [+0.104, +0.182] beats | +0.052 [+0.018, +0.091] beats |
-| A vs weather → fitted curve | MAE | Penmanshiel | +0.195 [+0.072, +0.318] beats | +0.130 [+0.038, +0.225] beats | +0.112 [+0.039, +0.188] beats | −0.005 [−0.029, +0.019] tie |
-| A vs weather → fitted curve | MAE | farm average | +0.178 [+0.129, +0.228] beats | +0.134 [+0.095, +0.176] beats | +0.117 [+0.087, +0.149] beats | +0.027 [+0.012, +0.042] beats |
-| A vs weather → fitted curve | probabilistic score | Hill of Towie | +0.367 [+0.341, +0.394] beats | +0.346 [+0.324, +0.369] beats | +0.329 [+0.310, +0.349] beats | +0.261 [+0.245, +0.276] beats |
-| A vs weather → fitted curve | probabilistic score | Kelmarsh | +0.378 [+0.324, +0.443] beats | +0.345 [+0.304, +0.391] beats | +0.330 [+0.306, +0.356] beats | +0.239 [+0.209, +0.271] beats |
-| A vs weather → fitted curve | probabilistic score | Penmanshiel | +0.385 [+0.301, +0.462] beats | +0.345 [+0.279, +0.408] beats | +0.328 [+0.277, +0.375] beats | +0.219 [+0.200, +0.238] beats |
-| A vs weather → fitted curve | probabilistic score | farm average | +0.376 [+0.342, +0.410] beats | +0.345 [+0.318, +0.373] beats | +0.329 [+0.308, +0.348] beats | +0.240 [+0.227, +0.252] beats |
-| B vs weather → fitted curve | MAE | Hill of Towie | −0.009 [−0.064, +0.046] tie | −0.019 [−0.065, +0.026] tie | −0.006 [−0.054, +0.038] tie | +0.016 [−0.022, +0.054] tie |
-| B vs weather → fitted curve | MAE | Kelmarsh | +0.023 [−0.129, +0.153] tie | −0.052 [−0.156, +0.042] tie | −0.079 [−0.171, −0.002] loses | −0.066 [−0.113, −0.013] loses |
-| B vs weather → fitted curve | MAE | Penmanshiel | +0.027 [−0.171, +0.180] tie | −0.066 [−0.211, +0.056] tie | −0.077 [−0.182, +0.018] tie | −0.026 [−0.078, +0.025] tie |
-| B vs weather → fitted curve | MAE | farm average | +0.012 [−0.070, +0.082] tie | −0.044 [−0.104, +0.013] tie | −0.051 [−0.100, −0.007] loses | −0.022 [−0.048, +0.005] tie |
-| B vs weather → fitted curve | probabilistic score | Hill of Towie | +0.228 [+0.188, +0.273] beats | +0.219 [+0.185, +0.255] beats | +0.226 [+0.191, +0.260] beats | +0.221 [+0.190, +0.252] beats |
-| B vs weather → fitted curve | probabilistic score | Kelmarsh | +0.245 [+0.128, +0.347] beats | +0.189 [+0.123, +0.254] beats | +0.163 [+0.097, +0.216] beats | +0.150 [+0.106, +0.194] beats |
-| B vs weather → fitted curve | probabilistic score | Penmanshiel | +0.249 [+0.077, +0.386] beats | +0.182 [+0.059, +0.288] beats | +0.173 [+0.088, +0.252] beats | +0.182 [+0.135, +0.227] beats |
-| B vs weather → fitted curve | probabilistic score | farm average | +0.240 [+0.171, +0.299] beats | +0.198 [+0.150, +0.242] beats | +0.190 [+0.153, +0.225] beats | +0.187 [+0.164, +0.210] beats |
-| C vs weather → fitted curve | MAE | Hill of Towie | +0.009 [−0.029, +0.048] tie | −0.017 [−0.058, +0.027] tie | −0.013 [−0.050, +0.028] tie | −0.018 [−0.044, +0.007] tie |
-| C vs weather → fitted curve | MAE | Kelmarsh | +0.056 [−0.022, +0.121] tie | +0.058 [+0.003, +0.111] beats | +0.061 [+0.015, +0.100] beats | +0.017 [−0.021, +0.055] tie |
-| C vs weather → fitted curve | MAE | Penmanshiel | +0.073 [−0.068, +0.213] tie | +0.064 [−0.042, +0.167] tie | +0.057 [−0.029, +0.136] tie | −0.039 [−0.072, −0.008] loses |
-| C vs weather → fitted curve | MAE | farm average | +0.043 [−0.013, +0.097] tie | +0.031 [−0.012, +0.076] tie | +0.032 [−0.005, +0.068] tie | −0.016 [−0.033, +0.003] tie |
-| C vs weather → fitted curve | probabilistic score | Hill of Towie | +0.241 [+0.211, +0.274] beats | +0.214 [+0.180, +0.251] beats | +0.213 [+0.181, +0.249] beats | +0.184 [+0.161, +0.208] beats |
-| C vs weather → fitted curve | probabilistic score | Kelmarsh | +0.290 [+0.235, +0.337] beats | +0.289 [+0.245, +0.326] beats | +0.278 [+0.241, +0.312] beats | +0.211 [+0.176, +0.245] beats |
-| C vs weather → fitted curve | probabilistic score | Penmanshiel | +0.294 [+0.188, +0.405] beats | +0.290 [+0.205, +0.374] beats | +0.278 [+0.207, +0.342] beats | +0.160 [+0.133, +0.186] beats |
-| C vs weather → fitted curve | probabilistic score | farm average | +0.272 [+0.228, +0.315] beats | +0.260 [+0.224, +0.296] beats | +0.253 [+0.223, +0.283] beats | +0.183 [+0.167, +0.199] beats |
-| A vs weather → library curve | MAE | Hill of Towie | +0.141 [+0.104, +0.179] beats | +0.113 [+0.085, +0.143] beats | +0.097 [+0.073, +0.120] beats | +0.044 [+0.028, +0.060] beats |
-| A vs weather → library curve | MAE | Kelmarsh | +0.320 [+0.189, +0.437] beats | +0.289 [+0.214, +0.360] beats | +0.275 [+0.205, +0.328] beats | +0.197 [+0.151, +0.243] beats |
-| A vs weather → library curve | MAE | Penmanshiel | +0.368 [+0.128, +0.537] beats | +0.330 [+0.164, +0.459] beats | +0.335 [+0.218, +0.440] beats | +0.113 [+0.049, +0.171] beats |
-| A vs weather → library curve | MAE | farm average | +0.278 [+0.182, +0.363] beats | +0.248 [+0.176, +0.317] beats | +0.242 [+0.190, +0.298] beats | +0.115 [+0.088, +0.143] beats |
-| A vs weather → library curve | probabilistic score | Hill of Towie | +0.356 [+0.331, +0.380] beats | +0.335 [+0.317, +0.353] beats | +0.323 [+0.305, +0.340] beats | +0.264 [+0.250, +0.278] beats |
-| A vs weather → library curve | probabilistic score | Kelmarsh | +0.480 [+0.375, +0.571] beats | +0.454 [+0.391, +0.512] beats | +0.435 [+0.376, +0.480] beats | +0.356 [+0.316, +0.394] beats |
-| A vs weather → library curve | probabilistic score | Penmanshiel | +0.517 [+0.345, +0.635] beats | +0.495 [+0.377, +0.586] beats | +0.497 [+0.413, +0.569] beats | +0.311 [+0.260, +0.356] beats |
-| A vs weather → library curve | probabilistic score | farm average | +0.452 [+0.384, +0.512] beats | +0.432 [+0.379, +0.481] beats | +0.424 [+0.384, +0.462] beats | +0.309 [+0.286, +0.330] beats |
-| A vs A without history | MAE | Hill of Towie | +0.016 [+0.000, +0.029] beats | +0.010 [−0.000, +0.019] tie | +0.010 [−0.003, +0.022] tie | +0.005 [−0.002, +0.015] tie |
-| A vs A without history | MAE | Kelmarsh | +0.038 [+0.004, +0.104] beats | +0.022 [+0.000, +0.064] beats | +0.018 [−0.000, +0.051] tie | +0.011 [+0.000, +0.031] beats |
-| A vs A without history | MAE | Penmanshiel | −0.002 [−0.015, +0.011] tie | +0.001 [−0.009, +0.011] tie | −0.001 [−0.007, +0.006] tie | +0.001 [−0.002, +0.004] tie |
-| A vs A without history | MAE | farm average | +0.016 [+0.004, +0.034] beats | +0.010 [+0.001, +0.021] beats | +0.008 [+0.000, +0.018] beats | +0.005 [+0.001, +0.011] beats |
-| A vs A without history | probabilistic score | Hill of Towie | +0.026 [+0.005, +0.046] beats | +0.019 [+0.001, +0.035] beats | +0.019 [−0.002, +0.042] tie | +0.011 [−0.003, +0.030] tie |
-| A vs A without history | probabilistic score | Kelmarsh | +0.034 [+0.001, +0.097] beats | +0.019 [−0.000, +0.060] tie | +0.016 [−0.000, +0.045] tie | +0.009 [−0.000, +0.027] tie |
-| A vs A without history | probabilistic score | Penmanshiel | +0.008 [+0.002, +0.013] beats | +0.007 [+0.003, +0.011] beats | +0.006 [+0.002, +0.009] beats | +0.002 [+0.000, +0.004] beats |
-| A vs A without history | probabilistic score | farm average | +0.022 [+0.009, +0.041] beats | +0.015 [+0.005, +0.026] beats | +0.013 [+0.003, +0.025] beats | +0.007 [+0.001, +0.015] beats |
+| fine-tuned WindFM (B) vs gradient boosting (A) | MAE | Hill of Towie | −0.196 [−0.304, −0.105] loses | −0.169 [−0.259, −0.095] loses | −0.123 [−0.195, −0.062] loses | −0.024 [−0.065, +0.016] tie |
+| fine-tuned WindFM (B) vs gradient boosting (A) | MAE | Kelmarsh | −0.202 [−0.359, −0.071] loses | −0.234 [−0.332, −0.154] loses | −0.255 [−0.342, −0.183] loses | −0.124 [−0.176, −0.072] loses |
+| fine-tuned WindFM (B) vs gradient boosting (A) | MAE | Penmanshiel | −0.209 [−0.543, +0.067] tie | −0.225 [−0.440, −0.031] loses | −0.213 [−0.366, −0.067] loses | −0.021 [−0.087, +0.043] tie |
+| fine-tuned WindFM (B) vs gradient boosting (A) | MAE | farm average | −0.202 [−0.323, −0.083] loses | −0.206 [−0.292, −0.122] loses | −0.190 [−0.256, −0.126] loses | −0.050 [−0.082, −0.019] loses |
+| fine-tuned WindFM (B) vs gradient boosting (A) | probabilistic score | Hill of Towie | −0.219 [−0.315, −0.131] loses | −0.194 [−0.273, −0.126] loses | −0.153 [−0.211, −0.101] loses | −0.054 [−0.087, −0.021] loses |
+| fine-tuned WindFM (B) vs gradient boosting (A) | probabilistic score | Kelmarsh | −0.214 [−0.385, −0.074] loses | −0.239 [−0.335, −0.157] loses | −0.250 [−0.348, −0.169] loses | −0.117 [−0.168, −0.070] loses |
+| fine-tuned WindFM (B) vs gradient boosting (A) | probabilistic score | Penmanshiel | −0.221 [−0.559, +0.073] tie | −0.248 [−0.471, −0.037] loses | −0.232 [−0.386, −0.072] loses | −0.048 [−0.115, +0.017] tie |
+| fine-tuned WindFM (B) vs gradient boosting (A) | probabilistic score | farm average | −0.218 [−0.340, −0.097] loses | −0.225 [−0.307, −0.141] loses | −0.207 [−0.269, −0.141] loses | −0.069 [−0.100, −0.040] loses |
+| small transformer (C) vs gradient boosting (A) | MAE | Hill of Towie | −0.174 [−0.246, −0.109] loses | −0.167 [−0.223, −0.114] loses | −0.131 [−0.182, −0.082] loses | −0.059 [−0.091, −0.025] loses |
+| small transformer (C) vs gradient boosting (A) | MAE | Kelmarsh | −0.162 [−0.275, −0.079] loses | −0.104 [−0.183, −0.042] loses | −0.093 [−0.149, −0.045] loses | −0.037 [−0.071, −0.009] loses |
+| small transformer (C) vs gradient boosting (A) | MAE | Penmanshiel | −0.152 [−0.244, −0.063] loses | −0.076 [−0.117, −0.031] loses | −0.062 [−0.096, −0.024] loses | −0.033 [−0.052, −0.014] loses |
+| small transformer (C) vs gradient boosting (A) | MAE | farm average | −0.163 [−0.217, −0.118] loses | −0.118 [−0.153, −0.088] loses | −0.096 [−0.125, −0.070] loses | −0.044 [−0.060, −0.027] loses |
+| small transformer (C) vs gradient boosting (A) | probabilistic score | Hill of Towie | −0.199 [−0.263, −0.138] loses | −0.202 [−0.256, −0.149] loses | −0.172 [−0.224, −0.121] loses | −0.104 [−0.137, −0.068] loses |
+| small transformer (C) vs gradient boosting (A) | probabilistic score | Kelmarsh | −0.142 [−0.265, −0.057] loses | −0.086 [−0.171, −0.023] loses | −0.077 [−0.135, −0.027] loses | −0.037 [−0.068, −0.009] loses |
+| small transformer (C) vs gradient boosting (A) | probabilistic score | Penmanshiel | −0.148 [−0.245, −0.049] loses | −0.084 [−0.127, −0.029] loses | −0.075 [−0.115, −0.034] loses | −0.076 [−0.090, −0.060] loses |
+| small transformer (C) vs gradient boosting (A) | probabilistic score | farm average | −0.166 [−0.220, −0.121] loses | −0.129 [−0.165, −0.095] loses | −0.112 [−0.142, −0.085] loses | −0.075 [−0.092, −0.058] loses |
+| fine-tuned WindFM (B) vs small transformer (C) | MAE | Hill of Towie | −0.019 [−0.076, +0.031] tie | −0.002 [−0.057, +0.048] tie | +0.007 [−0.043, +0.053] tie | +0.033 [−0.003, +0.069] tie |
+| fine-tuned WindFM (B) vs small transformer (C) | MAE | Kelmarsh | −0.034 [−0.195, +0.096] tie | −0.117 [−0.226, −0.019] loses | −0.149 [−0.239, −0.070] loses | −0.084 [−0.121, −0.044] loses |
+| fine-tuned WindFM (B) vs small transformer (C) | MAE | Penmanshiel | −0.049 [−0.355, +0.184] tie | −0.138 [−0.358, +0.050] tie | −0.142 [−0.301, +0.000] tie | +0.012 [−0.052, +0.076] tie |
+| fine-tuned WindFM (B) vs small transformer (C) | MAE | farm average | −0.033 [−0.143, +0.066] tie | −0.078 [−0.158, −0.001] loses | −0.085 [−0.147, −0.024] loses | −0.006 [−0.035, +0.024] tie |
+| fine-tuned WindFM (B) vs small transformer (C) | probabilistic score | Hill of Towie | −0.017 [−0.081, +0.035] tie | +0.007 [−0.053, +0.059] tie | +0.017 [−0.037, +0.066] tie | +0.045 [+0.006, +0.085] beats |
+| fine-tuned WindFM (B) vs small transformer (C) | probabilistic score | Kelmarsh | −0.063 [−0.232, +0.069] tie | −0.141 [−0.239, −0.053] loses | −0.160 [−0.251, −0.084] loses | −0.077 [−0.110, −0.043] loses |
+| fine-tuned WindFM (B) vs small transformer (C) | probabilistic score | Penmanshiel | −0.064 [−0.396, +0.197] tie | −0.152 [−0.389, +0.055] tie | −0.145 [−0.311, +0.006] tie | +0.026 [−0.040, +0.091] tie |
+| fine-tuned WindFM (B) vs small transformer (C) | probabilistic score | farm average | −0.045 [−0.162, +0.065] tie | −0.085 [−0.170, −0.003] loses | −0.085 [−0.149, −0.019] loses | +0.005 [−0.024, +0.035] tie |
+| gradient boosting (A) vs fitted power curve | MAE | Hill of Towie | +0.156 [+0.116, +0.199] beats | +0.128 [+0.093, +0.167] beats | +0.105 [+0.075, +0.138] beats | +0.039 [+0.019, +0.059] beats |
+| gradient boosting (A) vs fitted power curve | MAE | Kelmarsh | +0.187 [+0.116, +0.271] beats | +0.147 [+0.093, +0.212] beats | +0.141 [+0.104, +0.182] beats | +0.052 [+0.018, +0.091] beats |
+| gradient boosting (A) vs fitted power curve | MAE | Penmanshiel | +0.195 [+0.072, +0.318] beats | +0.130 [+0.038, +0.225] beats | +0.112 [+0.039, +0.188] beats | −0.005 [−0.029, +0.019] tie |
+| gradient boosting (A) vs fitted power curve | MAE | farm average | +0.178 [+0.129, +0.228] beats | +0.134 [+0.095, +0.176] beats | +0.117 [+0.087, +0.149] beats | +0.027 [+0.012, +0.042] beats |
+| gradient boosting (A) vs fitted power curve | probabilistic score | Hill of Towie | +0.367 [+0.341, +0.394] beats | +0.346 [+0.324, +0.369] beats | +0.329 [+0.310, +0.349] beats | +0.261 [+0.245, +0.276] beats |
+| gradient boosting (A) vs fitted power curve | probabilistic score | Kelmarsh | +0.378 [+0.324, +0.443] beats | +0.345 [+0.304, +0.391] beats | +0.330 [+0.306, +0.356] beats | +0.239 [+0.209, +0.271] beats |
+| gradient boosting (A) vs fitted power curve | probabilistic score | Penmanshiel | +0.385 [+0.301, +0.462] beats | +0.345 [+0.279, +0.408] beats | +0.328 [+0.277, +0.375] beats | +0.219 [+0.200, +0.238] beats |
+| gradient boosting (A) vs fitted power curve | probabilistic score | farm average | +0.376 [+0.342, +0.410] beats | +0.345 [+0.318, +0.373] beats | +0.329 [+0.308, +0.348] beats | +0.240 [+0.227, +0.252] beats |
+| fine-tuned WindFM (B) vs fitted power curve | MAE | Hill of Towie | −0.009 [−0.064, +0.046] tie | −0.019 [−0.065, +0.026] tie | −0.006 [−0.054, +0.038] tie | +0.016 [−0.022, +0.054] tie |
+| fine-tuned WindFM (B) vs fitted power curve | MAE | Kelmarsh | +0.023 [−0.129, +0.153] tie | −0.052 [−0.156, +0.042] tie | −0.079 [−0.171, −0.002] loses | −0.066 [−0.113, −0.013] loses |
+| fine-tuned WindFM (B) vs fitted power curve | MAE | Penmanshiel | +0.027 [−0.171, +0.180] tie | −0.066 [−0.211, +0.056] tie | −0.077 [−0.182, +0.018] tie | −0.026 [−0.078, +0.025] tie |
+| fine-tuned WindFM (B) vs fitted power curve | MAE | farm average | +0.012 [−0.070, +0.082] tie | −0.044 [−0.104, +0.013] tie | −0.051 [−0.100, −0.007] loses | −0.022 [−0.048, +0.005] tie |
+| fine-tuned WindFM (B) vs fitted power curve | probabilistic score | Hill of Towie | +0.228 [+0.188, +0.273] beats | +0.219 [+0.185, +0.255] beats | +0.226 [+0.191, +0.260] beats | +0.221 [+0.190, +0.252] beats |
+| fine-tuned WindFM (B) vs fitted power curve | probabilistic score | Kelmarsh | +0.245 [+0.128, +0.347] beats | +0.189 [+0.123, +0.254] beats | +0.163 [+0.097, +0.216] beats | +0.150 [+0.106, +0.194] beats |
+| fine-tuned WindFM (B) vs fitted power curve | probabilistic score | Penmanshiel | +0.249 [+0.077, +0.386] beats | +0.182 [+0.059, +0.288] beats | +0.173 [+0.088, +0.252] beats | +0.182 [+0.135, +0.227] beats |
+| fine-tuned WindFM (B) vs fitted power curve | probabilistic score | farm average | +0.240 [+0.171, +0.299] beats | +0.198 [+0.150, +0.242] beats | +0.190 [+0.153, +0.225] beats | +0.187 [+0.164, +0.210] beats |
+| small transformer (C) vs fitted power curve | MAE | Hill of Towie | +0.009 [−0.029, +0.048] tie | −0.017 [−0.058, +0.027] tie | −0.013 [−0.050, +0.028] tie | −0.018 [−0.044, +0.007] tie |
+| small transformer (C) vs fitted power curve | MAE | Kelmarsh | +0.056 [−0.022, +0.121] tie | +0.058 [+0.003, +0.111] beats | +0.061 [+0.015, +0.100] beats | +0.017 [−0.021, +0.055] tie |
+| small transformer (C) vs fitted power curve | MAE | Penmanshiel | +0.073 [−0.068, +0.213] tie | +0.064 [−0.042, +0.167] tie | +0.057 [−0.029, +0.136] tie | −0.039 [−0.072, −0.008] loses |
+| small transformer (C) vs fitted power curve | MAE | farm average | +0.043 [−0.013, +0.097] tie | +0.031 [−0.012, +0.076] tie | +0.032 [−0.005, +0.068] tie | −0.016 [−0.033, +0.003] tie |
+| small transformer (C) vs fitted power curve | probabilistic score | Hill of Towie | +0.241 [+0.211, +0.274] beats | +0.214 [+0.180, +0.251] beats | +0.213 [+0.181, +0.249] beats | +0.184 [+0.161, +0.208] beats |
+| small transformer (C) vs fitted power curve | probabilistic score | Kelmarsh | +0.290 [+0.235, +0.337] beats | +0.289 [+0.245, +0.326] beats | +0.278 [+0.241, +0.312] beats | +0.211 [+0.176, +0.245] beats |
+| small transformer (C) vs fitted power curve | probabilistic score | Penmanshiel | +0.294 [+0.188, +0.405] beats | +0.290 [+0.205, +0.374] beats | +0.278 [+0.207, +0.342] beats | +0.160 [+0.133, +0.186] beats |
+| small transformer (C) vs fitted power curve | probabilistic score | farm average | +0.272 [+0.228, +0.315] beats | +0.260 [+0.224, +0.296] beats | +0.253 [+0.223, +0.283] beats | +0.183 [+0.167, +0.199] beats |
+| gradient boosting (A) vs library power curve | MAE | Hill of Towie | +0.141 [+0.104, +0.179] beats | +0.113 [+0.085, +0.143] beats | +0.097 [+0.073, +0.120] beats | +0.044 [+0.028, +0.060] beats |
+| gradient boosting (A) vs library power curve | MAE | Kelmarsh | +0.320 [+0.189, +0.437] beats | +0.289 [+0.214, +0.360] beats | +0.275 [+0.205, +0.328] beats | +0.197 [+0.151, +0.243] beats |
+| gradient boosting (A) vs library power curve | MAE | Penmanshiel | +0.368 [+0.128, +0.537] beats | +0.330 [+0.164, +0.459] beats | +0.335 [+0.218, +0.440] beats | +0.113 [+0.049, +0.171] beats |
+| gradient boosting (A) vs library power curve | MAE | farm average | +0.278 [+0.182, +0.363] beats | +0.248 [+0.176, +0.317] beats | +0.242 [+0.190, +0.298] beats | +0.115 [+0.088, +0.143] beats |
+| gradient boosting (A) vs library power curve | probabilistic score | Hill of Towie | +0.356 [+0.331, +0.380] beats | +0.335 [+0.317, +0.353] beats | +0.323 [+0.305, +0.340] beats | +0.264 [+0.250, +0.278] beats |
+| gradient boosting (A) vs library power curve | probabilistic score | Kelmarsh | +0.480 [+0.375, +0.571] beats | +0.454 [+0.391, +0.512] beats | +0.435 [+0.376, +0.480] beats | +0.356 [+0.316, +0.394] beats |
+| gradient boosting (A) vs library power curve | probabilistic score | Penmanshiel | +0.517 [+0.345, +0.635] beats | +0.495 [+0.377, +0.586] beats | +0.497 [+0.413, +0.569] beats | +0.311 [+0.260, +0.356] beats |
+| gradient boosting (A) vs library power curve | probabilistic score | farm average | +0.452 [+0.384, +0.512] beats | +0.432 [+0.379, +0.481] beats | +0.424 [+0.384, +0.462] beats | +0.309 [+0.286, +0.330] beats |
+| gradient boosting (A) vs gradient boosting without history | MAE | Hill of Towie | +0.016 [+0.000, +0.029] beats | +0.010 [−0.000, +0.019] tie | +0.010 [−0.003, +0.022] tie | +0.005 [−0.002, +0.015] tie |
+| gradient boosting (A) vs gradient boosting without history | MAE | Kelmarsh | +0.038 [+0.004, +0.104] beats | +0.022 [+0.000, +0.064] beats | +0.018 [−0.000, +0.051] tie | +0.011 [+0.000, +0.031] beats |
+| gradient boosting (A) vs gradient boosting without history | MAE | Penmanshiel | −0.002 [−0.015, +0.011] tie | +0.001 [−0.009, +0.011] tie | −0.001 [−0.007, +0.006] tie | +0.001 [−0.002, +0.004] tie |
+| gradient boosting (A) vs gradient boosting without history | MAE | farm average | +0.016 [+0.004, +0.034] beats | +0.010 [+0.001, +0.021] beats | +0.008 [+0.000, +0.018] beats | +0.005 [+0.001, +0.011] beats |
+| gradient boosting (A) vs gradient boosting without history | probabilistic score | Hill of Towie | +0.026 [+0.005, +0.046] beats | +0.019 [+0.001, +0.035] beats | +0.019 [−0.002, +0.042] tie | +0.011 [−0.003, +0.030] tie |
+| gradient boosting (A) vs gradient boosting without history | probabilistic score | Kelmarsh | +0.034 [+0.001, +0.097] beats | +0.019 [−0.000, +0.060] tie | +0.016 [−0.000, +0.045] tie | +0.009 [−0.000, +0.027] tie |
+| gradient boosting (A) vs gradient boosting without history | probabilistic score | Penmanshiel | +0.008 [+0.002, +0.013] beats | +0.007 [+0.003, +0.011] beats | +0.006 [+0.002, +0.009] beats | +0.002 [+0.000, +0.004] beats |
+| gradient boosting (A) vs gradient boosting without history | probabilistic score | farm average | +0.022 [+0.009, +0.041] beats | +0.015 [+0.005, +0.026] beats | +0.013 [+0.003, +0.025] beats | +0.007 [+0.001, +0.015] beats |
 | published WindFM vs persistence | MAE | Hill of Towie | +0.020 [−0.084, +0.111] tie | +0.108 [+0.035, +0.180] beats | +0.128 [+0.068, +0.189] beats | +0.167 [+0.095, +0.235] beats |
 | published WindFM vs persistence | MAE | Kelmarsh | +0.056 [−0.108, +0.188] tie | −0.014 [−0.190, +0.149] tie | −0.033 [−0.239, +0.139] tie | +0.052 [−0.069, +0.173] tie |
 | published WindFM vs persistence | MAE | Penmanshiel | −0.029 [−0.096, +0.042] tie | +0.012 [−0.119, +0.116] tie | +0.065 [−0.034, +0.161] tie | +0.083 [−0.013, +0.180] tie |
@@ -591,24 +759,24 @@ The main comparisons per farm:
 | published WindFM vs persistence | probabilistic score | Kelmarsh | +0.293 [+0.161, +0.397] beats | +0.237 [+0.111, +0.353] beats | +0.219 [+0.076, +0.343] beats | +0.292 [+0.198, +0.385] beats |
 | published WindFM vs persistence | probabilistic score | Penmanshiel | +0.207 [+0.132, +0.276] beats | +0.254 [+0.146, +0.342] beats | +0.289 [+0.207, +0.368] beats | +0.310 [+0.236, +0.389] beats |
 | published WindFM vs persistence | probabilistic score | farm average | +0.254 [+0.200, +0.306] beats | +0.279 [+0.220, +0.330] beats | +0.292 [+0.237, +0.339] beats | +0.331 [+0.285, +0.375] beats |
-| published WindFM vs weather → fitted curve | MAE | Hill of Towie | −0.404 [−0.614, −0.225] loses | −0.500 [−0.697, −0.327] loses | −0.463 [−0.640, −0.309] loses | −0.249 [−0.388, −0.115] loses |
-| published WindFM vs weather → fitted curve | MAE | Kelmarsh | −0.794 [−1.115, −0.531] loses | −1.041 [−1.626, −0.670] loses | −1.043 [−1.732, −0.617] loses | −0.594 [−0.832, −0.376] loses |
-| published WindFM vs weather → fitted curve | MAE | Penmanshiel | −0.876 [−1.409, −0.454] loses | −1.142 [−1.515, −0.811] loses | −1.038 [−1.314, −0.772] loses | −0.547 [−0.699, −0.412] loses |
-| published WindFM vs weather → fitted curve | MAE | farm average | −0.669 [−0.876, −0.485] loses | −0.870 [−1.064, −0.686] loses | −0.823 [−1.031, −0.650] loses | −0.451 [−0.549, −0.355] loses |
-| published WindFM vs weather → fitted curve | probabilistic score | Hill of Towie | −0.045 [−0.202, +0.086] tie | −0.105 [−0.251, +0.014] tie | −0.081 [−0.213, +0.029] tie | +0.083 [−0.014, +0.177] tie |
-| published WindFM vs weather → fitted curve | probabilistic score | Kelmarsh | −0.345 [−0.569, −0.151] loses | −0.535 [−0.929, −0.275] loses | −0.544 [−1.021, −0.227] loses | −0.191 [−0.357, −0.038] loses |
-| published WindFM vs weather → fitted curve | probabilistic score | Penmanshiel | −0.446 [−0.857, −0.109] loses | −0.617 [−0.926, −0.353] loses | −0.548 [−0.766, −0.336] loses | −0.164 [−0.278, −0.065] loses |
-| published WindFM vs weather → fitted curve | probabilistic score | farm average | −0.262 [−0.420, −0.115] loses | −0.400 [−0.548, −0.264] loses | −0.371 [−0.523, −0.243] loses | −0.081 [−0.152, −0.011] loses |
-| published WindFM vs weather → library curve | MAE | Hill of Towie | −0.429 [−0.671, −0.230] loses | −0.525 [−0.747, −0.338] loses | −0.476 [−0.680, −0.307] loses | −0.242 [−0.388, −0.103] loses |
-| published WindFM vs weather → library curve | MAE | Kelmarsh | −0.500 [−0.874, −0.216] loses | −0.702 [−1.266, −0.344] loses | −0.723 [−1.418, −0.337] loses | −0.349 [−0.612, −0.126] loses |
-| published WindFM vs weather → library curve | MAE | Penmanshiel | −0.473 [−0.938, −0.126] loses | −0.649 [−0.955, −0.413] loses | −0.527 [−0.720, −0.360] loses | −0.365 [−0.466, −0.276] loses |
-| published WindFM vs weather → library curve | MAE | farm average | −0.466 [−0.670, −0.294] loses | −0.624 [−0.811, −0.464] loses | −0.564 [−0.748, −0.412] loses | −0.320 [−0.416, −0.229] loses |
-| published WindFM vs weather → library curve | probabilistic score | Hill of Towie | −0.064 [−0.244, +0.083] tie | −0.124 [−0.289, +0.007] tie | −0.090 [−0.242, +0.033] tie | +0.088 [−0.016, +0.185] tie |
-| published WindFM vs weather → library curve | probabilistic score | Kelmarsh | −0.125 [−0.368, +0.066] tie | −0.280 [−0.659, −0.034] loses | −0.302 [−0.791, −0.026] loses | −0.008 [−0.192, +0.150] tie |
-| published WindFM vs weather → library curve | probabilistic score | Penmanshiel | −0.136 [−0.481, +0.138] tie | −0.245 [−0.497, −0.055] loses | −0.160 [−0.312, −0.024] loses | −0.027 [−0.106, +0.045] tie |
-| published WindFM vs weather → library curve | probabilistic score | farm average | −0.108 [−0.255, +0.024] tie | −0.215 [−0.350, −0.095] loses | −0.176 [−0.309, −0.065] loses | +0.017 [−0.053, +0.083] tie |
+| published WindFM vs fitted power curve | MAE | Hill of Towie | −0.404 [−0.614, −0.225] loses | −0.500 [−0.697, −0.327] loses | −0.463 [−0.640, −0.309] loses | −0.249 [−0.388, −0.115] loses |
+| published WindFM vs fitted power curve | MAE | Kelmarsh | −0.794 [−1.115, −0.531] loses | −1.041 [−1.626, −0.670] loses | −1.043 [−1.732, −0.617] loses | −0.594 [−0.832, −0.376] loses |
+| published WindFM vs fitted power curve | MAE | Penmanshiel | −0.876 [−1.409, −0.454] loses | −1.142 [−1.515, −0.811] loses | −1.038 [−1.314, −0.772] loses | −0.547 [−0.699, −0.412] loses |
+| published WindFM vs fitted power curve | MAE | farm average | −0.669 [−0.876, −0.485] loses | −0.870 [−1.064, −0.686] loses | −0.823 [−1.031, −0.650] loses | −0.451 [−0.549, −0.355] loses |
+| published WindFM vs fitted power curve | probabilistic score | Hill of Towie | −0.045 [−0.202, +0.086] tie | −0.105 [−0.251, +0.014] tie | −0.081 [−0.213, +0.029] tie | +0.083 [−0.014, +0.177] tie |
+| published WindFM vs fitted power curve | probabilistic score | Kelmarsh | −0.345 [−0.569, −0.151] loses | −0.535 [−0.929, −0.275] loses | −0.544 [−1.021, −0.227] loses | −0.191 [−0.357, −0.038] loses |
+| published WindFM vs fitted power curve | probabilistic score | Penmanshiel | −0.446 [−0.857, −0.109] loses | −0.617 [−0.926, −0.353] loses | −0.548 [−0.766, −0.336] loses | −0.164 [−0.278, −0.065] loses |
+| published WindFM vs fitted power curve | probabilistic score | farm average | −0.262 [−0.420, −0.115] loses | −0.400 [−0.548, −0.264] loses | −0.371 [−0.523, −0.243] loses | −0.081 [−0.152, −0.011] loses |
+| published WindFM vs library power curve | MAE | Hill of Towie | −0.429 [−0.671, −0.230] loses | −0.525 [−0.747, −0.338] loses | −0.476 [−0.680, −0.307] loses | −0.242 [−0.388, −0.103] loses |
+| published WindFM vs library power curve | MAE | Kelmarsh | −0.500 [−0.874, −0.216] loses | −0.702 [−1.266, −0.344] loses | −0.723 [−1.418, −0.337] loses | −0.349 [−0.612, −0.126] loses |
+| published WindFM vs library power curve | MAE | Penmanshiel | −0.473 [−0.938, −0.126] loses | −0.649 [−0.955, −0.413] loses | −0.527 [−0.720, −0.360] loses | −0.365 [−0.466, −0.276] loses |
+| published WindFM vs library power curve | MAE | farm average | −0.466 [−0.670, −0.294] loses | −0.624 [−0.811, −0.464] loses | −0.564 [−0.748, −0.412] loses | −0.320 [−0.416, −0.229] loses |
+| published WindFM vs library power curve | probabilistic score | Hill of Towie | −0.064 [−0.244, +0.083] tie | −0.124 [−0.289, +0.007] tie | −0.090 [−0.242, +0.033] tie | +0.088 [−0.016, +0.185] tie |
+| published WindFM vs library power curve | probabilistic score | Kelmarsh | −0.125 [−0.368, +0.066] tie | −0.280 [−0.659, −0.034] loses | −0.302 [−0.791, −0.026] loses | −0.008 [−0.192, +0.150] tie |
+| published WindFM vs library power curve | probabilistic score | Penmanshiel | −0.136 [−0.481, +0.138] tie | −0.245 [−0.497, −0.055] loses | −0.160 [−0.312, −0.024] loses | −0.027 [−0.106, +0.045] tie |
+| published WindFM vs library power curve | probabilistic score | farm average | −0.108 [−0.255, +0.024] tie | −0.215 [−0.350, −0.095] loses | −0.176 [−0.309, −0.065] loses | +0.017 [−0.053, +0.083] tie |
 
-- **A against the curves.** A beats the weather through the fitted curve at
+- **A against the curves.** A beats the fitted power curve at
   every horizon, on the MAE (+0.178 at 24 h, +0.027 at 168 h; 95% intervals
   +0.129 to +0.228 and +0.012 to +0.042) and on the probabilistic score. It
   beats the library curve too, +0.278 (+0.182 to +0.363) at 24 h. Per farm it
@@ -641,69 +809,69 @@ scored on. MAE / probabilistic score, % of rated power:
 | climatology (mean) | 23.5 / 23.5 | 23.3 / 23.3 | 23.3 / 23.3 | 23.0 / 23.0 |
 | climatological distribution | 21.7 / 15.9 | 21.6 / 15.9 | 21.6 / 15.9 | 21.3 / 15.6 |
 | blend | 19.0 / 19.0 | 20.9 / 20.9 | 21.6 / 21.6 | 22.4 / 22.4 |
-| weather → library curve | 12.4 / 12.4 | 13.3 / 13.3 | 13.8 / 13.8 | 17.2 / 17.2 |
-| weather → fitted curve | 12.7 / 12.7 | 13.4 / 13.4 | 13.9 / 13.9 | 17.1 / 17.1 |
+| library power curve | 12.4 / 12.4 | 13.3 / 13.3 | 13.8 / 13.8 | 17.2 / 17.2 |
+| fitted power curve | 12.7 / 12.7 | 13.4 / 13.4 | 13.9 / 13.9 | 17.1 / 17.1 |
 | published WindFM | 19.3 / 14.2 | 20.8 / 15.3 | 21.7 / 16.0 | 22.6 / 16.8 |
-| A | 10.9 / 8.3 | 11.5 / 8.7 | 12.1 / 9.1 | 16.1 / 12.6 |
-| A without history | 10.9 / 8.3 | 11.5 / 8.7 | 12.0 / 9.1 | 16.1 / 12.5 |
-| B | 13.0 / 10.0 | 13.9 / 10.8 | 14.2 / 11.1 | 17.3 / 13.8 |
-| C | 13.2 / 10.1 | 14.0 / 10.8 | 14.5 / 11.2 | 17.9 / 14.3 |
-| A for an unseen farm (no site measurements) | 12.5 / 9.8 | 13.2 / 10.3 | 13.5 / 10.6 | 16.8 / 13.6 |
+| gradient boosting (A) | 10.9 / 8.3 | 11.5 / 8.7 | 12.1 / 9.1 | 16.1 / 12.6 |
+| gradient boosting without history | 10.9 / 8.3 | 11.5 / 8.7 | 12.0 / 9.1 | 16.1 / 12.5 |
+| fine-tuned WindFM (B) | 13.0 / 10.0 | 13.9 / 10.8 | 14.2 / 11.1 | 17.3 / 13.8 |
+| small transformer (C) | 13.2 / 10.1 | 14.0 / 10.8 | 14.5 / 11.2 | 17.9 / 14.3 |
+| gradient boosting, unseen farm | 12.5 / 9.8 | 13.2 / 10.3 | 13.5 / 10.6 | 16.8 / 13.6 |
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
-| B vs A | MAE | −0.189 [−0.260, −0.122] loses | −0.211 [−0.270, −0.161] loses | −0.179 [−0.224, −0.136] loses | −0.069 [−0.096, −0.042] loses |
-| B vs A | probabilistic score | −0.212 [−0.286, −0.140] loses | −0.244 [−0.298, −0.195] loses | −0.211 [−0.250, −0.173] loses | −0.103 [−0.134, −0.071] loses |
-| C vs A | MAE | −0.208 [−0.271, −0.150] loses | −0.225 [−0.269, −0.185] loses | −0.201 [−0.234, −0.172] loses | −0.108 [−0.127, −0.090] loses |
-| C vs A | probabilistic score | −0.222 [−0.281, −0.165] loses | −0.245 [−0.289, −0.208] loses | −0.225 [−0.254, −0.196] loses | −0.142 [−0.159, −0.125] loses |
-| A vs weather → fitted curve | MAE | +0.143 [+0.106, +0.186] beats | +0.144 [+0.112, +0.180] beats | +0.131 [+0.101, +0.161] beats | +0.055 [+0.038, +0.074] beats |
-| A vs weather → fitted curve | probabilistic score | +0.349 [+0.321, +0.381] beats | +0.351 [+0.328, +0.377] beats | +0.341 [+0.321, +0.362] beats | +0.265 [+0.252, +0.281] beats |
-| A vs weather → library curve | MAE | +0.125 [+0.092, +0.161] beats | +0.137 [+0.108, +0.169] beats | +0.124 [+0.098, +0.152] beats | +0.059 [+0.042, +0.078] beats |
-| A vs weather → library curve | probabilistic score | +0.335 [+0.309, +0.363] beats | +0.346 [+0.324, +0.370] beats | +0.336 [+0.318, +0.355] beats | +0.268 [+0.254, +0.283] beats |
-| A vs blend | MAE | +0.428 [+0.373, +0.485] beats | +0.452 [+0.401, +0.508] beats | +0.443 [+0.393, +0.491] beats | +0.278 [+0.230, +0.330] beats |
-| A vs blend | probabilistic score | +0.565 [+0.524, +0.608] beats | +0.585 [+0.548, +0.626] beats | +0.577 [+0.542, +0.613] beats | +0.439 [+0.404, +0.476] beats |
-| A vs climatological distribution | MAE | +0.497 [+0.432, +0.559] beats | +0.471 [+0.407, +0.532] beats | +0.442 [+0.380, +0.498] beats | +0.240 [+0.180, +0.301] beats |
-| A vs climatological distribution | probabilistic score | +0.480 [+0.413, +0.541] beats | +0.453 [+0.391, +0.512] beats | +0.423 [+0.365, +0.477] beats | +0.197 [+0.143, +0.250] beats |
-| A vs climatology (mean) | MAE | +0.536 [+0.468, +0.601] beats | +0.507 [+0.443, +0.570] beats | +0.482 [+0.424, +0.537] beats | +0.299 [+0.243, +0.357] beats |
-| A vs climatology (mean) | probabilistic score | +0.647 [+0.597, +0.696] beats | +0.627 [+0.579, +0.673] beats | +0.607 [+0.565, +0.648] beats | +0.455 [+0.415, +0.497] beats |
-| A vs persistence | MAE | +0.478 [+0.428, +0.523] beats | +0.538 [+0.502, +0.573] beats | +0.544 [+0.512, +0.573] beats | +0.438 [+0.402, +0.476] beats |
-| A vs persistence | probabilistic score | +0.604 [+0.566, +0.637] beats | +0.650 [+0.624, +0.676] beats | +0.654 [+0.631, +0.675] beats | +0.563 [+0.536, +0.591] beats |
-| B vs weather → fitted curve | MAE | −0.018 [−0.076, +0.037] tie | −0.036 [−0.075, +0.008] tie | −0.024 [−0.051, +0.007] tie | −0.011 [−0.040, +0.020] tie |
-| B vs weather → fitted curve | probabilistic score | +0.211 [+0.162, +0.260] beats | +0.193 [+0.160, +0.232] beats | +0.202 [+0.180, +0.230] beats | +0.190 [+0.163, +0.218] beats |
-| B vs weather → library curve | MAE | −0.040 [−0.096, +0.014] tie | −0.045 [−0.084, +0.000] tie | −0.032 [−0.061, +0.003] tie | −0.006 [−0.032, +0.022] tie |
-| B vs weather → library curve | probabilistic score | +0.194 [+0.149, +0.242] beats | +0.187 [+0.153, +0.225] beats | +0.196 [+0.173, +0.225] beats | +0.193 [+0.170, +0.220] beats |
-| B vs blend | MAE | +0.319 [+0.255, +0.391] beats | +0.337 [+0.280, +0.399] beats | +0.343 [+0.296, +0.394] beats | +0.228 [+0.176, +0.286] beats |
-| B vs blend | probabilistic score | +0.473 [+0.419, +0.531] beats | +0.484 [+0.437, +0.533] beats | +0.488 [+0.450, +0.528] beats | +0.381 [+0.338, +0.428] beats |
-| B vs climatological distribution | MAE | +0.402 [+0.318, +0.482] beats | +0.359 [+0.288, +0.430] beats | +0.342 [+0.282, +0.402] beats | +0.188 [+0.129, +0.244] beats |
-| B vs climatological distribution | probabilistic score | +0.369 [+0.278, +0.457] beats | +0.320 [+0.243, +0.396] beats | +0.302 [+0.241, +0.362] beats | +0.115 [+0.055, +0.172] beats |
-| B vs climatology (mean) | MAE | +0.448 [+0.367, +0.527] beats | +0.403 [+0.334, +0.473] beats | +0.389 [+0.331, +0.449] beats | +0.250 [+0.191, +0.314] beats |
-| B vs climatology (mean) | probabilistic score | +0.572 [+0.507, +0.636] beats | +0.535 [+0.479, +0.592] beats | +0.524 [+0.477, +0.571] beats | +0.399 [+0.351, +0.450] beats |
-| B vs persistence | MAE | +0.380 [+0.331, +0.424] beats | +0.440 [+0.402, +0.475] beats | +0.462 [+0.432, +0.492] beats | +0.399 [+0.358, +0.439] beats |
-| B vs persistence | probabilistic score | +0.519 [+0.480, +0.556] beats | +0.564 [+0.534, +0.592] beats | +0.581 [+0.557, +0.604] beats | +0.518 [+0.484, +0.552] beats |
-| C vs weather → fitted curve | MAE | −0.034 [−0.076, +0.006] tie | −0.048 [−0.081, −0.018] loses | −0.044 [−0.070, −0.017] loses | −0.048 [−0.066, −0.025] loses |
-| C vs weather → fitted curve | probabilistic score | +0.205 [+0.171, +0.240] beats | +0.192 [+0.165, +0.220] beats | +0.192 [+0.170, +0.215] beats | +0.161 [+0.144, +0.180] beats |
-| C vs weather → library curve | MAE | −0.057 [−0.107, −0.013] loses | −0.057 [−0.088, −0.028] loses | −0.052 [−0.077, −0.026] loses | −0.043 [−0.062, −0.020] loses |
-| C vs weather → library curve | probabilistic score | +0.188 [+0.149, +0.224] beats | +0.186 [+0.159, +0.214] beats | +0.186 [+0.164, +0.211] beats | +0.165 [+0.148, +0.184] beats |
-| C vs blend | MAE | +0.309 [+0.245, +0.375] beats | +0.330 [+0.272, +0.389] beats | +0.331 [+0.273, +0.390] beats | +0.200 [+0.147, +0.256] beats |
-| C vs blend | probabilistic score | +0.469 [+0.416, +0.522] beats | +0.483 [+0.437, +0.532] beats | +0.482 [+0.437, +0.529] beats | +0.359 [+0.318, +0.401] beats |
-| C vs climatological distribution | MAE | +0.393 [+0.314, +0.465] beats | +0.352 [+0.282, +0.422] beats | +0.329 [+0.260, +0.397] beats | +0.158 [+0.095, +0.222] beats |
-| C vs climatological distribution | probabilistic score | +0.364 [+0.279, +0.441] beats | +0.319 [+0.244, +0.394] beats | +0.294 [+0.222, +0.364] beats | +0.083 [+0.024, +0.144] beats |
-| C vs climatology (mean) | MAE | +0.440 [+0.364, +0.513] beats | +0.396 [+0.325, +0.467] beats | +0.377 [+0.309, +0.444] beats | +0.223 [+0.165, +0.285] beats |
-| C vs climatology (mean) | probabilistic score | +0.569 [+0.506, +0.628] beats | +0.535 [+0.477, +0.592] beats | +0.518 [+0.465, +0.572] beats | +0.378 [+0.331, +0.426] beats |
-| C vs persistence | MAE | +0.370 [+0.315, +0.420] beats | +0.434 [+0.391, +0.477] beats | +0.452 [+0.414, +0.490] beats | +0.377 [+0.335, +0.420] beats |
-| C vs persistence | probabilistic score | +0.516 [+0.473, +0.554] beats | +0.564 [+0.531, +0.596] beats | +0.576 [+0.546, +0.606] beats | +0.501 [+0.468, +0.535] beats |
-| B vs C | MAE | +0.015 [−0.032, +0.066] tie | +0.011 [−0.029, +0.056] tie | +0.019 [−0.014, +0.049] tie | +0.035 [+0.013, +0.061] beats |
-| B vs C | probabilistic score | +0.008 [−0.046, +0.060] tie | +0.001 [−0.043, +0.050] tie | +0.012 [−0.020, +0.042] tie | +0.034 [+0.010, +0.060] beats |
-| A vs A without history | MAE | +0.004 [−0.002, +0.010] tie | +0.002 [−0.003, +0.006] tie | −0.000 [−0.003, +0.002] tie | −0.000 [−0.003, +0.002] tie |
-| A vs A without history | probabilistic score | +0.001 [−0.007, +0.008] tie | −0.000 [−0.007, +0.006] tie | −0.001 [−0.003, +0.002] tie | −0.001 [−0.003, +0.002] tie |
-| weather → fitted curve vs weather → library curve | MAE | −0.021 [−0.051, +0.001] tie | −0.008 [−0.029, +0.010] tie | −0.008 [−0.022, +0.006] tie | +0.005 [−0.002, +0.011] tie |
-| weather → fitted curve vs weather → library curve | probabilistic score | −0.021 [−0.051, +0.001] tie | −0.008 [−0.029, +0.010] tie | −0.008 [−0.022, +0.006] tie | +0.005 [−0.002, +0.011] tie |
-| weather → fitted curve vs persistence | MAE | +0.391 [+0.337, +0.443] beats | +0.460 [+0.413, +0.502] beats | +0.475 [+0.439, +0.508] beats | +0.405 [+0.366, +0.442] beats |
-| weather → fitted curve vs persistence | probabilistic score | +0.391 [+0.337, +0.443] beats | +0.460 [+0.413, +0.502] beats | +0.475 [+0.439, +0.508] beats | +0.405 [+0.366, +0.442] beats |
-| weather → library curve vs persistence | MAE | +0.404 [+0.346, +0.459] beats | +0.464 [+0.418, +0.507] beats | +0.479 [+0.443, +0.511] beats | +0.403 [+0.365, +0.440] beats |
-| weather → library curve vs persistence | probabilistic score | +0.404 [+0.346, +0.459] beats | +0.464 [+0.418, +0.507] beats | +0.479 [+0.443, +0.511] beats | +0.403 [+0.365, +0.440] beats |
-| B vs published WindFM | MAE | +0.330 [+0.282, +0.379] beats | +0.334 [+0.276, +0.390] beats | +0.345 [+0.290, +0.395] beats | +0.238 [+0.180, +0.296] beats |
-| B vs published WindFM | probabilistic score | +0.294 [+0.240, +0.352] beats | +0.295 [+0.235, +0.352] beats | +0.308 [+0.256, +0.356] beats | +0.177 [+0.114, +0.237] beats |
+| fine-tuned WindFM (B) vs gradient boosting (A) | MAE | −0.189 [−0.260, −0.122] loses | −0.211 [−0.270, −0.161] loses | −0.179 [−0.224, −0.136] loses | −0.069 [−0.096, −0.042] loses |
+| fine-tuned WindFM (B) vs gradient boosting (A) | probabilistic score | −0.212 [−0.286, −0.140] loses | −0.244 [−0.298, −0.195] loses | −0.211 [−0.250, −0.173] loses | −0.103 [−0.134, −0.071] loses |
+| small transformer (C) vs gradient boosting (A) | MAE | −0.208 [−0.271, −0.150] loses | −0.225 [−0.269, −0.185] loses | −0.201 [−0.234, −0.172] loses | −0.108 [−0.127, −0.090] loses |
+| small transformer (C) vs gradient boosting (A) | probabilistic score | −0.222 [−0.281, −0.165] loses | −0.245 [−0.289, −0.208] loses | −0.225 [−0.254, −0.196] loses | −0.142 [−0.159, −0.125] loses |
+| gradient boosting (A) vs fitted power curve | MAE | +0.143 [+0.106, +0.186] beats | +0.144 [+0.112, +0.180] beats | +0.131 [+0.101, +0.161] beats | +0.055 [+0.038, +0.074] beats |
+| gradient boosting (A) vs fitted power curve | probabilistic score | +0.349 [+0.321, +0.381] beats | +0.351 [+0.328, +0.377] beats | +0.341 [+0.321, +0.362] beats | +0.265 [+0.252, +0.281] beats |
+| gradient boosting (A) vs library power curve | MAE | +0.125 [+0.092, +0.161] beats | +0.137 [+0.108, +0.169] beats | +0.124 [+0.098, +0.152] beats | +0.059 [+0.042, +0.078] beats |
+| gradient boosting (A) vs library power curve | probabilistic score | +0.335 [+0.309, +0.363] beats | +0.346 [+0.324, +0.370] beats | +0.336 [+0.318, +0.355] beats | +0.268 [+0.254, +0.283] beats |
+| gradient boosting (A) vs blend | MAE | +0.428 [+0.373, +0.485] beats | +0.452 [+0.401, +0.508] beats | +0.443 [+0.393, +0.491] beats | +0.278 [+0.230, +0.330] beats |
+| gradient boosting (A) vs blend | probabilistic score | +0.565 [+0.524, +0.608] beats | +0.585 [+0.548, +0.626] beats | +0.577 [+0.542, +0.613] beats | +0.439 [+0.404, +0.476] beats |
+| gradient boosting (A) vs climatological distribution | MAE | +0.497 [+0.432, +0.559] beats | +0.471 [+0.407, +0.532] beats | +0.442 [+0.380, +0.498] beats | +0.240 [+0.180, +0.301] beats |
+| gradient boosting (A) vs climatological distribution | probabilistic score | +0.480 [+0.413, +0.541] beats | +0.453 [+0.391, +0.512] beats | +0.423 [+0.365, +0.477] beats | +0.197 [+0.143, +0.250] beats |
+| gradient boosting (A) vs climatology (mean) | MAE | +0.536 [+0.468, +0.601] beats | +0.507 [+0.443, +0.570] beats | +0.482 [+0.424, +0.537] beats | +0.299 [+0.243, +0.357] beats |
+| gradient boosting (A) vs climatology (mean) | probabilistic score | +0.647 [+0.597, +0.696] beats | +0.627 [+0.579, +0.673] beats | +0.607 [+0.565, +0.648] beats | +0.455 [+0.415, +0.497] beats |
+| gradient boosting (A) vs persistence | MAE | +0.478 [+0.428, +0.523] beats | +0.538 [+0.502, +0.573] beats | +0.544 [+0.512, +0.573] beats | +0.438 [+0.402, +0.476] beats |
+| gradient boosting (A) vs persistence | probabilistic score | +0.604 [+0.566, +0.637] beats | +0.650 [+0.624, +0.676] beats | +0.654 [+0.631, +0.675] beats | +0.563 [+0.536, +0.591] beats |
+| fine-tuned WindFM (B) vs fitted power curve | MAE | −0.018 [−0.076, +0.037] tie | −0.036 [−0.075, +0.008] tie | −0.024 [−0.051, +0.007] tie | −0.011 [−0.040, +0.020] tie |
+| fine-tuned WindFM (B) vs fitted power curve | probabilistic score | +0.211 [+0.162, +0.260] beats | +0.193 [+0.160, +0.232] beats | +0.202 [+0.180, +0.230] beats | +0.190 [+0.163, +0.218] beats |
+| fine-tuned WindFM (B) vs library power curve | MAE | −0.040 [−0.096, +0.014] tie | −0.045 [−0.084, +0.000] tie | −0.032 [−0.061, +0.003] tie | −0.006 [−0.032, +0.022] tie |
+| fine-tuned WindFM (B) vs library power curve | probabilistic score | +0.194 [+0.149, +0.242] beats | +0.187 [+0.153, +0.225] beats | +0.196 [+0.173, +0.225] beats | +0.193 [+0.170, +0.220] beats |
+| fine-tuned WindFM (B) vs blend | MAE | +0.319 [+0.255, +0.391] beats | +0.337 [+0.280, +0.399] beats | +0.343 [+0.296, +0.394] beats | +0.228 [+0.176, +0.286] beats |
+| fine-tuned WindFM (B) vs blend | probabilistic score | +0.473 [+0.419, +0.531] beats | +0.484 [+0.437, +0.533] beats | +0.488 [+0.450, +0.528] beats | +0.381 [+0.338, +0.428] beats |
+| fine-tuned WindFM (B) vs climatological distribution | MAE | +0.402 [+0.318, +0.482] beats | +0.359 [+0.288, +0.430] beats | +0.342 [+0.282, +0.402] beats | +0.188 [+0.129, +0.244] beats |
+| fine-tuned WindFM (B) vs climatological distribution | probabilistic score | +0.369 [+0.278, +0.457] beats | +0.320 [+0.243, +0.396] beats | +0.302 [+0.241, +0.362] beats | +0.115 [+0.055, +0.172] beats |
+| fine-tuned WindFM (B) vs climatology (mean) | MAE | +0.448 [+0.367, +0.527] beats | +0.403 [+0.334, +0.473] beats | +0.389 [+0.331, +0.449] beats | +0.250 [+0.191, +0.314] beats |
+| fine-tuned WindFM (B) vs climatology (mean) | probabilistic score | +0.572 [+0.507, +0.636] beats | +0.535 [+0.479, +0.592] beats | +0.524 [+0.477, +0.571] beats | +0.399 [+0.351, +0.450] beats |
+| fine-tuned WindFM (B) vs persistence | MAE | +0.380 [+0.331, +0.424] beats | +0.440 [+0.402, +0.475] beats | +0.462 [+0.432, +0.492] beats | +0.399 [+0.358, +0.439] beats |
+| fine-tuned WindFM (B) vs persistence | probabilistic score | +0.519 [+0.480, +0.556] beats | +0.564 [+0.534, +0.592] beats | +0.581 [+0.557, +0.604] beats | +0.518 [+0.484, +0.552] beats |
+| small transformer (C) vs fitted power curve | MAE | −0.034 [−0.076, +0.006] tie | −0.048 [−0.081, −0.018] loses | −0.044 [−0.070, −0.017] loses | −0.048 [−0.066, −0.025] loses |
+| small transformer (C) vs fitted power curve | probabilistic score | +0.205 [+0.171, +0.240] beats | +0.192 [+0.165, +0.220] beats | +0.192 [+0.170, +0.215] beats | +0.161 [+0.144, +0.180] beats |
+| small transformer (C) vs library power curve | MAE | −0.057 [−0.107, −0.013] loses | −0.057 [−0.088, −0.028] loses | −0.052 [−0.077, −0.026] loses | −0.043 [−0.062, −0.020] loses |
+| small transformer (C) vs library power curve | probabilistic score | +0.188 [+0.149, +0.224] beats | +0.186 [+0.159, +0.214] beats | +0.186 [+0.164, +0.211] beats | +0.165 [+0.148, +0.184] beats |
+| small transformer (C) vs blend | MAE | +0.309 [+0.245, +0.375] beats | +0.330 [+0.272, +0.389] beats | +0.331 [+0.273, +0.390] beats | +0.200 [+0.147, +0.256] beats |
+| small transformer (C) vs blend | probabilistic score | +0.469 [+0.416, +0.522] beats | +0.483 [+0.437, +0.532] beats | +0.482 [+0.437, +0.529] beats | +0.359 [+0.318, +0.401] beats |
+| small transformer (C) vs climatological distribution | MAE | +0.393 [+0.314, +0.465] beats | +0.352 [+0.282, +0.422] beats | +0.329 [+0.260, +0.397] beats | +0.158 [+0.095, +0.222] beats |
+| small transformer (C) vs climatological distribution | probabilistic score | +0.364 [+0.279, +0.441] beats | +0.319 [+0.244, +0.394] beats | +0.294 [+0.222, +0.364] beats | +0.083 [+0.024, +0.144] beats |
+| small transformer (C) vs climatology (mean) | MAE | +0.440 [+0.364, +0.513] beats | +0.396 [+0.325, +0.467] beats | +0.377 [+0.309, +0.444] beats | +0.223 [+0.165, +0.285] beats |
+| small transformer (C) vs climatology (mean) | probabilistic score | +0.569 [+0.506, +0.628] beats | +0.535 [+0.477, +0.592] beats | +0.518 [+0.465, +0.572] beats | +0.378 [+0.331, +0.426] beats |
+| small transformer (C) vs persistence | MAE | +0.370 [+0.315, +0.420] beats | +0.434 [+0.391, +0.477] beats | +0.452 [+0.414, +0.490] beats | +0.377 [+0.335, +0.420] beats |
+| small transformer (C) vs persistence | probabilistic score | +0.516 [+0.473, +0.554] beats | +0.564 [+0.531, +0.596] beats | +0.576 [+0.546, +0.606] beats | +0.501 [+0.468, +0.535] beats |
+| fine-tuned WindFM (B) vs small transformer (C) | MAE | +0.015 [−0.032, +0.066] tie | +0.011 [−0.029, +0.056] tie | +0.019 [−0.014, +0.049] tie | +0.035 [+0.013, +0.061] beats |
+| fine-tuned WindFM (B) vs small transformer (C) | probabilistic score | +0.008 [−0.046, +0.060] tie | +0.001 [−0.043, +0.050] tie | +0.012 [−0.020, +0.042] tie | +0.034 [+0.010, +0.060] beats |
+| gradient boosting (A) vs gradient boosting without history | MAE | +0.004 [−0.002, +0.010] tie | +0.002 [−0.003, +0.006] tie | −0.000 [−0.003, +0.002] tie | −0.000 [−0.003, +0.002] tie |
+| gradient boosting (A) vs gradient boosting without history | probabilistic score | +0.001 [−0.007, +0.008] tie | −0.000 [−0.007, +0.006] tie | −0.001 [−0.003, +0.002] tie | −0.001 [−0.003, +0.002] tie |
+| fitted power curve vs library power curve | MAE | −0.021 [−0.051, +0.001] tie | −0.008 [−0.029, +0.010] tie | −0.008 [−0.022, +0.006] tie | +0.005 [−0.002, +0.011] tie |
+| fitted power curve vs library power curve | probabilistic score | −0.021 [−0.051, +0.001] tie | −0.008 [−0.029, +0.010] tie | −0.008 [−0.022, +0.006] tie | +0.005 [−0.002, +0.011] tie |
+| fitted power curve vs persistence | MAE | +0.391 [+0.337, +0.443] beats | +0.460 [+0.413, +0.502] beats | +0.475 [+0.439, +0.508] beats | +0.405 [+0.366, +0.442] beats |
+| fitted power curve vs persistence | probabilistic score | +0.391 [+0.337, +0.443] beats | +0.460 [+0.413, +0.502] beats | +0.475 [+0.439, +0.508] beats | +0.405 [+0.366, +0.442] beats |
+| library power curve vs persistence | MAE | +0.404 [+0.346, +0.459] beats | +0.464 [+0.418, +0.507] beats | +0.479 [+0.443, +0.511] beats | +0.403 [+0.365, +0.440] beats |
+| library power curve vs persistence | probabilistic score | +0.404 [+0.346, +0.459] beats | +0.464 [+0.418, +0.507] beats | +0.479 [+0.443, +0.511] beats | +0.403 [+0.365, +0.440] beats |
+| fine-tuned WindFM (B) vs published WindFM | MAE | +0.330 [+0.282, +0.379] beats | +0.334 [+0.276, +0.390] beats | +0.345 [+0.290, +0.395] beats | +0.238 [+0.180, +0.296] beats |
+| fine-tuned WindFM (B) vs published WindFM | probabilistic score | +0.294 [+0.240, +0.352] beats | +0.295 [+0.235, +0.352] beats | +0.308 [+0.256, +0.356] beats | +0.177 [+0.114, +0.237] beats |
 | published WindFM vs persistence | MAE | +0.074 [+0.008, +0.139] beats | +0.160 [+0.079, +0.233] beats | +0.178 [+0.098, +0.250] beats | +0.212 [+0.142, +0.277] beats |
 | published WindFM vs persistence | probabilistic score | +0.319 [+0.269, +0.363] beats | +0.382 [+0.328, +0.430] beats | +0.394 [+0.340, +0.442] beats | +0.415 [+0.361, +0.465] beats |
 | published WindFM vs blend | MAE | −0.016 [−0.066, +0.047] tie | +0.005 [−0.044, +0.060] tie | −0.003 [−0.055, +0.055] tie | −0.013 [−0.068, +0.055] tie |
@@ -712,12 +880,12 @@ scored on. MAE / probabilistic score, % of rated power:
 | published WindFM vs climatology (mean) | probabilistic score | +0.394 [+0.343, +0.446] beats | +0.341 [+0.301, +0.389] beats | +0.312 [+0.272, +0.361] beats | +0.270 [+0.226, +0.324] beats |
 | published WindFM vs climatological distribution | MAE | +0.108 [+0.034, +0.182] beats | +0.037 [−0.021, +0.099] tie | −0.005 [−0.055, +0.053] tie | −0.065 [−0.129, −0.007] loses |
 | published WindFM vs climatological distribution | probabilistic score | +0.106 [+0.038, +0.177] beats | +0.036 [−0.019, +0.096] tie | −0.009 [−0.058, +0.050] tie | −0.075 [−0.136, −0.013] loses |
-| published WindFM vs weather → fitted curve | MAE | −0.520 [−0.635, −0.415] loses | −0.556 [−0.686, −0.431] loses | −0.564 [−0.701, −0.421] loses | −0.326 [−0.445, −0.221] loses |
-| published WindFM vs weather → fitted curve | probabilistic score | −0.118 [−0.203, −0.045] loses | −0.144 [−0.234, −0.061] loses | −0.154 [−0.246, −0.060] loses | +0.016 [−0.069, +0.091] tie |
-| published WindFM vs weather → library curve | MAE | −0.552 [−0.697, −0.432] loses | −0.569 [−0.715, −0.429] loses | −0.577 [−0.718, −0.428] loses | −0.320 [−0.441, −0.216] loses |
-| published WindFM vs weather → library curve | probabilistic score | −0.142 [−0.249, −0.057] loses | −0.153 [−0.257, −0.059] loses | −0.163 [−0.258, −0.066] loses | +0.020 [−0.067, +0.096] tie |
-| A for an unseen farm (no site measurements) vs weather → library curve | MAE | −0.007 [−0.040, +0.017] tie | +0.007 [−0.014, +0.023] tie | +0.018 [+0.001, +0.034] beats | +0.022 [+0.011, +0.035] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.214 [+0.192, +0.233] beats | +0.224 [+0.206, +0.239] beats | +0.229 [+0.214, +0.244] beats | +0.207 [+0.194, +0.221] beats |
+| published WindFM vs fitted power curve | MAE | −0.520 [−0.635, −0.415] loses | −0.556 [−0.686, −0.431] loses | −0.564 [−0.701, −0.421] loses | −0.326 [−0.445, −0.221] loses |
+| published WindFM vs fitted power curve | probabilistic score | −0.118 [−0.203, −0.045] loses | −0.144 [−0.234, −0.061] loses | −0.154 [−0.246, −0.060] loses | +0.016 [−0.069, +0.091] tie |
+| published WindFM vs library power curve | MAE | −0.552 [−0.697, −0.432] loses | −0.569 [−0.715, −0.429] loses | −0.577 [−0.718, −0.428] loses | −0.320 [−0.441, −0.216] loses |
+| published WindFM vs library power curve | probabilistic score | −0.142 [−0.249, −0.057] loses | −0.153 [−0.257, −0.059] loses | −0.163 [−0.258, −0.066] loses | +0.020 [−0.067, +0.096] tie |
+| gradient boosting, unseen farm vs library power curve | MAE | −0.007 [−0.040, +0.017] tie | +0.007 [−0.014, +0.023] tie | +0.018 [+0.001, +0.034] beats | +0.022 [+0.011, +0.035] beats |
+| gradient boosting, unseen farm vs library power curve | probabilistic score | +0.214 [+0.192, +0.233] beats | +0.224 [+0.206, +0.239] beats | +0.229 [+0.214, +0.244] beats | +0.207 [+0.194, +0.221] beats |
 
 The protocol's confirmation rule asks whether the chosen method, A, loses to
 the method it replaced, the fitted curve, on the 24 h MAE at Hill of Towie in
@@ -752,83 +920,83 @@ and horizon, MAE / probabilistic score:
 | blend | Kelmarsh | 16.7 / 16.7 | 18.9 / 18.9 | 20.0 / 20.0 | 21.7 / 21.7 |
 | blend | Penmanshiel | 21.2 / 21.2 | 23.8 / 23.8 | 24.8 / 24.8 | 25.9 / 25.9 |
 | blend | farm average | 18.6 / 18.6 | 20.8 / 20.8 | 21.7 / 21.7 | 22.9 / 22.9 |
-| weather → library curve | Hill of Towie | 12.6 / 12.6 | 12.9 / 12.9 | 13.7 / 13.7 | 16.9 / 16.9 |
-| weather → library curve | Kelmarsh | 12.3 / 12.3 | 12.5 / 12.5 | 12.9 / 12.9 | 16.7 / 16.7 |
-| weather → library curve | Penmanshiel | 15.7 / 15.7 | 16.0 / 16.0 | 16.5 / 16.5 | 19.5 / 19.5 |
-| weather → library curve | farm average | 13.5 / 13.5 | 13.8 / 13.8 | 14.4 / 14.4 | 17.7 / 17.7 |
-| weather → fitted curve | Hill of Towie | 12.6 / 12.6 | 13.0 / 13.0 | 13.7 / 13.7 | 16.8 / 16.8 |
-| weather → fitted curve | Kelmarsh | 9.0 / 9.0 | 9.4 / 9.4 | 9.9 / 9.9 | 13.3 / 13.3 |
-| weather → fitted curve | Penmanshiel | 11.2 / 11.2 | 11.8 / 11.8 | 12.6 / 12.6 | 17.3 / 17.3 |
-| weather → fitted curve | farm average | 11.0 / 11.0 | 11.4 / 11.4 | 12.1 / 12.1 | 15.8 / 15.8 |
-| A | Hill of Towie | 10.9 / 8.1 | 11.4 / 8.6 | 12.3 / 9.2 | 16.0 / 12.4 |
-| A | Kelmarsh | 7.7 / 5.9 | 8.1 / 6.2 | 8.7 / 6.7 | 12.6 / 10.0 |
-| A | Penmanshiel | 9.7 / 7.3 | 10.5 / 7.9 | 11.6 / 8.8 | 17.3 / 13.5 |
-| A | farm average | 9.4 / 7.1 | 10.0 / 7.6 | 10.9 / 8.2 | 15.3 / 12.0 |
-| A without history | Hill of Towie | 11.0 / 8.3 | 11.5 / 8.7 | 12.3 / 9.4 | 16.1 / 12.5 |
-| A without history | Kelmarsh | 7.8 / 6.0 | 8.2 / 6.3 | 8.8 / 6.8 | 12.6 / 10.1 |
-| A without history | Penmanshiel | 9.7 / 7.3 | 10.5 / 8.0 | 11.6 / 8.8 | 17.4 / 13.6 |
-| A without history | farm average | 9.5 / 7.2 | 10.1 / 7.6 | 10.9 / 8.3 | 15.4 / 12.0 |
-| B | Hill of Towie | 12.6 / 9.7 | 13.1 / 10.1 | 13.7 / 10.6 | 16.5 / 13.1 |
-| B | Kelmarsh | 9.6 / 7.3 | 10.1 / 7.7 | 10.7 / 8.2 | 14.0 / 11.1 |
-| B | Penmanshiel | 11.8 / 9.0 | 12.6 / 9.6 | 13.4 / 10.3 | 17.9 / 14.3 |
-| B | farm average | 11.3 / 8.7 | 11.9 / 9.1 | 12.6 / 9.7 | 16.1 / 12.8 |
-| C | Hill of Towie | 12.0 / 9.2 | 12.5 / 9.7 | 13.3 / 10.3 | 16.7 / 13.3 |
-| C | Kelmarsh | 8.4 / 6.4 | 8.7 / 6.6 | 9.3 / 7.1 | 13.0 / 10.4 |
-| C | Penmanshiel | 10.5 / 7.9 | 11.2 / 8.5 | 12.2 / 9.4 | 17.8 / 14.4 |
-| C | farm average | 10.3 / 7.8 | 10.8 / 8.3 | 11.6 / 8.9 | 15.8 / 12.7 |
+| library power curve | Hill of Towie | 12.6 / 12.6 | 12.9 / 12.9 | 13.7 / 13.7 | 16.9 / 16.9 |
+| library power curve | Kelmarsh | 12.3 / 12.3 | 12.5 / 12.5 | 12.9 / 12.9 | 16.7 / 16.7 |
+| library power curve | Penmanshiel | 15.7 / 15.7 | 16.0 / 16.0 | 16.5 / 16.5 | 19.5 / 19.5 |
+| library power curve | farm average | 13.5 / 13.5 | 13.8 / 13.8 | 14.4 / 14.4 | 17.7 / 17.7 |
+| fitted power curve | Hill of Towie | 12.6 / 12.6 | 13.0 / 13.0 | 13.7 / 13.7 | 16.8 / 16.8 |
+| fitted power curve | Kelmarsh | 9.0 / 9.0 | 9.4 / 9.4 | 9.9 / 9.9 | 13.3 / 13.3 |
+| fitted power curve | Penmanshiel | 11.2 / 11.2 | 11.8 / 11.8 | 12.6 / 12.6 | 17.3 / 17.3 |
+| fitted power curve | farm average | 11.0 / 11.0 | 11.4 / 11.4 | 12.1 / 12.1 | 15.8 / 15.8 |
+| gradient boosting (A) | Hill of Towie | 10.9 / 8.1 | 11.4 / 8.6 | 12.3 / 9.2 | 16.0 / 12.4 |
+| gradient boosting (A) | Kelmarsh | 7.7 / 5.9 | 8.1 / 6.2 | 8.7 / 6.7 | 12.6 / 10.0 |
+| gradient boosting (A) | Penmanshiel | 9.7 / 7.3 | 10.5 / 7.9 | 11.6 / 8.8 | 17.3 / 13.5 |
+| gradient boosting (A) | farm average | 9.4 / 7.1 | 10.0 / 7.6 | 10.9 / 8.2 | 15.3 / 12.0 |
+| gradient boosting without history | Hill of Towie | 11.0 / 8.3 | 11.5 / 8.7 | 12.3 / 9.4 | 16.1 / 12.5 |
+| gradient boosting without history | Kelmarsh | 7.8 / 6.0 | 8.2 / 6.3 | 8.8 / 6.8 | 12.6 / 10.1 |
+| gradient boosting without history | Penmanshiel | 9.7 / 7.3 | 10.5 / 8.0 | 11.6 / 8.8 | 17.4 / 13.6 |
+| gradient boosting without history | farm average | 9.5 / 7.2 | 10.1 / 7.6 | 10.9 / 8.3 | 15.4 / 12.0 |
+| fine-tuned WindFM (B) | Hill of Towie | 12.6 / 9.7 | 13.1 / 10.1 | 13.7 / 10.6 | 16.5 / 13.1 |
+| fine-tuned WindFM (B) | Kelmarsh | 9.6 / 7.3 | 10.1 / 7.7 | 10.7 / 8.2 | 14.0 / 11.1 |
+| fine-tuned WindFM (B) | Penmanshiel | 11.8 / 9.0 | 12.6 / 9.6 | 13.4 / 10.3 | 17.9 / 14.3 |
+| fine-tuned WindFM (B) | farm average | 11.3 / 8.7 | 11.9 / 9.1 | 12.6 / 9.7 | 16.1 / 12.8 |
+| small transformer (C) | Hill of Towie | 12.0 / 9.2 | 12.5 / 9.7 | 13.3 / 10.3 | 16.7 / 13.3 |
+| small transformer (C) | Kelmarsh | 8.4 / 6.4 | 8.7 / 6.6 | 9.3 / 7.1 | 13.0 / 10.4 |
+| small transformer (C) | Penmanshiel | 10.5 / 7.9 | 11.2 / 8.5 | 12.2 / 9.4 | 17.8 / 14.4 |
+| small transformer (C) | farm average | 10.3 / 7.8 | 10.8 / 8.3 | 11.6 / 8.9 | 15.8 / 12.7 |
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
-| B vs A | MAE | −0.202 [−0.243, −0.163] loses | −0.191 [−0.228, −0.155] loses | −0.161 [−0.197, −0.129] loses | −0.053 [−0.075, −0.030] loses |
-| B vs A | probabilistic score | −0.223 [−0.261, −0.189] loses | −0.210 [−0.244, −0.177] loses | −0.178 [−0.209, −0.150] loses | −0.071 [−0.090, −0.053] loses |
-| C vs A | MAE | −0.095 [−0.116, −0.075] loses | −0.081 [−0.099, −0.064] loses | −0.068 [−0.082, −0.053] loses | −0.033 [−0.042, −0.022] loses |
-| C vs A | probabilistic score | −0.103 [−0.123, −0.083] loses | −0.093 [−0.110, −0.076] loses | −0.085 [−0.100, −0.070] loses | −0.063 [−0.072, −0.052] loses |
-| A vs weather → fitted curve | MAE | +0.141 [+0.120, +0.162] beats | +0.121 [+0.100, +0.140] beats | +0.101 [+0.083, +0.119] beats | +0.030 [+0.017, +0.042] beats |
-| A vs weather → fitted curve | probabilistic score | +0.353 [+0.340, +0.367] beats | +0.336 [+0.323, +0.350] beats | +0.318 [+0.305, +0.330] beats | +0.242 [+0.233, +0.251] beats |
-| A vs weather → library curve | MAE | +0.303 [+0.262, +0.342] beats | +0.275 [+0.238, +0.311] beats | +0.245 [+0.212, +0.278] beats | +0.135 [+0.106, +0.164] beats |
-| A vs weather → library curve | probabilistic score | +0.476 [+0.446, +0.504] beats | +0.453 [+0.426, +0.478] beats | +0.427 [+0.403, +0.451] beats | +0.324 [+0.303, +0.346] beats |
-| A vs blend | MAE | +0.493 [+0.459, +0.526] beats | +0.518 [+0.486, +0.549] beats | +0.499 [+0.467, +0.530] beats | +0.331 [+0.291, +0.368] beats |
-| A vs blend | probabilistic score | +0.618 [+0.594, +0.642] beats | +0.636 [+0.613, +0.658] beats | +0.620 [+0.597, +0.642] beats | +0.477 [+0.447, +0.507] beats |
-| A vs climatological distribution | MAE | +0.577 [+0.537, +0.611] beats | +0.549 [+0.508, +0.586] beats | +0.510 [+0.470, +0.548] beats | +0.310 [+0.263, +0.355] beats |
-| A vs climatological distribution | probabilistic score | +0.565 [+0.531, +0.597] beats | +0.535 [+0.499, +0.569] beats | +0.493 [+0.455, +0.527] beats | +0.263 [+0.218, +0.306] beats |
-| A vs climatology (mean) | MAE | +0.611 [+0.582, +0.641] beats | +0.586 [+0.556, +0.618] beats | +0.551 [+0.519, +0.583] beats | +0.367 [+0.327, +0.404] beats |
-| A vs climatology (mean) | probabilistic score | +0.707 [+0.686, +0.729] beats | +0.688 [+0.666, +0.711] beats | +0.659 [+0.636, +0.682] beats | +0.505 [+0.474, +0.534] beats |
-| A vs persistence | MAE | +0.496 [+0.460, +0.529] beats | +0.550 [+0.518, +0.581] beats | +0.542 [+0.509, +0.572] beats | +0.412 [+0.373, +0.448] beats |
-| A vs persistence | probabilistic score | +0.620 [+0.594, +0.644] beats | +0.661 [+0.637, +0.683] beats | +0.652 [+0.628, +0.674] beats | +0.541 [+0.511, +0.569] beats |
-| B vs weather → fitted curve | MAE | −0.033 [−0.061, −0.005] loses | −0.047 [−0.072, −0.022] loses | −0.044 [−0.068, −0.020] loses | −0.021 [−0.040, −0.001] loses |
-| B vs weather → fitted curve | probabilistic score | +0.209 [+0.187, +0.230] beats | +0.197 [+0.177, +0.217] beats | +0.196 [+0.177, +0.215] beats | +0.188 [+0.172, +0.205] beats |
-| B vs weather → library curve | MAE | +0.163 [+0.126, +0.198] beats | +0.136 [+0.103, +0.169] beats | +0.124 [+0.093, +0.153] beats | +0.090 [+0.061, +0.119] beats |
-| B vs weather → library curve | probabilistic score | +0.359 [+0.331, +0.387] beats | +0.337 [+0.311, +0.363] beats | +0.325 [+0.301, +0.349] beats | +0.276 [+0.253, +0.299] beats |
-| B vs blend | MAE | +0.390 [+0.360, +0.421] beats | +0.427 [+0.395, +0.460] beats | +0.419 [+0.386, +0.452] beats | +0.295 [+0.255, +0.335] beats |
-| B vs blend | probabilistic score | +0.533 [+0.510, +0.556] beats | +0.560 [+0.535, +0.585] beats | +0.552 [+0.526, +0.578] beats | +0.440 [+0.406, +0.472] beats |
-| B vs climatological distribution | MAE | +0.491 [+0.453, +0.527] beats | +0.464 [+0.423, +0.501] beats | +0.432 [+0.391, +0.470] beats | +0.274 [+0.229, +0.316] beats |
-| B vs climatological distribution | probabilistic score | +0.467 [+0.433, +0.503] beats | +0.438 [+0.398, +0.475] beats | +0.402 [+0.362, +0.440] beats | +0.211 [+0.164, +0.256] beats |
-| B vs climatology (mean) | MAE | +0.532 [+0.502, +0.564] beats | +0.508 [+0.475, +0.542] beats | +0.479 [+0.445, +0.514] beats | +0.334 [+0.292, +0.374] beats |
-| B vs climatology (mean) | probabilistic score | +0.642 [+0.618, +0.666] beats | +0.622 [+0.597, +0.649] beats | +0.599 [+0.573, +0.626] beats | +0.470 [+0.436, +0.503] beats |
-| B vs persistence | MAE | +0.394 [+0.360, +0.425] beats | +0.464 [+0.432, +0.494] beats | +0.468 [+0.438, +0.497] beats | +0.381 [+0.344, +0.417] beats |
-| B vs persistence | probabilistic score | +0.536 [+0.509, +0.560] beats | +0.589 [+0.564, +0.613] beats | +0.590 [+0.567, +0.613] beats | +0.508 [+0.477, +0.537] beats |
-| C vs weather → fitted curve | MAE | +0.059 [+0.029, +0.089] beats | +0.050 [+0.022, +0.077] beats | +0.040 [+0.016, +0.064] beats | −0.002 [−0.017, +0.014] tie |
-| C vs weather → fitted curve | probabilistic score | +0.287 [+0.263, +0.310] beats | +0.275 [+0.253, +0.297] beats | +0.259 [+0.239, +0.280] beats | +0.195 [+0.182, +0.208] beats |
-| C vs weather → library curve | MAE | +0.237 [+0.191, +0.284] beats | +0.216 [+0.173, +0.259] beats | +0.194 [+0.155, +0.234] beats | +0.107 [+0.075, +0.138] beats |
-| C vs weather → library curve | probabilistic score | +0.421 [+0.386, +0.457] beats | +0.402 [+0.368, +0.435] beats | +0.378 [+0.347, +0.409] beats | +0.282 [+0.257, +0.307] beats |
-| C vs blend | MAE | +0.445 [+0.405, +0.483] beats | +0.479 [+0.444, +0.514] beats | +0.465 [+0.430, +0.499] beats | +0.309 [+0.268, +0.347] beats |
-| C vs blend | probabilistic score | +0.579 [+0.549, +0.609] beats | +0.603 [+0.574, +0.630] beats | +0.588 [+0.559, +0.615] beats | +0.444 [+0.411, +0.476] beats |
-| C vs climatological distribution | MAE | +0.536 [+0.494, +0.576] beats | +0.513 [+0.469, +0.553] beats | +0.477 [+0.433, +0.518] beats | +0.288 [+0.239, +0.333] beats |
-| C vs climatological distribution | probabilistic score | +0.520 [+0.479, +0.558] beats | +0.492 [+0.450, +0.532] beats | +0.449 [+0.406, +0.490] beats | +0.217 [+0.170, +0.263] beats |
-| C vs climatology (mean) | MAE | +0.574 [+0.542, +0.607] beats | +0.553 [+0.520, +0.587] beats | +0.521 [+0.487, +0.554] beats | +0.346 [+0.305, +0.384] beats |
-| C vs climatology (mean) | probabilistic score | +0.677 [+0.652, +0.703] beats | +0.659 [+0.633, +0.686] beats | +0.630 [+0.603, +0.657] beats | +0.474 [+0.441, +0.506] beats |
-| C vs persistence | MAE | +0.448 [+0.406, +0.487] beats | +0.514 [+0.478, +0.549] beats | +0.510 [+0.475, +0.544] beats | +0.393 [+0.353, +0.430] beats |
-| C vs persistence | probabilistic score | +0.581 [+0.549, +0.612] beats | +0.629 [+0.601, +0.657] beats | +0.622 [+0.595, +0.649] beats | +0.512 [+0.479, +0.542] beats |
-| B vs C | MAE | −0.098 [−0.136, −0.061] loses | −0.102 [−0.138, −0.066] loses | −0.087 [−0.122, −0.056] loses | −0.019 [−0.039, +0.000] tie |
-| B vs C | probabilistic score | −0.109 [−0.149, −0.070] loses | −0.107 [−0.145, −0.071] loses | −0.085 [−0.121, −0.054] loses | −0.008 [−0.028, +0.011] tie |
-| A vs A without history | MAE | +0.011 [+0.006, +0.016] beats | +0.006 [+0.003, +0.010] beats | +0.005 [+0.001, +0.009] beats | +0.004 [+0.002, +0.007] beats |
-| A vs A without history | probabilistic score | +0.016 [+0.008, +0.024] beats | +0.011 [+0.005, +0.017] beats | +0.009 [+0.003, +0.014] beats | +0.006 [+0.003, +0.009] beats |
-| weather → fitted curve vs weather → library curve | MAE | +0.189 [+0.156, +0.222] beats | +0.175 [+0.144, +0.204] beats | +0.160 [+0.130, +0.189] beats | +0.109 [+0.081, +0.133] beats |
-| weather → fitted curve vs weather → library curve | probabilistic score | +0.189 [+0.156, +0.222] beats | +0.175 [+0.144, +0.204] beats | +0.160 [+0.130, +0.189] beats | +0.109 [+0.081, +0.133] beats |
-| weather → fitted curve vs persistence | MAE | +0.413 [+0.376, +0.445] beats | +0.488 [+0.456, +0.517] beats | +0.490 [+0.458, +0.519] beats | +0.394 [+0.358, +0.428] beats |
-| weather → fitted curve vs persistence | probabilistic score | +0.413 [+0.376, +0.445] beats | +0.488 [+0.456, +0.517] beats | +0.490 [+0.458, +0.519] beats | +0.394 [+0.358, +0.428] beats |
-| weather → library curve vs persistence | MAE | +0.276 [+0.230, +0.314] beats | +0.380 [+0.341, +0.414] beats | +0.393 [+0.354, +0.427] beats | +0.320 [+0.274, +0.365] beats |
-| weather → library curve vs persistence | probabilistic score | +0.276 [+0.230, +0.314] beats | +0.380 [+0.341, +0.414] beats | +0.393 [+0.354, +0.427] beats | +0.320 [+0.274, +0.365] beats |
+| fine-tuned WindFM (B) vs gradient boosting (A) | MAE | −0.202 [−0.243, −0.163] loses | −0.191 [−0.228, −0.155] loses | −0.161 [−0.197, −0.129] loses | −0.053 [−0.075, −0.030] loses |
+| fine-tuned WindFM (B) vs gradient boosting (A) | probabilistic score | −0.223 [−0.261, −0.189] loses | −0.210 [−0.244, −0.177] loses | −0.178 [−0.209, −0.150] loses | −0.071 [−0.090, −0.053] loses |
+| small transformer (C) vs gradient boosting (A) | MAE | −0.095 [−0.116, −0.075] loses | −0.081 [−0.099, −0.064] loses | −0.068 [−0.082, −0.053] loses | −0.033 [−0.042, −0.022] loses |
+| small transformer (C) vs gradient boosting (A) | probabilistic score | −0.103 [−0.123, −0.083] loses | −0.093 [−0.110, −0.076] loses | −0.085 [−0.100, −0.070] loses | −0.063 [−0.072, −0.052] loses |
+| gradient boosting (A) vs fitted power curve | MAE | +0.141 [+0.120, +0.162] beats | +0.121 [+0.100, +0.140] beats | +0.101 [+0.083, +0.119] beats | +0.030 [+0.017, +0.042] beats |
+| gradient boosting (A) vs fitted power curve | probabilistic score | +0.353 [+0.340, +0.367] beats | +0.336 [+0.323, +0.350] beats | +0.318 [+0.305, +0.330] beats | +0.242 [+0.233, +0.251] beats |
+| gradient boosting (A) vs library power curve | MAE | +0.303 [+0.262, +0.342] beats | +0.275 [+0.238, +0.311] beats | +0.245 [+0.212, +0.278] beats | +0.135 [+0.106, +0.164] beats |
+| gradient boosting (A) vs library power curve | probabilistic score | +0.476 [+0.446, +0.504] beats | +0.453 [+0.426, +0.478] beats | +0.427 [+0.403, +0.451] beats | +0.324 [+0.303, +0.346] beats |
+| gradient boosting (A) vs blend | MAE | +0.493 [+0.459, +0.526] beats | +0.518 [+0.486, +0.549] beats | +0.499 [+0.467, +0.530] beats | +0.331 [+0.291, +0.368] beats |
+| gradient boosting (A) vs blend | probabilistic score | +0.618 [+0.594, +0.642] beats | +0.636 [+0.613, +0.658] beats | +0.620 [+0.597, +0.642] beats | +0.477 [+0.447, +0.507] beats |
+| gradient boosting (A) vs climatological distribution | MAE | +0.577 [+0.537, +0.611] beats | +0.549 [+0.508, +0.586] beats | +0.510 [+0.470, +0.548] beats | +0.310 [+0.263, +0.355] beats |
+| gradient boosting (A) vs climatological distribution | probabilistic score | +0.565 [+0.531, +0.597] beats | +0.535 [+0.499, +0.569] beats | +0.493 [+0.455, +0.527] beats | +0.263 [+0.218, +0.306] beats |
+| gradient boosting (A) vs climatology (mean) | MAE | +0.611 [+0.582, +0.641] beats | +0.586 [+0.556, +0.618] beats | +0.551 [+0.519, +0.583] beats | +0.367 [+0.327, +0.404] beats |
+| gradient boosting (A) vs climatology (mean) | probabilistic score | +0.707 [+0.686, +0.729] beats | +0.688 [+0.666, +0.711] beats | +0.659 [+0.636, +0.682] beats | +0.505 [+0.474, +0.534] beats |
+| gradient boosting (A) vs persistence | MAE | +0.496 [+0.460, +0.529] beats | +0.550 [+0.518, +0.581] beats | +0.542 [+0.509, +0.572] beats | +0.412 [+0.373, +0.448] beats |
+| gradient boosting (A) vs persistence | probabilistic score | +0.620 [+0.594, +0.644] beats | +0.661 [+0.637, +0.683] beats | +0.652 [+0.628, +0.674] beats | +0.541 [+0.511, +0.569] beats |
+| fine-tuned WindFM (B) vs fitted power curve | MAE | −0.033 [−0.061, −0.005] loses | −0.047 [−0.072, −0.022] loses | −0.044 [−0.068, −0.020] loses | −0.021 [−0.040, −0.001] loses |
+| fine-tuned WindFM (B) vs fitted power curve | probabilistic score | +0.209 [+0.187, +0.230] beats | +0.197 [+0.177, +0.217] beats | +0.196 [+0.177, +0.215] beats | +0.188 [+0.172, +0.205] beats |
+| fine-tuned WindFM (B) vs library power curve | MAE | +0.163 [+0.126, +0.198] beats | +0.136 [+0.103, +0.169] beats | +0.124 [+0.093, +0.153] beats | +0.090 [+0.061, +0.119] beats |
+| fine-tuned WindFM (B) vs library power curve | probabilistic score | +0.359 [+0.331, +0.387] beats | +0.337 [+0.311, +0.363] beats | +0.325 [+0.301, +0.349] beats | +0.276 [+0.253, +0.299] beats |
+| fine-tuned WindFM (B) vs blend | MAE | +0.390 [+0.360, +0.421] beats | +0.427 [+0.395, +0.460] beats | +0.419 [+0.386, +0.452] beats | +0.295 [+0.255, +0.335] beats |
+| fine-tuned WindFM (B) vs blend | probabilistic score | +0.533 [+0.510, +0.556] beats | +0.560 [+0.535, +0.585] beats | +0.552 [+0.526, +0.578] beats | +0.440 [+0.406, +0.472] beats |
+| fine-tuned WindFM (B) vs climatological distribution | MAE | +0.491 [+0.453, +0.527] beats | +0.464 [+0.423, +0.501] beats | +0.432 [+0.391, +0.470] beats | +0.274 [+0.229, +0.316] beats |
+| fine-tuned WindFM (B) vs climatological distribution | probabilistic score | +0.467 [+0.433, +0.503] beats | +0.438 [+0.398, +0.475] beats | +0.402 [+0.362, +0.440] beats | +0.211 [+0.164, +0.256] beats |
+| fine-tuned WindFM (B) vs climatology (mean) | MAE | +0.532 [+0.502, +0.564] beats | +0.508 [+0.475, +0.542] beats | +0.479 [+0.445, +0.514] beats | +0.334 [+0.292, +0.374] beats |
+| fine-tuned WindFM (B) vs climatology (mean) | probabilistic score | +0.642 [+0.618, +0.666] beats | +0.622 [+0.597, +0.649] beats | +0.599 [+0.573, +0.626] beats | +0.470 [+0.436, +0.503] beats |
+| fine-tuned WindFM (B) vs persistence | MAE | +0.394 [+0.360, +0.425] beats | +0.464 [+0.432, +0.494] beats | +0.468 [+0.438, +0.497] beats | +0.381 [+0.344, +0.417] beats |
+| fine-tuned WindFM (B) vs persistence | probabilistic score | +0.536 [+0.509, +0.560] beats | +0.589 [+0.564, +0.613] beats | +0.590 [+0.567, +0.613] beats | +0.508 [+0.477, +0.537] beats |
+| small transformer (C) vs fitted power curve | MAE | +0.059 [+0.029, +0.089] beats | +0.050 [+0.022, +0.077] beats | +0.040 [+0.016, +0.064] beats | −0.002 [−0.017, +0.014] tie |
+| small transformer (C) vs fitted power curve | probabilistic score | +0.287 [+0.263, +0.310] beats | +0.275 [+0.253, +0.297] beats | +0.259 [+0.239, +0.280] beats | +0.195 [+0.182, +0.208] beats |
+| small transformer (C) vs library power curve | MAE | +0.237 [+0.191, +0.284] beats | +0.216 [+0.173, +0.259] beats | +0.194 [+0.155, +0.234] beats | +0.107 [+0.075, +0.138] beats |
+| small transformer (C) vs library power curve | probabilistic score | +0.421 [+0.386, +0.457] beats | +0.402 [+0.368, +0.435] beats | +0.378 [+0.347, +0.409] beats | +0.282 [+0.257, +0.307] beats |
+| small transformer (C) vs blend | MAE | +0.445 [+0.405, +0.483] beats | +0.479 [+0.444, +0.514] beats | +0.465 [+0.430, +0.499] beats | +0.309 [+0.268, +0.347] beats |
+| small transformer (C) vs blend | probabilistic score | +0.579 [+0.549, +0.609] beats | +0.603 [+0.574, +0.630] beats | +0.588 [+0.559, +0.615] beats | +0.444 [+0.411, +0.476] beats |
+| small transformer (C) vs climatological distribution | MAE | +0.536 [+0.494, +0.576] beats | +0.513 [+0.469, +0.553] beats | +0.477 [+0.433, +0.518] beats | +0.288 [+0.239, +0.333] beats |
+| small transformer (C) vs climatological distribution | probabilistic score | +0.520 [+0.479, +0.558] beats | +0.492 [+0.450, +0.532] beats | +0.449 [+0.406, +0.490] beats | +0.217 [+0.170, +0.263] beats |
+| small transformer (C) vs climatology (mean) | MAE | +0.574 [+0.542, +0.607] beats | +0.553 [+0.520, +0.587] beats | +0.521 [+0.487, +0.554] beats | +0.346 [+0.305, +0.384] beats |
+| small transformer (C) vs climatology (mean) | probabilistic score | +0.677 [+0.652, +0.703] beats | +0.659 [+0.633, +0.686] beats | +0.630 [+0.603, +0.657] beats | +0.474 [+0.441, +0.506] beats |
+| small transformer (C) vs persistence | MAE | +0.448 [+0.406, +0.487] beats | +0.514 [+0.478, +0.549] beats | +0.510 [+0.475, +0.544] beats | +0.393 [+0.353, +0.430] beats |
+| small transformer (C) vs persistence | probabilistic score | +0.581 [+0.549, +0.612] beats | +0.629 [+0.601, +0.657] beats | +0.622 [+0.595, +0.649] beats | +0.512 [+0.479, +0.542] beats |
+| fine-tuned WindFM (B) vs small transformer (C) | MAE | −0.098 [−0.136, −0.061] loses | −0.102 [−0.138, −0.066] loses | −0.087 [−0.122, −0.056] loses | −0.019 [−0.039, +0.000] tie |
+| fine-tuned WindFM (B) vs small transformer (C) | probabilistic score | −0.109 [−0.149, −0.070] loses | −0.107 [−0.145, −0.071] loses | −0.085 [−0.121, −0.054] loses | −0.008 [−0.028, +0.011] tie |
+| gradient boosting (A) vs gradient boosting without history | MAE | +0.011 [+0.006, +0.016] beats | +0.006 [+0.003, +0.010] beats | +0.005 [+0.001, +0.009] beats | +0.004 [+0.002, +0.007] beats |
+| gradient boosting (A) vs gradient boosting without history | probabilistic score | +0.016 [+0.008, +0.024] beats | +0.011 [+0.005, +0.017] beats | +0.009 [+0.003, +0.014] beats | +0.006 [+0.003, +0.009] beats |
+| fitted power curve vs library power curve | MAE | +0.189 [+0.156, +0.222] beats | +0.175 [+0.144, +0.204] beats | +0.160 [+0.130, +0.189] beats | +0.109 [+0.081, +0.133] beats |
+| fitted power curve vs library power curve | probabilistic score | +0.189 [+0.156, +0.222] beats | +0.175 [+0.144, +0.204] beats | +0.160 [+0.130, +0.189] beats | +0.109 [+0.081, +0.133] beats |
+| fitted power curve vs persistence | MAE | +0.413 [+0.376, +0.445] beats | +0.488 [+0.456, +0.517] beats | +0.490 [+0.458, +0.519] beats | +0.394 [+0.358, +0.428] beats |
+| fitted power curve vs persistence | probabilistic score | +0.413 [+0.376, +0.445] beats | +0.488 [+0.456, +0.517] beats | +0.490 [+0.458, +0.519] beats | +0.394 [+0.358, +0.428] beats |
+| library power curve vs persistence | MAE | +0.276 [+0.230, +0.314] beats | +0.380 [+0.341, +0.414] beats | +0.393 [+0.354, +0.427] beats | +0.320 [+0.274, +0.365] beats |
+| library power curve vs persistence | probabilistic score | +0.276 [+0.230, +0.314] beats | +0.380 [+0.341, +0.414] beats | +0.393 [+0.354, +0.427] beats | +0.320 [+0.274, +0.365] beats |
 
 2025 at Hill of Towie:
 
@@ -838,68 +1006,68 @@ and horizon, MAE / probabilistic score:
 | climatology (mean) | 23.1 / 23.1 | 23.0 / 23.0 | 23.0 / 23.0 | 22.9 / 22.9 |
 | climatological distribution | 21.3 / 15.7 | 21.3 / 15.7 | 21.3 / 15.6 | 21.1 / 15.5 |
 | blend | 18.5 / 18.5 | 20.4 / 20.4 | 21.2 / 21.2 | 22.1 / 22.1 |
-| weather → library curve | 12.1 / 12.1 | 12.7 / 12.7 | 13.3 / 13.3 | 16.7 / 16.7 |
-| weather → fitted curve | 12.3 / 12.3 | 12.8 / 12.8 | 13.5 / 13.5 | 16.7 / 16.7 |
-| A | 10.2 / 7.7 | 11.0 / 8.3 | 11.8 / 8.9 | 15.8 / 12.3 |
-| A without history | 10.3 / 7.8 | 11.0 / 8.4 | 11.8 / 8.9 | 15.8 / 12.3 |
-| B | 12.7 / 9.8 | 13.5 / 10.4 | 14.1 / 10.9 | 17.0 / 13.6 |
-| C | 12.0 / 9.1 | 12.7 / 9.7 | 13.4 / 10.3 | 17.1 / 13.6 |
-| A for an unseen farm (no site measurements) | 12.0 / 9.3 | 12.5 / 9.8 | 13.1 / 10.3 | 16.3 / 13.2 |
+| library power curve | 12.1 / 12.1 | 12.7 / 12.7 | 13.3 / 13.3 | 16.7 / 16.7 |
+| fitted power curve | 12.3 / 12.3 | 12.8 / 12.8 | 13.5 / 13.5 | 16.7 / 16.7 |
+| gradient boosting (A) | 10.2 / 7.7 | 11.0 / 8.3 | 11.8 / 8.9 | 15.8 / 12.3 |
+| gradient boosting without history | 10.3 / 7.8 | 11.0 / 8.4 | 11.8 / 8.9 | 15.8 / 12.3 |
+| fine-tuned WindFM (B) | 12.7 / 9.8 | 13.5 / 10.4 | 14.1 / 10.9 | 17.0 / 13.6 |
+| small transformer (C) | 12.0 / 9.1 | 12.7 / 9.7 | 13.4 / 10.3 | 17.1 / 13.6 |
+| gradient boosting, unseen farm | 12.0 / 9.3 | 12.5 / 9.8 | 13.1 / 10.3 | 16.3 / 13.2 |
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
-| B vs A | MAE | −0.247 [−0.298, −0.193] loses | −0.230 [−0.280, −0.184] loses | −0.197 [−0.239, −0.157] loses | −0.077 [−0.109, −0.042] loses |
-| B vs A | probabilistic score | −0.271 [−0.322, −0.217] loses | −0.254 [−0.300, −0.213] loses | −0.223 [−0.260, −0.190] loses | −0.104 [−0.140, −0.068] loses |
-| C vs A | MAE | −0.176 [−0.216, −0.146] loses | −0.151 [−0.185, −0.123] loses | −0.135 [−0.162, −0.111] loses | −0.078 [−0.091, −0.065] loses |
-| C vs A | probabilistic score | −0.184 [−0.222, −0.151] loses | −0.162 [−0.195, −0.134] loses | −0.151 [−0.177, −0.127] loses | −0.105 [−0.119, −0.091] loses |
-| A vs weather → fitted curve | MAE | +0.171 [+0.149, +0.194] beats | +0.144 [+0.120, +0.169] beats | +0.124 [+0.101, +0.146] beats | +0.050 [+0.039, +0.061] beats |
-| A vs weather → fitted curve | probabilistic score | +0.373 [+0.357, +0.390] beats | +0.352 [+0.336, +0.370] beats | +0.337 [+0.321, +0.352] beats | +0.262 [+0.252, +0.272] beats |
-| A vs weather → library curve | MAE | +0.157 [+0.140, +0.175] beats | +0.132 [+0.114, +0.152] beats | +0.116 [+0.097, +0.134] beats | +0.054 [+0.044, +0.063] beats |
-| A vs weather → library curve | probabilistic score | +0.362 [+0.349, +0.377] beats | +0.344 [+0.331, +0.359] beats | +0.330 [+0.318, +0.343] beats | +0.265 [+0.255, +0.275] beats |
-| A vs blend | MAE | +0.450 [+0.404, +0.493] beats | +0.462 [+0.411, +0.507] beats | +0.444 [+0.389, +0.493] beats | +0.285 [+0.234, +0.334] beats |
-| A vs blend | probabilistic score | +0.584 [+0.551, +0.615] beats | +0.593 [+0.556, +0.626] beats | +0.579 [+0.540, +0.614] beats | +0.445 [+0.408, +0.481] beats |
-| A vs climatological distribution | MAE | +0.521 [+0.475, +0.561] beats | +0.483 [+0.429, +0.530] beats | +0.446 [+0.386, +0.496] beats | +0.250 [+0.185, +0.310] beats |
-| A vs climatological distribution | probabilistic score | +0.508 [+0.466, +0.547] beats | +0.469 [+0.420, +0.514] beats | +0.429 [+0.376, +0.477] beats | +0.209 [+0.152, +0.261] beats |
-| A vs climatology (mean) | MAE | +0.558 [+0.513, +0.601] beats | +0.522 [+0.471, +0.569] beats | +0.487 [+0.432, +0.537] beats | +0.309 [+0.256, +0.360] beats |
-| A vs climatology (mean) | probabilistic score | +0.666 [+0.633, +0.698] beats | +0.639 [+0.601, +0.673] beats | +0.612 [+0.572, +0.649] beats | +0.463 [+0.425, +0.501] beats |
-| A vs persistence | MAE | +0.466 [+0.418, +0.507] beats | +0.515 [+0.459, +0.555] beats | +0.519 [+0.463, +0.560] beats | +0.416 [+0.368, +0.454] beats |
-| A vs persistence | probabilistic score | +0.596 [+0.561, +0.626] beats | +0.633 [+0.592, +0.662] beats | +0.636 [+0.595, +0.665] beats | +0.546 [+0.510, +0.574] beats |
-| B vs weather → fitted curve | MAE | −0.034 [−0.079, +0.014] tie | −0.053 [−0.089, −0.016] loses | −0.049 [−0.078, −0.017] loses | −0.023 [−0.050, +0.009] tie |
-| B vs weather → fitted curve | probabilistic score | +0.203 [+0.166, +0.242] beats | +0.188 [+0.159, +0.219] beats | +0.189 [+0.164, +0.215] beats | +0.186 [+0.162, +0.211] beats |
-| B vs weather → library curve | MAE | −0.051 [−0.095, −0.005] loses | −0.067 [−0.102, −0.033] loses | −0.058 [−0.088, −0.030] loses | −0.019 [−0.044, +0.010] tie |
-| B vs weather → library curve | probabilistic score | +0.190 [+0.153, +0.228] beats | +0.177 [+0.149, +0.205] beats | +0.181 [+0.157, +0.205] beats | +0.189 [+0.167, +0.212] beats |
-| B vs blend | MAE | +0.314 [+0.260, +0.369] beats | +0.338 [+0.287, +0.389] beats | +0.335 [+0.280, +0.386] beats | +0.230 [+0.176, +0.283] beats |
-| B vs blend | probabilistic score | +0.471 [+0.428, +0.516] beats | +0.490 [+0.447, +0.530] beats | +0.485 [+0.440, +0.526] beats | +0.387 [+0.345, +0.429] beats |
-| B vs climatological distribution | MAE | +0.403 [+0.350, +0.452] beats | +0.365 [+0.309, +0.413] beats | +0.337 [+0.279, +0.387] beats | +0.192 [+0.135, +0.243] beats |
-| B vs climatological distribution | probabilistic score | +0.375 [+0.319, +0.427] beats | +0.334 [+0.276, +0.384] beats | +0.302 [+0.243, +0.354] beats | +0.126 [+0.069, +0.178] beats |
-| B vs climatology (mean) | MAE | +0.449 [+0.395, +0.505] beats | +0.413 [+0.359, +0.468] beats | +0.386 [+0.332, +0.442] beats | +0.256 [+0.198, +0.314] beats |
-| B vs climatology (mean) | probabilistic score | +0.575 [+0.531, +0.620] beats | +0.547 [+0.504, +0.591] beats | +0.525 [+0.480, +0.570] beats | +0.407 [+0.363, +0.452] beats |
-| B vs persistence | MAE | +0.334 [+0.275, +0.383] beats | +0.404 [+0.347, +0.450] beats | +0.425 [+0.369, +0.469] beats | +0.371 [+0.326, +0.408] beats |
-| B vs persistence | probabilistic score | +0.487 [+0.441, +0.526] beats | +0.540 [+0.494, +0.577] beats | +0.555 [+0.508, +0.592] beats | +0.499 [+0.462, +0.528] beats |
-| C vs weather → fitted curve | MAE | +0.025 [−0.005, +0.056] tie | +0.015 [−0.013, +0.043] tie | +0.006 [−0.021, +0.032] tie | −0.023 [−0.038, −0.008] loses |
-| C vs weather → fitted curve | probabilistic score | +0.258 [+0.232, +0.283] beats | +0.247 [+0.223, +0.271] beats | +0.236 [+0.214, +0.258] beats | +0.185 [+0.171, +0.198] beats |
-| C vs weather → library curve | MAE | +0.009 [−0.022, +0.036] tie | +0.002 [−0.022, +0.025] tie | −0.003 [−0.025, +0.018] tie | −0.019 [−0.033, −0.006] loses |
-| C vs weather → library curve | probabilistic score | +0.245 [+0.222, +0.268] beats | +0.238 [+0.218, +0.257] beats | +0.229 [+0.210, +0.248] beats | +0.188 [+0.175, +0.201] beats |
-| C vs blend | MAE | +0.353 [+0.303, +0.401] beats | +0.381 [+0.327, +0.430] beats | +0.369 [+0.312, +0.422] beats | +0.230 [+0.178, +0.280] beats |
-| C vs blend | probabilistic score | +0.507 [+0.466, +0.546] beats | +0.527 [+0.483, +0.566] beats | +0.516 [+0.469, +0.558] beats | +0.386 [+0.345, +0.426] beats |
-| C vs climatological distribution | MAE | +0.437 [+0.387, +0.480] beats | +0.405 [+0.349, +0.455] beats | +0.371 [+0.308, +0.425] beats | +0.191 [+0.125, +0.255] beats |
-| C vs climatological distribution | probabilistic score | +0.418 [+0.366, +0.464] beats | +0.383 [+0.325, +0.434] beats | +0.343 [+0.281, +0.398] beats | +0.125 [+0.062, +0.185] beats |
-| C vs climatology (mean) | MAE | +0.480 [+0.431, +0.527] beats | +0.450 [+0.397, +0.501] beats | +0.418 [+0.359, +0.472] beats | +0.255 [+0.202, +0.308] beats |
-| C vs climatology (mean) | probabilistic score | +0.604 [+0.564, +0.642] beats | +0.580 [+0.537, +0.620] beats | +0.553 [+0.506, +0.596] beats | +0.407 [+0.364, +0.448] beats |
-| C vs persistence | MAE | +0.372 [+0.312, +0.425] beats | +0.442 [+0.380, +0.491] beats | +0.455 [+0.392, +0.502] beats | +0.370 [+0.321, +0.410] beats |
-| C vs persistence | probabilistic score | +0.522 [+0.474, +0.563] beats | +0.574 [+0.524, +0.612] beats | +0.581 [+0.532, +0.619] beats | +0.498 [+0.460, +0.530] beats |
-| B vs C | MAE | −0.061 [−0.114, −0.007] loses | −0.069 [−0.110, −0.029] loses | −0.055 [−0.089, −0.022] loses | +0.001 [−0.029, +0.034] tie |
-| B vs C | probabilistic score | −0.073 [−0.130, −0.016] loses | −0.079 [−0.122, −0.037] loses | −0.062 [−0.099, −0.029] loses | +0.001 [−0.031, +0.035] tie |
-| A vs A without history | MAE | +0.012 [+0.002, +0.025] beats | +0.004 [−0.002, +0.012] tie | +0.001 [−0.003, +0.006] tie | −0.001 [−0.003, +0.002] tie |
-| A vs A without history | probabilistic score | +0.016 [+0.003, +0.036] beats | +0.006 [−0.002, +0.017] tie | +0.002 [−0.002, +0.009] tie | −0.001 [−0.003, +0.001] tie |
-| weather → fitted curve vs weather → library curve | MAE | −0.017 [−0.027, −0.008] loses | −0.013 [−0.023, −0.004] loses | −0.009 [−0.018, −0.002] loses | +0.004 [−0.001, +0.009] tie |
-| weather → fitted curve vs weather → library curve | probabilistic score | −0.017 [−0.027, −0.008] loses | −0.013 [−0.023, −0.004] loses | −0.009 [−0.018, −0.002] loses | +0.004 [−0.001, +0.009] tie |
-| weather → fitted curve vs persistence | MAE | +0.356 [+0.305, +0.401] beats | +0.434 [+0.381, +0.474] beats | +0.452 [+0.399, +0.491] beats | +0.385 [+0.339, +0.421] beats |
-| weather → fitted curve vs persistence | probabilistic score | +0.356 [+0.305, +0.401] beats | +0.434 [+0.381, +0.474] beats | +0.452 [+0.399, +0.491] beats | +0.385 [+0.339, +0.421] beats |
-| weather → library curve vs persistence | MAE | +0.367 [+0.312, +0.414] beats | +0.441 [+0.385, +0.484] beats | +0.457 [+0.402, +0.497] beats | +0.382 [+0.336, +0.419] beats |
-| weather → library curve vs persistence | probabilistic score | +0.367 [+0.312, +0.414] beats | +0.441 [+0.385, +0.484] beats | +0.457 [+0.402, +0.497] beats | +0.382 [+0.336, +0.419] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | MAE | +0.011 [−0.005, +0.027] tie | +0.015 [+0.000, +0.029] beats | +0.019 [+0.006, +0.033] beats | +0.024 [+0.015, +0.035] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.232 [+0.220, +0.244] beats | +0.231 [+0.220, +0.242] beats | +0.231 [+0.220, +0.241] beats | +0.211 [+0.200, +0.221] beats |
+| fine-tuned WindFM (B) vs gradient boosting (A) | MAE | −0.247 [−0.298, −0.193] loses | −0.230 [−0.280, −0.184] loses | −0.197 [−0.239, −0.157] loses | −0.077 [−0.109, −0.042] loses |
+| fine-tuned WindFM (B) vs gradient boosting (A) | probabilistic score | −0.271 [−0.322, −0.217] loses | −0.254 [−0.300, −0.213] loses | −0.223 [−0.260, −0.190] loses | −0.104 [−0.140, −0.068] loses |
+| small transformer (C) vs gradient boosting (A) | MAE | −0.176 [−0.216, −0.146] loses | −0.151 [−0.185, −0.123] loses | −0.135 [−0.162, −0.111] loses | −0.078 [−0.091, −0.065] loses |
+| small transformer (C) vs gradient boosting (A) | probabilistic score | −0.184 [−0.222, −0.151] loses | −0.162 [−0.195, −0.134] loses | −0.151 [−0.177, −0.127] loses | −0.105 [−0.119, −0.091] loses |
+| gradient boosting (A) vs fitted power curve | MAE | +0.171 [+0.149, +0.194] beats | +0.144 [+0.120, +0.169] beats | +0.124 [+0.101, +0.146] beats | +0.050 [+0.039, +0.061] beats |
+| gradient boosting (A) vs fitted power curve | probabilistic score | +0.373 [+0.357, +0.390] beats | +0.352 [+0.336, +0.370] beats | +0.337 [+0.321, +0.352] beats | +0.262 [+0.252, +0.272] beats |
+| gradient boosting (A) vs library power curve | MAE | +0.157 [+0.140, +0.175] beats | +0.132 [+0.114, +0.152] beats | +0.116 [+0.097, +0.134] beats | +0.054 [+0.044, +0.063] beats |
+| gradient boosting (A) vs library power curve | probabilistic score | +0.362 [+0.349, +0.377] beats | +0.344 [+0.331, +0.359] beats | +0.330 [+0.318, +0.343] beats | +0.265 [+0.255, +0.275] beats |
+| gradient boosting (A) vs blend | MAE | +0.450 [+0.404, +0.493] beats | +0.462 [+0.411, +0.507] beats | +0.444 [+0.389, +0.493] beats | +0.285 [+0.234, +0.334] beats |
+| gradient boosting (A) vs blend | probabilistic score | +0.584 [+0.551, +0.615] beats | +0.593 [+0.556, +0.626] beats | +0.579 [+0.540, +0.614] beats | +0.445 [+0.408, +0.481] beats |
+| gradient boosting (A) vs climatological distribution | MAE | +0.521 [+0.475, +0.561] beats | +0.483 [+0.429, +0.530] beats | +0.446 [+0.386, +0.496] beats | +0.250 [+0.185, +0.310] beats |
+| gradient boosting (A) vs climatological distribution | probabilistic score | +0.508 [+0.466, +0.547] beats | +0.469 [+0.420, +0.514] beats | +0.429 [+0.376, +0.477] beats | +0.209 [+0.152, +0.261] beats |
+| gradient boosting (A) vs climatology (mean) | MAE | +0.558 [+0.513, +0.601] beats | +0.522 [+0.471, +0.569] beats | +0.487 [+0.432, +0.537] beats | +0.309 [+0.256, +0.360] beats |
+| gradient boosting (A) vs climatology (mean) | probabilistic score | +0.666 [+0.633, +0.698] beats | +0.639 [+0.601, +0.673] beats | +0.612 [+0.572, +0.649] beats | +0.463 [+0.425, +0.501] beats |
+| gradient boosting (A) vs persistence | MAE | +0.466 [+0.418, +0.507] beats | +0.515 [+0.459, +0.555] beats | +0.519 [+0.463, +0.560] beats | +0.416 [+0.368, +0.454] beats |
+| gradient boosting (A) vs persistence | probabilistic score | +0.596 [+0.561, +0.626] beats | +0.633 [+0.592, +0.662] beats | +0.636 [+0.595, +0.665] beats | +0.546 [+0.510, +0.574] beats |
+| fine-tuned WindFM (B) vs fitted power curve | MAE | −0.034 [−0.079, +0.014] tie | −0.053 [−0.089, −0.016] loses | −0.049 [−0.078, −0.017] loses | −0.023 [−0.050, +0.009] tie |
+| fine-tuned WindFM (B) vs fitted power curve | probabilistic score | +0.203 [+0.166, +0.242] beats | +0.188 [+0.159, +0.219] beats | +0.189 [+0.164, +0.215] beats | +0.186 [+0.162, +0.211] beats |
+| fine-tuned WindFM (B) vs library power curve | MAE | −0.051 [−0.095, −0.005] loses | −0.067 [−0.102, −0.033] loses | −0.058 [−0.088, −0.030] loses | −0.019 [−0.044, +0.010] tie |
+| fine-tuned WindFM (B) vs library power curve | probabilistic score | +0.190 [+0.153, +0.228] beats | +0.177 [+0.149, +0.205] beats | +0.181 [+0.157, +0.205] beats | +0.189 [+0.167, +0.212] beats |
+| fine-tuned WindFM (B) vs blend | MAE | +0.314 [+0.260, +0.369] beats | +0.338 [+0.287, +0.389] beats | +0.335 [+0.280, +0.386] beats | +0.230 [+0.176, +0.283] beats |
+| fine-tuned WindFM (B) vs blend | probabilistic score | +0.471 [+0.428, +0.516] beats | +0.490 [+0.447, +0.530] beats | +0.485 [+0.440, +0.526] beats | +0.387 [+0.345, +0.429] beats |
+| fine-tuned WindFM (B) vs climatological distribution | MAE | +0.403 [+0.350, +0.452] beats | +0.365 [+0.309, +0.413] beats | +0.337 [+0.279, +0.387] beats | +0.192 [+0.135, +0.243] beats |
+| fine-tuned WindFM (B) vs climatological distribution | probabilistic score | +0.375 [+0.319, +0.427] beats | +0.334 [+0.276, +0.384] beats | +0.302 [+0.243, +0.354] beats | +0.126 [+0.069, +0.178] beats |
+| fine-tuned WindFM (B) vs climatology (mean) | MAE | +0.449 [+0.395, +0.505] beats | +0.413 [+0.359, +0.468] beats | +0.386 [+0.332, +0.442] beats | +0.256 [+0.198, +0.314] beats |
+| fine-tuned WindFM (B) vs climatology (mean) | probabilistic score | +0.575 [+0.531, +0.620] beats | +0.547 [+0.504, +0.591] beats | +0.525 [+0.480, +0.570] beats | +0.407 [+0.363, +0.452] beats |
+| fine-tuned WindFM (B) vs persistence | MAE | +0.334 [+0.275, +0.383] beats | +0.404 [+0.347, +0.450] beats | +0.425 [+0.369, +0.469] beats | +0.371 [+0.326, +0.408] beats |
+| fine-tuned WindFM (B) vs persistence | probabilistic score | +0.487 [+0.441, +0.526] beats | +0.540 [+0.494, +0.577] beats | +0.555 [+0.508, +0.592] beats | +0.499 [+0.462, +0.528] beats |
+| small transformer (C) vs fitted power curve | MAE | +0.025 [−0.005, +0.056] tie | +0.015 [−0.013, +0.043] tie | +0.006 [−0.021, +0.032] tie | −0.023 [−0.038, −0.008] loses |
+| small transformer (C) vs fitted power curve | probabilistic score | +0.258 [+0.232, +0.283] beats | +0.247 [+0.223, +0.271] beats | +0.236 [+0.214, +0.258] beats | +0.185 [+0.171, +0.198] beats |
+| small transformer (C) vs library power curve | MAE | +0.009 [−0.022, +0.036] tie | +0.002 [−0.022, +0.025] tie | −0.003 [−0.025, +0.018] tie | −0.019 [−0.033, −0.006] loses |
+| small transformer (C) vs library power curve | probabilistic score | +0.245 [+0.222, +0.268] beats | +0.238 [+0.218, +0.257] beats | +0.229 [+0.210, +0.248] beats | +0.188 [+0.175, +0.201] beats |
+| small transformer (C) vs blend | MAE | +0.353 [+0.303, +0.401] beats | +0.381 [+0.327, +0.430] beats | +0.369 [+0.312, +0.422] beats | +0.230 [+0.178, +0.280] beats |
+| small transformer (C) vs blend | probabilistic score | +0.507 [+0.466, +0.546] beats | +0.527 [+0.483, +0.566] beats | +0.516 [+0.469, +0.558] beats | +0.386 [+0.345, +0.426] beats |
+| small transformer (C) vs climatological distribution | MAE | +0.437 [+0.387, +0.480] beats | +0.405 [+0.349, +0.455] beats | +0.371 [+0.308, +0.425] beats | +0.191 [+0.125, +0.255] beats |
+| small transformer (C) vs climatological distribution | probabilistic score | +0.418 [+0.366, +0.464] beats | +0.383 [+0.325, +0.434] beats | +0.343 [+0.281, +0.398] beats | +0.125 [+0.062, +0.185] beats |
+| small transformer (C) vs climatology (mean) | MAE | +0.480 [+0.431, +0.527] beats | +0.450 [+0.397, +0.501] beats | +0.418 [+0.359, +0.472] beats | +0.255 [+0.202, +0.308] beats |
+| small transformer (C) vs climatology (mean) | probabilistic score | +0.604 [+0.564, +0.642] beats | +0.580 [+0.537, +0.620] beats | +0.553 [+0.506, +0.596] beats | +0.407 [+0.364, +0.448] beats |
+| small transformer (C) vs persistence | MAE | +0.372 [+0.312, +0.425] beats | +0.442 [+0.380, +0.491] beats | +0.455 [+0.392, +0.502] beats | +0.370 [+0.321, +0.410] beats |
+| small transformer (C) vs persistence | probabilistic score | +0.522 [+0.474, +0.563] beats | +0.574 [+0.524, +0.612] beats | +0.581 [+0.532, +0.619] beats | +0.498 [+0.460, +0.530] beats |
+| fine-tuned WindFM (B) vs small transformer (C) | MAE | −0.061 [−0.114, −0.007] loses | −0.069 [−0.110, −0.029] loses | −0.055 [−0.089, −0.022] loses | +0.001 [−0.029, +0.034] tie |
+| fine-tuned WindFM (B) vs small transformer (C) | probabilistic score | −0.073 [−0.130, −0.016] loses | −0.079 [−0.122, −0.037] loses | −0.062 [−0.099, −0.029] loses | +0.001 [−0.031, +0.035] tie |
+| gradient boosting (A) vs gradient boosting without history | MAE | +0.012 [+0.002, +0.025] beats | +0.004 [−0.002, +0.012] tie | +0.001 [−0.003, +0.006] tie | −0.001 [−0.003, +0.002] tie |
+| gradient boosting (A) vs gradient boosting without history | probabilistic score | +0.016 [+0.003, +0.036] beats | +0.006 [−0.002, +0.017] tie | +0.002 [−0.002, +0.009] tie | −0.001 [−0.003, +0.001] tie |
+| fitted power curve vs library power curve | MAE | −0.017 [−0.027, −0.008] loses | −0.013 [−0.023, −0.004] loses | −0.009 [−0.018, −0.002] loses | +0.004 [−0.001, +0.009] tie |
+| fitted power curve vs library power curve | probabilistic score | −0.017 [−0.027, −0.008] loses | −0.013 [−0.023, −0.004] loses | −0.009 [−0.018, −0.002] loses | +0.004 [−0.001, +0.009] tie |
+| fitted power curve vs persistence | MAE | +0.356 [+0.305, +0.401] beats | +0.434 [+0.381, +0.474] beats | +0.452 [+0.399, +0.491] beats | +0.385 [+0.339, +0.421] beats |
+| fitted power curve vs persistence | probabilistic score | +0.356 [+0.305, +0.401] beats | +0.434 [+0.381, +0.474] beats | +0.452 [+0.399, +0.491] beats | +0.385 [+0.339, +0.421] beats |
+| library power curve vs persistence | MAE | +0.367 [+0.312, +0.414] beats | +0.441 [+0.385, +0.484] beats | +0.457 [+0.402, +0.497] beats | +0.382 [+0.336, +0.419] beats |
+| library power curve vs persistence | probabilistic score | +0.367 [+0.312, +0.414] beats | +0.441 [+0.385, +0.484] beats | +0.457 [+0.402, +0.497] beats | +0.382 [+0.336, +0.419] beats |
+| gradient boosting, unseen farm vs library power curve | MAE | +0.011 [−0.005, +0.027] tie | +0.015 [+0.000, +0.029] beats | +0.019 [+0.006, +0.033] beats | +0.024 [+0.015, +0.035] beats |
+| gradient boosting, unseen farm vs library power curve | probabilistic score | +0.232 [+0.220, +0.244] beats | +0.231 [+0.220, +0.242] beats | +0.231 [+0.220, +0.241] beats | +0.211 [+0.200, +0.221] beats |
 
 The ranking is the same, with intervals two to three times narrower: B loses
 to A by −0.202 (−0.243 to −0.163) and C by −0.095 (−0.116 to −0.075) at 24 h
@@ -949,48 +1117,48 @@ recalibrated, % of rated power:
 
 | Windows | Method | MAE 24 h | MAE 168 h | Probabilistic score 24 h | Probabilistic score 168 h |
 |---|---|---|---|---|---|
-| `test` | A | 8.9 → 9.3 | 15.0 → 15.5 | 6.8 → 7.3 | 11.7 → 12.4 |
-| `test` | A without history | 9.1 → 9.4 | 15.1 → 15.5 | 6.9 → 7.4 | 11.8 → 12.5 |
-| `test` | B | 10.7 → 11.4 | 15.8 → 16.6 | 8.3 → 8.9 | 12.6 → 13.4 |
-| `test` | C | 10.4 → 10.9 | 15.7 → 16.0 | 7.9 → 8.4 | 12.6 → 13.0 |
-| `test` | weather → fitted curve | 10.9 → 11.4 | 15.5 → 16.1 | 10.9 → 11.4 | 15.5 → 16.1 |
-| `test` | weather → library curve | 12.4 → 12.6 | 17.0 → 17.3 | 12.4 → 12.6 | 17.0 → 17.3 |
-| `confirmation` | A | 10.9 → 11.3 | 16.1 → 16.4 | 8.3 → 8.8 | 12.6 → 13.0 |
-| `confirmation` | A for an unseen farm (no site measurements) | 12.5 → 13.2 | 16.8 → 17.5 | 9.8 → 10.2 | 13.6 → 14.1 |
-| `confirmation` | A without history | 10.9 → 11.4 | 16.1 → 16.4 | 8.3 → 8.8 | 12.5 → 13.0 |
-| `confirmation` | B | 13.0 → 13.4 | 17.3 → 18.0 | 10.0 → 10.4 | 13.8 → 14.5 |
-| `confirmation` | C | 13.2 → 13.2 | 17.9 → 17.7 | 10.1 → 10.2 | 14.3 → 14.1 |
-| `confirmation` | weather → fitted curve | 12.7 → 12.8 | 17.1 → 17.4 | 12.7 → 12.8 | 17.1 → 17.4 |
-| `confirmation` | weather → library curve | 12.4 → 12.7 | 17.2 → 17.4 | 12.4 → 12.7 | 17.2 → 17.4 |
-| `test_dense` | A | 9.4 → 9.7 | 15.3 → 15.7 | 7.1 → 7.5 | 12.0 → 12.6 |
-| `test_dense` | A without history | 9.5 → 9.8 | 15.4 → 15.7 | 7.2 → 7.6 | 12.0 → 12.6 |
-| `test_dense` | B | 11.3 → 11.9 | 16.1 → 16.8 | 8.7 → 9.2 | 12.8 → 13.5 |
-| `test_dense` | C | 10.3 → 10.7 | 15.8 → 16.1 | 7.8 → 8.2 | 12.7 → 13.1 |
-| `test_dense` | weather → fitted curve | 11.0 → 11.3 | 15.8 → 16.4 | 11.0 → 11.3 | 15.8 → 16.4 |
-| `test_dense` | weather → library curve | 13.5 → 13.4 | 17.7 → 17.9 | 13.5 → 13.4 | 17.7 → 17.9 |
-| `confirmation_dense` | A | 10.2 → 10.7 | 15.8 → 16.0 | 7.7 → 8.3 | 12.3 → 12.7 |
-| `confirmation_dense` | A for an unseen farm (no site measurements) | 12.0 → 12.8 | 16.3 → 17.0 | 9.3 → 9.8 | 13.2 → 13.7 |
-| `confirmation_dense` | A without history | 10.3 → 10.8 | 15.8 → 16.0 | 7.8 → 8.4 | 12.3 → 12.7 |
-| `confirmation_dense` | B | 12.7 → 13.2 | 17.0 → 17.7 | 9.8 → 10.3 | 13.6 → 14.2 |
-| `confirmation_dense` | C | 12.0 → 12.5 | 17.1 → 17.0 | 9.1 → 9.6 | 13.6 → 13.6 |
-| `confirmation_dense` | weather → fitted curve | 12.3 → 12.5 | 16.7 → 16.9 | 12.3 → 12.5 | 16.7 → 16.9 |
-| `confirmation_dense` | weather → library curve | 12.1 → 12.5 | 16.7 → 17.0 | 12.1 → 12.5 | 16.7 → 17.0 |
-| `app_test` | A | 9.0 → 9.4 | 15.0 → 15.4 | 6.8 → 7.3 | 11.7 → 12.4 |
-| `app_test` | A for an unseen farm (no site measurements) | 10.9 → 12.1 | 15.6 → 16.5 | 8.5 → 9.5 | 12.5 → 13.5 |
-| `app_test` | B | 10.8 → 11.6 | 15.7 → 16.5 | 8.3 → 9.0 | 12.5 → 13.3 |
-| `app_test` | B for an unseen farm (no site measurements) | 13.5 → 13.8 | 17.5 → 18.0 | 11.4 → 11.5 | 15.1 → 15.3 |
-| `app_test` | C | 10.5 → 11.0 | 15.6 → 15.9 | 8.0 → 8.5 | 12.6 → 13.0 |
-| `app_test` | C for an unseen farm (no site measurements) | 13.0 → 13.2 | 17.5 → 17.4 | 10.3 → 10.6 | 14.3 → 14.4 |
-| `app_test` | weather → fitted curve | 10.9 → 11.4 | 15.4 → 16.0 | 10.9 → 11.4 | 15.4 → 16.0 |
-| `app_test` | weather → library curve | 12.5 → 12.8 | 16.9 → 17.2 | 12.5 → 12.8 | 16.9 → 17.2 |
-| `app_test_dense` | A | 9.4 → 9.7 | 15.3 → 15.6 | 7.1 → 7.5 | 11.9 → 12.6 |
-| `app_test_dense` | A for an unseen farm (no site measurements) | 11.4 → 12.3 | 16.1 → 17.0 | 8.9 → 9.8 | 12.8 → 13.9 |
-| `app_test_dense` | B | 11.3 → 12.0 | 16.0 → 16.8 | 8.7 → 9.2 | 12.8 → 13.5 |
-| `app_test_dense` | B for an unseen farm (no site measurements) | 14.4 → 14.5 | 17.9 → 18.4 | 12.2 → 12.1 | 15.4 → 15.7 |
-| `app_test_dense` | C | 10.4 → 10.7 | 15.8 → 16.0 | 7.9 → 8.3 | 12.7 → 13.0 |
-| `app_test_dense` | C for an unseen farm (no site measurements) | 13.5 → 13.5 | 17.8 → 17.8 | 10.6 → 10.8 | 14.6 → 14.8 |
-| `app_test_dense` | weather → fitted curve | 10.9 → 11.3 | 15.7 → 16.4 | 10.9 → 11.3 | 15.7 → 16.4 |
-| `app_test_dense` | weather → library curve | 13.5 → 13.4 | 17.6 → 17.8 | 13.5 → 13.4 | 17.6 → 17.8 |
+| `test` | gradient boosting (A) | 8.9 → 9.3 | 15.0 → 15.5 | 6.8 → 7.3 | 11.7 → 12.4 |
+| `test` | gradient boosting without history | 9.1 → 9.4 | 15.1 → 15.5 | 6.9 → 7.4 | 11.8 → 12.5 |
+| `test` | fine-tuned WindFM (B) | 10.7 → 11.4 | 15.8 → 16.6 | 8.3 → 8.9 | 12.6 → 13.4 |
+| `test` | small transformer (C) | 10.4 → 10.9 | 15.7 → 16.0 | 7.9 → 8.4 | 12.6 → 13.0 |
+| `test` | fitted power curve | 10.9 → 11.4 | 15.5 → 16.1 | 10.9 → 11.4 | 15.5 → 16.1 |
+| `test` | library power curve | 12.4 → 12.6 | 17.0 → 17.3 | 12.4 → 12.6 | 17.0 → 17.3 |
+| `confirmation` | gradient boosting (A) | 10.9 → 11.3 | 16.1 → 16.4 | 8.3 → 8.8 | 12.6 → 13.0 |
+| `confirmation` | gradient boosting, unseen farm | 12.5 → 13.2 | 16.8 → 17.5 | 9.8 → 10.2 | 13.6 → 14.1 |
+| `confirmation` | gradient boosting without history | 10.9 → 11.4 | 16.1 → 16.4 | 8.3 → 8.8 | 12.5 → 13.0 |
+| `confirmation` | fine-tuned WindFM (B) | 13.0 → 13.4 | 17.3 → 18.0 | 10.0 → 10.4 | 13.8 → 14.5 |
+| `confirmation` | small transformer (C) | 13.2 → 13.2 | 17.9 → 17.7 | 10.1 → 10.2 | 14.3 → 14.1 |
+| `confirmation` | fitted power curve | 12.7 → 12.8 | 17.1 → 17.4 | 12.7 → 12.8 | 17.1 → 17.4 |
+| `confirmation` | library power curve | 12.4 → 12.7 | 17.2 → 17.4 | 12.4 → 12.7 | 17.2 → 17.4 |
+| `test_dense` | gradient boosting (A) | 9.4 → 9.7 | 15.3 → 15.7 | 7.1 → 7.5 | 12.0 → 12.6 |
+| `test_dense` | gradient boosting without history | 9.5 → 9.8 | 15.4 → 15.7 | 7.2 → 7.6 | 12.0 → 12.6 |
+| `test_dense` | fine-tuned WindFM (B) | 11.3 → 11.9 | 16.1 → 16.8 | 8.7 → 9.2 | 12.8 → 13.5 |
+| `test_dense` | small transformer (C) | 10.3 → 10.7 | 15.8 → 16.1 | 7.8 → 8.2 | 12.7 → 13.1 |
+| `test_dense` | fitted power curve | 11.0 → 11.3 | 15.8 → 16.4 | 11.0 → 11.3 | 15.8 → 16.4 |
+| `test_dense` | library power curve | 13.5 → 13.4 | 17.7 → 17.9 | 13.5 → 13.4 | 17.7 → 17.9 |
+| `confirmation_dense` | gradient boosting (A) | 10.2 → 10.7 | 15.8 → 16.0 | 7.7 → 8.3 | 12.3 → 12.7 |
+| `confirmation_dense` | gradient boosting, unseen farm | 12.0 → 12.8 | 16.3 → 17.0 | 9.3 → 9.8 | 13.2 → 13.7 |
+| `confirmation_dense` | gradient boosting without history | 10.3 → 10.8 | 15.8 → 16.0 | 7.8 → 8.4 | 12.3 → 12.7 |
+| `confirmation_dense` | fine-tuned WindFM (B) | 12.7 → 13.2 | 17.0 → 17.7 | 9.8 → 10.3 | 13.6 → 14.2 |
+| `confirmation_dense` | small transformer (C) | 12.0 → 12.5 | 17.1 → 17.0 | 9.1 → 9.6 | 13.6 → 13.6 |
+| `confirmation_dense` | fitted power curve | 12.3 → 12.5 | 16.7 → 16.9 | 12.3 → 12.5 | 16.7 → 16.9 |
+| `confirmation_dense` | library power curve | 12.1 → 12.5 | 16.7 → 17.0 | 12.1 → 12.5 | 16.7 → 17.0 |
+| `app_test` | gradient boosting (A) | 9.0 → 9.4 | 15.0 → 15.4 | 6.8 → 7.3 | 11.7 → 12.4 |
+| `app_test` | gradient boosting, unseen farm | 10.9 → 12.1 | 15.6 → 16.5 | 8.5 → 9.5 | 12.5 → 13.5 |
+| `app_test` | fine-tuned WindFM (B) | 10.8 → 11.6 | 15.7 → 16.5 | 8.3 → 9.0 | 12.5 → 13.3 |
+| `app_test` | fine-tuned WindFM, unseen farm | 13.5 → 13.8 | 17.5 → 18.0 | 11.4 → 11.5 | 15.1 → 15.3 |
+| `app_test` | small transformer (C) | 10.5 → 11.0 | 15.6 → 15.9 | 8.0 → 8.5 | 12.6 → 13.0 |
+| `app_test` | small transformer, unseen farm | 13.0 → 13.2 | 17.5 → 17.4 | 10.3 → 10.6 | 14.3 → 14.4 |
+| `app_test` | fitted power curve | 10.9 → 11.4 | 15.4 → 16.0 | 10.9 → 11.4 | 15.4 → 16.0 |
+| `app_test` | library power curve | 12.5 → 12.8 | 16.9 → 17.2 | 12.5 → 12.8 | 16.9 → 17.2 |
+| `app_test_dense` | gradient boosting (A) | 9.4 → 9.7 | 15.3 → 15.6 | 7.1 → 7.5 | 11.9 → 12.6 |
+| `app_test_dense` | gradient boosting, unseen farm | 11.4 → 12.3 | 16.1 → 17.0 | 8.9 → 9.8 | 12.8 → 13.9 |
+| `app_test_dense` | fine-tuned WindFM (B) | 11.3 → 12.0 | 16.0 → 16.8 | 8.7 → 9.2 | 12.8 → 13.5 |
+| `app_test_dense` | fine-tuned WindFM, unseen farm | 14.4 → 14.5 | 17.9 → 18.4 | 12.2 → 12.1 | 15.4 → 15.7 |
+| `app_test_dense` | small transformer (C) | 10.4 → 10.7 | 15.8 → 16.0 | 7.9 → 8.3 | 12.7 → 13.0 |
+| `app_test_dense` | small transformer, unseen farm | 13.5 → 13.5 | 17.8 → 17.8 | 10.6 → 10.8 | 14.6 → 14.8 |
+| `app_test_dense` | fitted power curve | 10.9 → 11.3 | 15.7 → 16.4 | 10.9 → 11.3 | 15.7 → 16.4 |
+| `app_test_dense` | library power curve | 13.5 → 13.4 | 17.6 → 17.8 | 13.5 → 13.4 | 17.6 → 17.8 |
 
 **The recalibration made the forecasts worse.** In 314 of the 336 pairs of
 raw and recalibrated farm-averaged errors on these sets of windows (every recalibrated
@@ -1007,59 +1175,59 @@ them. On the 2024 primary windows:
 
 | Method | Fit | day 1 | day 2 | day 3 | day 4 | day 5 | day 6 | day 7 |
 |---|---|---|---|---|---|---|---|---|
-| weather → library curve | windows corrected | 72% | 72% | 72% | 72% | 72% | 72% | 72% |
-| weather → library curve | intercept a | 6.8% | 7.1% | 9.2% | 10.9% | 13.1% | 15.2% | 17.7% |
-| weather → library curve | slope b | 0.80 | 0.79 | 0.67 | 0.60 | 0.50 | 0.44 | 0.33 |
-| weather → fitted curve | windows corrected | 72% | 72% | 72% | 72% | 72% | 72% | 72% |
-| weather → fitted curve | intercept a | 1.7% | 2.5% | 4.8% | 7.5% | 10.4% | 13.0% | 16.0% |
-| weather → fitted curve | slope b | 0.92 | 0.90 | 0.81 | 0.69 | 0.57 | 0.48 | 0.38 |
-| A | windows corrected | 72% | 72% | 72% | 72% | 72% | 72% | 72% |
-| A | intercept a | 2.6% | 3.5% | 5.7% | 8.4% | 11.2% | 13.7% | 16.5% |
-| A | slope b | 0.85 | 0.83 | 0.75 | 0.64 | 0.52 | 0.44 | 0.36 |
-| A | spread factor s | 1.32 | 1.57 | 2.04 | 2.65 | 2.97 | 3.00 | 3.00 |
-| A without history | windows corrected | 72% | 72% | 72% | 72% | 72% | 72% | 72% |
-| A without history | intercept a | 2.7% | 3.5% | 5.7% | 8.4% | 11.3% | 13.7% | 16.5% |
-| A without history | slope b | 0.85 | 0.83 | 0.75 | 0.64 | 0.52 | 0.44 | 0.35 |
-| A without history | spread factor s | 1.33 | 1.56 | 2.04 | 2.66 | 2.97 | 3.00 | 3.00 |
-| B | windows corrected | 72% | 72% | 72% | 72% | 72% | 72% | 72% |
-| B | intercept a | 4.3% | 5.8% | 7.7% | 9.8% | 12.2% | 14.9% | 17.6% |
-| B | slope b | 0.80 | 0.83 | 0.76 | 0.68 | 0.56 | 0.46 | 0.37 |
-| B | spread factor s | 1.79 | 1.82 | 2.15 | 2.60 | 2.88 | 3.00 | 3.00 |
-| C | windows corrected | 72% | 72% | 72% | 72% | 72% | 72% | 72% |
-| C | intercept a | 3.8% | 4.5% | 6.5% | 9.0% | 11.5% | 14.0% | 16.7% |
-| C | slope b | 0.82 | 0.80 | 0.73 | 0.63 | 0.51 | 0.43 | 0.35 |
-| C | spread factor s | 1.62 | 1.85 | 2.32 | 2.80 | 2.99 | 3.00 | 3.00 |
+| library power curve | windows corrected | 72% | 72% | 72% | 72% | 72% | 72% | 72% |
+| library power curve | intercept a | 6.8% | 7.1% | 9.2% | 10.9% | 13.1% | 15.2% | 17.7% |
+| library power curve | slope b | 0.80 | 0.79 | 0.67 | 0.60 | 0.50 | 0.44 | 0.33 |
+| fitted power curve | windows corrected | 72% | 72% | 72% | 72% | 72% | 72% | 72% |
+| fitted power curve | intercept a | 1.7% | 2.5% | 4.8% | 7.5% | 10.4% | 13.0% | 16.0% |
+| fitted power curve | slope b | 0.92 | 0.90 | 0.81 | 0.69 | 0.57 | 0.48 | 0.38 |
+| gradient boosting (A) | windows corrected | 72% | 72% | 72% | 72% | 72% | 72% | 72% |
+| gradient boosting (A) | intercept a | 2.6% | 3.5% | 5.7% | 8.4% | 11.2% | 13.7% | 16.5% |
+| gradient boosting (A) | slope b | 0.85 | 0.83 | 0.75 | 0.64 | 0.52 | 0.44 | 0.36 |
+| gradient boosting (A) | spread factor s | 1.32 | 1.57 | 2.04 | 2.65 | 2.97 | 3.00 | 3.00 |
+| gradient boosting without history | windows corrected | 72% | 72% | 72% | 72% | 72% | 72% | 72% |
+| gradient boosting without history | intercept a | 2.7% | 3.5% | 5.7% | 8.4% | 11.3% | 13.7% | 16.5% |
+| gradient boosting without history | slope b | 0.85 | 0.83 | 0.75 | 0.64 | 0.52 | 0.44 | 0.35 |
+| gradient boosting without history | spread factor s | 1.33 | 1.56 | 2.04 | 2.66 | 2.97 | 3.00 | 3.00 |
+| fine-tuned WindFM (B) | windows corrected | 72% | 72% | 72% | 72% | 72% | 72% | 72% |
+| fine-tuned WindFM (B) | intercept a | 4.3% | 5.8% | 7.7% | 9.8% | 12.2% | 14.9% | 17.6% |
+| fine-tuned WindFM (B) | slope b | 0.80 | 0.83 | 0.76 | 0.68 | 0.56 | 0.46 | 0.37 |
+| fine-tuned WindFM (B) | spread factor s | 1.79 | 1.82 | 2.15 | 2.60 | 2.88 | 3.00 | 3.00 |
+| small transformer (C) | windows corrected | 72% | 72% | 72% | 72% | 72% | 72% | 72% |
+| small transformer (C) | intercept a | 3.8% | 4.5% | 6.5% | 9.0% | 11.5% | 14.0% | 16.7% |
+| small transformer (C) | slope b | 0.82 | 0.80 | 0.73 | 0.63 | 0.51 | 0.43 | 0.35 |
+| small transformer (C) | spread factor s | 1.62 | 1.85 | 2.32 | 2.80 | 2.99 | 3.00 | 3.00 |
 
 On the 2025 windows, fitted on the 2024 and 2025 dense windows:
 
 | Method | Fit | day 1 | day 2 | day 3 | day 4 | day 5 | day 6 | day 7 |
 |---|---|---|---|---|---|---|---|---|
-| weather → library curve | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
-| weather → library curve | intercept a | 3.7% | 5.0% | 6.1% | 7.5% | 10.3% | 14.3% | 17.2% |
-| weather → library curve | slope b | 0.80 | 0.76 | 0.73 | 0.67 | 0.57 | 0.44 | 0.30 |
-| weather → fitted curve | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
-| weather → fitted curve | intercept a | 1.3% | 2.7% | 3.9% | 5.6% | 8.8% | 13.1% | 16.4% |
-| weather → fitted curve | slope b | 0.89 | 0.85 | 0.80 | 0.73 | 0.62 | 0.48 | 0.33 |
-| A | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
-| A | intercept a | 3.2% | 4.5% | 5.6% | 7.4% | 10.3% | 14.1% | 16.9% |
-| A | slope b | 0.82 | 0.78 | 0.74 | 0.66 | 0.56 | 0.44 | 0.31 |
-| A | spread factor s | 1.40 | 1.74 | 2.04 | 2.50 | 2.83 | 3.00 | 3.00 |
-| A without history | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
-| A without history | intercept a | 3.3% | 4.5% | 5.6% | 7.4% | 10.3% | 14.1% | 16.9% |
-| A without history | slope b | 0.81 | 0.78 | 0.74 | 0.66 | 0.56 | 0.44 | 0.31 |
-| A without history | spread factor s | 1.42 | 1.71 | 2.01 | 2.48 | 2.82 | 2.99 | 3.00 |
-| B | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
-| B | intercept a | 5.9% | 8.2% | 9.2% | 10.5% | 12.5% | 16.1% | 19.0% |
-| B | slope b | 0.74 | 0.74 | 0.73 | 0.68 | 0.59 | 0.45 | 0.31 |
-| B | spread factor s | 2.05 | 2.21 | 2.38 | 2.66 | 2.95 | 3.00 | 3.00 |
-| C | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
-| C | intercept a | 4.4% | 5.5% | 6.7% | 8.2% | 11.4% | 14.8% | 17.6% |
-| C | slope b | 0.76 | 0.72 | 0.68 | 0.62 | 0.51 | 0.40 | 0.27 |
-| C | spread factor s | 1.87 | 2.16 | 2.51 | 2.79 | 2.95 | 3.00 | 3.00 |
-| A for an unseen farm (no site measurements) | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
-| A for an unseen farm (no site measurements) | intercept a | 4.7% | 6.0% | 7.0% | 8.4% | 11.0% | 14.8% | 17.7% |
-| A for an unseen farm (no site measurements) | slope b | 0.84 | 0.80 | 0.76 | 0.70 | 0.60 | 0.45 | 0.31 |
-| A for an unseen farm (no site measurements) | spread factor s | 2.16 | 2.42 | 2.73 | 2.93 | 2.99 | 3.00 | 3.00 |
+| library power curve | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
+| library power curve | intercept a | 3.7% | 5.0% | 6.1% | 7.5% | 10.3% | 14.3% | 17.2% |
+| library power curve | slope b | 0.80 | 0.76 | 0.73 | 0.67 | 0.57 | 0.44 | 0.30 |
+| fitted power curve | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
+| fitted power curve | intercept a | 1.3% | 2.7% | 3.9% | 5.6% | 8.8% | 13.1% | 16.4% |
+| fitted power curve | slope b | 0.89 | 0.85 | 0.80 | 0.73 | 0.62 | 0.48 | 0.33 |
+| gradient boosting (A) | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
+| gradient boosting (A) | intercept a | 3.2% | 4.5% | 5.6% | 7.4% | 10.3% | 14.1% | 16.9% |
+| gradient boosting (A) | slope b | 0.82 | 0.78 | 0.74 | 0.66 | 0.56 | 0.44 | 0.31 |
+| gradient boosting (A) | spread factor s | 1.40 | 1.74 | 2.04 | 2.50 | 2.83 | 3.00 | 3.00 |
+| gradient boosting without history | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
+| gradient boosting without history | intercept a | 3.3% | 4.5% | 5.6% | 7.4% | 10.3% | 14.1% | 16.9% |
+| gradient boosting without history | slope b | 0.81 | 0.78 | 0.74 | 0.66 | 0.56 | 0.44 | 0.31 |
+| gradient boosting without history | spread factor s | 1.42 | 1.71 | 2.01 | 2.48 | 2.82 | 2.99 | 3.00 |
+| fine-tuned WindFM (B) | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
+| fine-tuned WindFM (B) | intercept a | 5.9% | 8.2% | 9.2% | 10.5% | 12.5% | 16.1% | 19.0% |
+| fine-tuned WindFM (B) | slope b | 0.74 | 0.74 | 0.73 | 0.68 | 0.59 | 0.45 | 0.31 |
+| fine-tuned WindFM (B) | spread factor s | 2.05 | 2.21 | 2.38 | 2.66 | 2.95 | 3.00 | 3.00 |
+| small transformer (C) | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
+| small transformer (C) | intercept a | 4.4% | 5.5% | 6.7% | 8.2% | 11.4% | 14.8% | 17.6% |
+| small transformer (C) | slope b | 0.76 | 0.72 | 0.68 | 0.62 | 0.51 | 0.40 | 0.27 |
+| small transformer (C) | spread factor s | 1.87 | 2.16 | 2.51 | 2.79 | 2.95 | 3.00 | 3.00 |
+| gradient boosting, unseen farm | windows corrected | 82% | 82% | 82% | 82% | 82% | 82% | 82% |
+| gradient boosting, unseen farm | intercept a | 4.7% | 6.0% | 7.0% | 8.4% | 11.0% | 14.8% | 17.7% |
+| gradient boosting, unseen farm | slope b | 0.84 | 0.80 | 0.76 | 0.70 | 0.60 | 0.45 | 0.31 |
+| gradient boosting, unseen farm | spread factor s | 2.16 | 2.42 | 2.73 | 2.93 | 2.99 | 3.00 | 3.00 |
 
 The fits found what the protocol's first threat predicted: the slope b of A
 falls from 0.85 on day 1 to 0.36 on day 7, pulling the median towards the
@@ -1077,93 +1245,93 @@ its file). 2024 primary windows:
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
-| B vs A | MAE | −0.229 [−0.336, −0.121] loses | −0.232 [−0.312, −0.154] loses | −0.213 [−0.278, −0.150] loses | −0.075 [−0.102, −0.047] loses |
-| B vs A | probabilistic score | −0.221 [−0.320, −0.120] loses | −0.225 [−0.295, −0.153] loses | −0.206 [−0.260, −0.150] loses | −0.078 [−0.100, −0.055] loses |
-| C vs A | MAE | −0.169 [−0.219, −0.123] loses | −0.119 [−0.148, −0.092] loses | −0.093 [−0.116, −0.072] loses | −0.036 [−0.048, −0.024] loses |
-| C vs A | probabilistic score | −0.154 [−0.200, −0.112] loses | −0.110 [−0.138, −0.085] loses | −0.090 [−0.111, −0.070] loses | −0.048 [−0.059, −0.037] loses |
-| B vs C | MAE | −0.051 [−0.153, +0.047] tie | −0.101 [−0.177, −0.027] loses | −0.109 [−0.170, −0.049] loses | −0.038 [−0.064, −0.012] loses |
-| B vs C | probabilistic score | −0.058 [−0.154, +0.034] tie | −0.103 [−0.170, −0.038] loses | −0.106 [−0.160, −0.053] loses | −0.028 [−0.053, −0.004] loses |
-| A vs weather → fitted curve | MAE | +0.183 [+0.153, +0.216] beats | +0.135 [+0.110, +0.162] beats | +0.117 [+0.096, +0.140] beats | +0.040 [+0.030, +0.051] beats |
-| A vs weather → fitted curve | probabilistic score | +0.360 [+0.333, +0.386] beats | +0.326 [+0.305, +0.347] beats | +0.310 [+0.293, +0.328] beats | +0.229 [+0.218, +0.240] beats |
-| B vs weather → fitted curve | MAE | −0.004 [−0.088, +0.074] tie | −0.066 [−0.132, −0.002] loses | −0.072 [−0.121, −0.023] loses | −0.031 [−0.055, −0.007] loses |
-| B vs weather → fitted curve | probabilistic score | +0.219 [+0.149, +0.285] beats | +0.174 [+0.121, +0.223] beats | +0.168 [+0.130, +0.206] beats | +0.169 [+0.148, +0.191] beats |
-| C vs weather → fitted curve | MAE | +0.044 [+0.007, +0.086] beats | +0.032 [+0.003, +0.065] beats | +0.034 [+0.008, +0.065] beats | +0.006 [−0.007, +0.019] tie |
-| C vs weather → fitted curve | probabilistic score | +0.262 [+0.232, +0.293] beats | +0.252 [+0.226, +0.278] beats | +0.248 [+0.227, +0.272] beats | +0.192 [+0.179, +0.205] beats |
-| A vs weather → library curve | MAE | +0.263 [+0.195, +0.329] beats | +0.225 [+0.164, +0.282] beats | +0.223 [+0.176, +0.273] beats | +0.107 [+0.084, +0.130] beats |
-| A vs weather → library curve | probabilistic score | +0.423 [+0.368, +0.476] beats | +0.396 [+0.345, +0.442] beats | +0.394 [+0.354, +0.432] beats | +0.283 [+0.262, +0.302] beats |
-| A vs A without history | MAE | +0.013 [+0.001, +0.030] beats | +0.006 [−0.002, +0.018] tie | +0.006 [−0.002, +0.016] tie | +0.003 [−0.001, +0.009] tie |
-| A vs A without history | probabilistic score | +0.020 [+0.008, +0.037] beats | +0.012 [+0.003, +0.024] beats | +0.012 [+0.003, +0.023] beats | +0.006 [+0.001, +0.012] beats |
-| weather → fitted curve vs weather → library curve | MAE | +0.099 [+0.023, +0.168] beats | +0.104 [+0.045, +0.158] beats | +0.121 [+0.077, +0.163] beats | +0.069 [+0.048, +0.090] beats |
-| weather → fitted curve vs weather → library curve | probabilistic score | +0.099 [+0.023, +0.168] beats | +0.104 [+0.045, +0.158] beats | +0.121 [+0.077, +0.163] beats | +0.069 [+0.048, +0.090] beats |
+| fine-tuned WindFM (B) vs gradient boosting (A) | MAE | −0.229 [−0.336, −0.121] loses | −0.232 [−0.312, −0.154] loses | −0.213 [−0.278, −0.150] loses | −0.075 [−0.102, −0.047] loses |
+| fine-tuned WindFM (B) vs gradient boosting (A) | probabilistic score | −0.221 [−0.320, −0.120] loses | −0.225 [−0.295, −0.153] loses | −0.206 [−0.260, −0.150] loses | −0.078 [−0.100, −0.055] loses |
+| small transformer (C) vs gradient boosting (A) | MAE | −0.169 [−0.219, −0.123] loses | −0.119 [−0.148, −0.092] loses | −0.093 [−0.116, −0.072] loses | −0.036 [−0.048, −0.024] loses |
+| small transformer (C) vs gradient boosting (A) | probabilistic score | −0.154 [−0.200, −0.112] loses | −0.110 [−0.138, −0.085] loses | −0.090 [−0.111, −0.070] loses | −0.048 [−0.059, −0.037] loses |
+| fine-tuned WindFM (B) vs small transformer (C) | MAE | −0.051 [−0.153, +0.047] tie | −0.101 [−0.177, −0.027] loses | −0.109 [−0.170, −0.049] loses | −0.038 [−0.064, −0.012] loses |
+| fine-tuned WindFM (B) vs small transformer (C) | probabilistic score | −0.058 [−0.154, +0.034] tie | −0.103 [−0.170, −0.038] loses | −0.106 [−0.160, −0.053] loses | −0.028 [−0.053, −0.004] loses |
+| gradient boosting (A) vs fitted power curve | MAE | +0.183 [+0.153, +0.216] beats | +0.135 [+0.110, +0.162] beats | +0.117 [+0.096, +0.140] beats | +0.040 [+0.030, +0.051] beats |
+| gradient boosting (A) vs fitted power curve | probabilistic score | +0.360 [+0.333, +0.386] beats | +0.326 [+0.305, +0.347] beats | +0.310 [+0.293, +0.328] beats | +0.229 [+0.218, +0.240] beats |
+| fine-tuned WindFM (B) vs fitted power curve | MAE | −0.004 [−0.088, +0.074] tie | −0.066 [−0.132, −0.002] loses | −0.072 [−0.121, −0.023] loses | −0.031 [−0.055, −0.007] loses |
+| fine-tuned WindFM (B) vs fitted power curve | probabilistic score | +0.219 [+0.149, +0.285] beats | +0.174 [+0.121, +0.223] beats | +0.168 [+0.130, +0.206] beats | +0.169 [+0.148, +0.191] beats |
+| small transformer (C) vs fitted power curve | MAE | +0.044 [+0.007, +0.086] beats | +0.032 [+0.003, +0.065] beats | +0.034 [+0.008, +0.065] beats | +0.006 [−0.007, +0.019] tie |
+| small transformer (C) vs fitted power curve | probabilistic score | +0.262 [+0.232, +0.293] beats | +0.252 [+0.226, +0.278] beats | +0.248 [+0.227, +0.272] beats | +0.192 [+0.179, +0.205] beats |
+| gradient boosting (A) vs library power curve | MAE | +0.263 [+0.195, +0.329] beats | +0.225 [+0.164, +0.282] beats | +0.223 [+0.176, +0.273] beats | +0.107 [+0.084, +0.130] beats |
+| gradient boosting (A) vs library power curve | probabilistic score | +0.423 [+0.368, +0.476] beats | +0.396 [+0.345, +0.442] beats | +0.394 [+0.354, +0.432] beats | +0.283 [+0.262, +0.302] beats |
+| gradient boosting (A) vs gradient boosting without history | MAE | +0.013 [+0.001, +0.030] beats | +0.006 [−0.002, +0.018] tie | +0.006 [−0.002, +0.016] tie | +0.003 [−0.001, +0.009] tie |
+| gradient boosting (A) vs gradient boosting without history | probabilistic score | +0.020 [+0.008, +0.037] beats | +0.012 [+0.003, +0.024] beats | +0.012 [+0.003, +0.023] beats | +0.006 [+0.001, +0.012] beats |
+| fitted power curve vs library power curve | MAE | +0.099 [+0.023, +0.168] beats | +0.104 [+0.045, +0.158] beats | +0.121 [+0.077, +0.163] beats | +0.069 [+0.048, +0.090] beats |
+| fitted power curve vs library power curve | probabilistic score | +0.099 [+0.023, +0.168] beats | +0.104 [+0.045, +0.158] beats | +0.121 [+0.077, +0.163] beats | +0.069 [+0.048, +0.090] beats |
 
 2025 at Hill of Towie:
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
-| B vs A | MAE | −0.181 [−0.257, −0.113] loses | −0.204 [−0.268, −0.154] loses | −0.186 [−0.235, −0.143] loses | −0.095 [−0.115, −0.074] loses |
-| B vs A | probabilistic score | −0.181 [−0.254, −0.113] loses | −0.215 [−0.278, −0.167] loses | −0.199 [−0.247, −0.160] loses | −0.114 [−0.134, −0.094] loses |
-| C vs A | MAE | −0.164 [−0.229, −0.113] loses | −0.175 [−0.222, −0.139] loses | −0.157 [−0.189, −0.129] loses | −0.078 [−0.096, −0.063] loses |
-| C vs A | probabilistic score | −0.157 [−0.215, −0.109] loses | −0.167 [−0.211, −0.133] loses | −0.149 [−0.177, −0.125] loses | −0.090 [−0.106, −0.077] loses |
-| B vs C | MAE | −0.014 [−0.062, +0.030] tie | −0.024 [−0.067, +0.017] tie | −0.025 [−0.063, +0.004] tie | −0.015 [−0.036, +0.006] tie |
-| B vs C | probabilistic score | −0.020 [−0.075, +0.027] tie | −0.041 [−0.088, −0.001] loses | −0.043 [−0.083, −0.015] loses | −0.022 [−0.047, +0.001] tie |
-| A vs weather → fitted curve | MAE | +0.118 [+0.082, +0.159] beats | +0.122 [+0.094, +0.152] beats | +0.114 [+0.090, +0.139] beats | +0.053 [+0.041, +0.068] beats |
-| A vs weather → fitted curve | probabilistic score | +0.317 [+0.290, +0.345] beats | +0.322 [+0.302, +0.343] beats | +0.316 [+0.300, +0.334] beats | +0.253 [+0.240, +0.267] beats |
-| B vs weather → fitted curve | MAE | −0.041 [−0.097, +0.010] tie | −0.056 [−0.102, −0.012] loses | −0.051 [−0.088, −0.016] loses | −0.036 [−0.058, −0.015] loses |
-| B vs weather → fitted curve | probabilistic score | +0.193 [+0.142, +0.238] beats | +0.176 [+0.137, +0.212] beats | +0.180 [+0.149, +0.208] beats | +0.168 [+0.148, +0.184] beats |
-| C vs weather → fitted curve | MAE | −0.027 [−0.064, +0.007] tie | −0.032 [−0.062, −0.004] loses | −0.025 [−0.046, −0.004] loses | −0.021 [−0.033, −0.007] loses |
-| C vs weather → fitted curve | probabilistic score | +0.209 [+0.178, +0.241] beats | +0.209 [+0.183, +0.233] beats | +0.214 [+0.197, +0.233] beats | +0.185 [+0.170, +0.200] beats |
-| A vs weather → library curve | MAE | +0.111 [+0.075, +0.152] beats | +0.122 [+0.092, +0.153] beats | +0.113 [+0.088, +0.139] beats | +0.057 [+0.045, +0.072] beats |
-| A vs weather → library curve | probabilistic score | +0.311 [+0.285, +0.339] beats | +0.322 [+0.302, +0.343] beats | +0.315 [+0.300, +0.332] beats | +0.256 [+0.244, +0.269] beats |
-| A vs A without history | MAE | +0.006 [−0.000, +0.013] tie | +0.004 [−0.000, +0.008] tie | +0.001 [−0.002, +0.004] tie | +0.000 [−0.002, +0.002] tie |
-| A vs A without history | probabilistic score | +0.006 [−0.004, +0.013] tie | +0.002 [−0.003, +0.007] tie | +0.001 [−0.002, +0.003] tie | +0.001 [−0.001, +0.002] tie |
-| weather → fitted curve vs weather → library curve | MAE | −0.008 [−0.030, +0.010] tie | −0.000 [−0.019, +0.016] tie | −0.001 [−0.015, +0.012] tie | +0.004 [−0.001, +0.010] tie |
-| weather → fitted curve vs weather → library curve | probabilistic score | −0.008 [−0.030, +0.010] tie | −0.000 [−0.019, +0.016] tie | −0.001 [−0.015, +0.012] tie | +0.004 [−0.001, +0.010] tie |
+| fine-tuned WindFM (B) vs gradient boosting (A) | MAE | −0.181 [−0.257, −0.113] loses | −0.204 [−0.268, −0.154] loses | −0.186 [−0.235, −0.143] loses | −0.095 [−0.115, −0.074] loses |
+| fine-tuned WindFM (B) vs gradient boosting (A) | probabilistic score | −0.181 [−0.254, −0.113] loses | −0.215 [−0.278, −0.167] loses | −0.199 [−0.247, −0.160] loses | −0.114 [−0.134, −0.094] loses |
+| small transformer (C) vs gradient boosting (A) | MAE | −0.164 [−0.229, −0.113] loses | −0.175 [−0.222, −0.139] loses | −0.157 [−0.189, −0.129] loses | −0.078 [−0.096, −0.063] loses |
+| small transformer (C) vs gradient boosting (A) | probabilistic score | −0.157 [−0.215, −0.109] loses | −0.167 [−0.211, −0.133] loses | −0.149 [−0.177, −0.125] loses | −0.090 [−0.106, −0.077] loses |
+| fine-tuned WindFM (B) vs small transformer (C) | MAE | −0.014 [−0.062, +0.030] tie | −0.024 [−0.067, +0.017] tie | −0.025 [−0.063, +0.004] tie | −0.015 [−0.036, +0.006] tie |
+| fine-tuned WindFM (B) vs small transformer (C) | probabilistic score | −0.020 [−0.075, +0.027] tie | −0.041 [−0.088, −0.001] loses | −0.043 [−0.083, −0.015] loses | −0.022 [−0.047, +0.001] tie |
+| gradient boosting (A) vs fitted power curve | MAE | +0.118 [+0.082, +0.159] beats | +0.122 [+0.094, +0.152] beats | +0.114 [+0.090, +0.139] beats | +0.053 [+0.041, +0.068] beats |
+| gradient boosting (A) vs fitted power curve | probabilistic score | +0.317 [+0.290, +0.345] beats | +0.322 [+0.302, +0.343] beats | +0.316 [+0.300, +0.334] beats | +0.253 [+0.240, +0.267] beats |
+| fine-tuned WindFM (B) vs fitted power curve | MAE | −0.041 [−0.097, +0.010] tie | −0.056 [−0.102, −0.012] loses | −0.051 [−0.088, −0.016] loses | −0.036 [−0.058, −0.015] loses |
+| fine-tuned WindFM (B) vs fitted power curve | probabilistic score | +0.193 [+0.142, +0.238] beats | +0.176 [+0.137, +0.212] beats | +0.180 [+0.149, +0.208] beats | +0.168 [+0.148, +0.184] beats |
+| small transformer (C) vs fitted power curve | MAE | −0.027 [−0.064, +0.007] tie | −0.032 [−0.062, −0.004] loses | −0.025 [−0.046, −0.004] loses | −0.021 [−0.033, −0.007] loses |
+| small transformer (C) vs fitted power curve | probabilistic score | +0.209 [+0.178, +0.241] beats | +0.209 [+0.183, +0.233] beats | +0.214 [+0.197, +0.233] beats | +0.185 [+0.170, +0.200] beats |
+| gradient boosting (A) vs library power curve | MAE | +0.111 [+0.075, +0.152] beats | +0.122 [+0.092, +0.153] beats | +0.113 [+0.088, +0.139] beats | +0.057 [+0.045, +0.072] beats |
+| gradient boosting (A) vs library power curve | probabilistic score | +0.311 [+0.285, +0.339] beats | +0.322 [+0.302, +0.343] beats | +0.315 [+0.300, +0.332] beats | +0.256 [+0.244, +0.269] beats |
+| gradient boosting (A) vs gradient boosting without history | MAE | +0.006 [−0.000, +0.013] tie | +0.004 [−0.000, +0.008] tie | +0.001 [−0.002, +0.004] tie | +0.000 [−0.002, +0.002] tie |
+| gradient boosting (A) vs gradient boosting without history | probabilistic score | +0.006 [−0.004, +0.013] tie | +0.002 [−0.003, +0.007] tie | +0.001 [−0.002, +0.003] tie | +0.001 [−0.001, +0.002] tie |
+| fitted power curve vs library power curve | MAE | −0.008 [−0.030, +0.010] tie | −0.000 [−0.019, +0.016] tie | −0.001 [−0.015, +0.012] tie | +0.004 [−0.001, +0.010] tie |
+| fitted power curve vs library power curve | probabilistic score | −0.008 [−0.030, +0.010] tie | −0.000 [−0.019, +0.016] tie | −0.001 [−0.015, +0.012] tie | +0.004 [−0.001, +0.010] tie |
 
 2024 dense windows:
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
-| B vs A | MAE | −0.232 [−0.269, −0.197] loses | −0.224 [−0.258, −0.191] loses | −0.191 [−0.220, −0.160] loses | −0.074 [−0.091, −0.058] loses |
-| B vs A | probabilistic score | −0.233 [−0.266, −0.201] loses | −0.223 [−0.251, −0.195] loses | −0.188 [−0.213, −0.163] loses | −0.077 [−0.092, −0.063] loses |
-| C vs A | MAE | −0.105 [−0.124, −0.087] loses | −0.088 [−0.104, −0.074] loses | −0.070 [−0.082, −0.058] loses | −0.027 [−0.034, −0.020] loses |
-| C vs A | probabilistic score | −0.105 [−0.121, −0.089] loses | −0.087 [−0.100, −0.074] loses | −0.072 [−0.082, −0.062] loses | −0.039 [−0.044, −0.034] loses |
-| B vs C | MAE | −0.115 [−0.149, −0.081] loses | −0.126 [−0.158, −0.094] loses | −0.113 [−0.143, −0.086] loses | −0.046 [−0.061, −0.031] loses |
-| B vs C | probabilistic score | −0.116 [−0.150, −0.083] loses | −0.125 [−0.156, −0.096] loses | −0.108 [−0.137, −0.082] loses | −0.037 [−0.051, −0.022] loses |
-| A vs weather → fitted curve | MAE | +0.144 [+0.125, +0.162] beats | +0.125 [+0.108, +0.142] beats | +0.106 [+0.090, +0.121] beats | +0.046 [+0.037, +0.055] beats |
-| A vs weather → fitted curve | probabilistic score | +0.339 [+0.323, +0.355] beats | +0.322 [+0.308, +0.336] beats | +0.303 [+0.291, +0.317] beats | +0.234 [+0.223, +0.245] beats |
-| B vs weather → fitted curve | MAE | −0.055 [−0.081, −0.025] loses | −0.071 [−0.096, −0.045] loses | −0.065 [−0.088, −0.041] loses | −0.025 [−0.040, −0.008] loses |
-| B vs weather → fitted curve | probabilistic score | +0.185 [+0.163, +0.209] beats | +0.171 [+0.150, +0.193] beats | +0.172 [+0.154, +0.193] beats | +0.175 [+0.159, +0.191] beats |
-| C vs weather → fitted curve | MAE | +0.054 [+0.032, +0.077] beats | +0.048 [+0.027, +0.071] beats | +0.043 [+0.024, +0.064] beats | +0.021 [+0.011, +0.031] beats |
-| C vs weather → fitted curve | probabilistic score | +0.270 [+0.250, +0.290] beats | +0.263 [+0.244, +0.282] beats | +0.253 [+0.236, +0.271] beats | +0.204 [+0.193, +0.217] beats |
-| A vs weather → library curve | MAE | +0.281 [+0.242, +0.316] beats | +0.254 [+0.221, +0.285] beats | +0.225 [+0.196, +0.252] beats | +0.128 [+0.108, +0.148] beats |
-| A vs weather → library curve | probabilistic score | +0.444 [+0.415, +0.472] beats | +0.422 [+0.395, +0.447] beats | +0.396 [+0.372, +0.419] beats | +0.300 [+0.281, +0.318] beats |
-| A vs A without history | MAE | +0.010 [+0.006, +0.014] beats | +0.006 [+0.002, +0.009] beats | +0.004 [+0.001, +0.009] beats | +0.003 [+0.001, +0.005] beats |
-| A vs A without history | probabilistic score | +0.017 [+0.011, +0.023] beats | +0.011 [+0.006, +0.016] beats | +0.009 [+0.004, +0.014] beats | +0.005 [+0.002, +0.008] beats |
-| weather → fitted curve vs weather → library curve | MAE | +0.160 [+0.122, +0.195] beats | +0.148 [+0.114, +0.179] beats | +0.133 [+0.105, +0.160] beats | +0.085 [+0.065, +0.107] beats |
-| weather → fitted curve vs weather → library curve | probabilistic score | +0.160 [+0.122, +0.195] beats | +0.148 [+0.114, +0.179] beats | +0.133 [+0.105, +0.160] beats | +0.085 [+0.065, +0.107] beats |
+| fine-tuned WindFM (B) vs gradient boosting (A) | MAE | −0.232 [−0.269, −0.197] loses | −0.224 [−0.258, −0.191] loses | −0.191 [−0.220, −0.160] loses | −0.074 [−0.091, −0.058] loses |
+| fine-tuned WindFM (B) vs gradient boosting (A) | probabilistic score | −0.233 [−0.266, −0.201] loses | −0.223 [−0.251, −0.195] loses | −0.188 [−0.213, −0.163] loses | −0.077 [−0.092, −0.063] loses |
+| small transformer (C) vs gradient boosting (A) | MAE | −0.105 [−0.124, −0.087] loses | −0.088 [−0.104, −0.074] loses | −0.070 [−0.082, −0.058] loses | −0.027 [−0.034, −0.020] loses |
+| small transformer (C) vs gradient boosting (A) | probabilistic score | −0.105 [−0.121, −0.089] loses | −0.087 [−0.100, −0.074] loses | −0.072 [−0.082, −0.062] loses | −0.039 [−0.044, −0.034] loses |
+| fine-tuned WindFM (B) vs small transformer (C) | MAE | −0.115 [−0.149, −0.081] loses | −0.126 [−0.158, −0.094] loses | −0.113 [−0.143, −0.086] loses | −0.046 [−0.061, −0.031] loses |
+| fine-tuned WindFM (B) vs small transformer (C) | probabilistic score | −0.116 [−0.150, −0.083] loses | −0.125 [−0.156, −0.096] loses | −0.108 [−0.137, −0.082] loses | −0.037 [−0.051, −0.022] loses |
+| gradient boosting (A) vs fitted power curve | MAE | +0.144 [+0.125, +0.162] beats | +0.125 [+0.108, +0.142] beats | +0.106 [+0.090, +0.121] beats | +0.046 [+0.037, +0.055] beats |
+| gradient boosting (A) vs fitted power curve | probabilistic score | +0.339 [+0.323, +0.355] beats | +0.322 [+0.308, +0.336] beats | +0.303 [+0.291, +0.317] beats | +0.234 [+0.223, +0.245] beats |
+| fine-tuned WindFM (B) vs fitted power curve | MAE | −0.055 [−0.081, −0.025] loses | −0.071 [−0.096, −0.045] loses | −0.065 [−0.088, −0.041] loses | −0.025 [−0.040, −0.008] loses |
+| fine-tuned WindFM (B) vs fitted power curve | probabilistic score | +0.185 [+0.163, +0.209] beats | +0.171 [+0.150, +0.193] beats | +0.172 [+0.154, +0.193] beats | +0.175 [+0.159, +0.191] beats |
+| small transformer (C) vs fitted power curve | MAE | +0.054 [+0.032, +0.077] beats | +0.048 [+0.027, +0.071] beats | +0.043 [+0.024, +0.064] beats | +0.021 [+0.011, +0.031] beats |
+| small transformer (C) vs fitted power curve | probabilistic score | +0.270 [+0.250, +0.290] beats | +0.263 [+0.244, +0.282] beats | +0.253 [+0.236, +0.271] beats | +0.204 [+0.193, +0.217] beats |
+| gradient boosting (A) vs library power curve | MAE | +0.281 [+0.242, +0.316] beats | +0.254 [+0.221, +0.285] beats | +0.225 [+0.196, +0.252] beats | +0.128 [+0.108, +0.148] beats |
+| gradient boosting (A) vs library power curve | probabilistic score | +0.444 [+0.415, +0.472] beats | +0.422 [+0.395, +0.447] beats | +0.396 [+0.372, +0.419] beats | +0.300 [+0.281, +0.318] beats |
+| gradient boosting (A) vs gradient boosting without history | MAE | +0.010 [+0.006, +0.014] beats | +0.006 [+0.002, +0.009] beats | +0.004 [+0.001, +0.009] beats | +0.003 [+0.001, +0.005] beats |
+| gradient boosting (A) vs gradient boosting without history | probabilistic score | +0.017 [+0.011, +0.023] beats | +0.011 [+0.006, +0.016] beats | +0.009 [+0.004, +0.014] beats | +0.005 [+0.002, +0.008] beats |
+| fitted power curve vs library power curve | MAE | +0.160 [+0.122, +0.195] beats | +0.148 [+0.114, +0.179] beats | +0.133 [+0.105, +0.160] beats | +0.085 [+0.065, +0.107] beats |
+| fitted power curve vs library power curve | probabilistic score | +0.160 [+0.122, +0.195] beats | +0.148 [+0.114, +0.179] beats | +0.133 [+0.105, +0.160] beats | +0.085 [+0.065, +0.107] beats |
 
 2025 dense windows:
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
-| B vs A | MAE | −0.237 [−0.286, −0.189] loses | −0.229 [−0.272, −0.190] loses | −0.208 [−0.245, −0.175] loses | −0.103 [−0.127, −0.078] loses |
-| B vs A | probabilistic score | −0.245 [−0.292, −0.202] loses | −0.239 [−0.280, −0.201] loses | −0.219 [−0.254, −0.186] loses | −0.117 [−0.140, −0.094] loses |
-| C vs A | MAE | −0.166 [−0.207, −0.137] loses | −0.139 [−0.174, −0.112] loses | −0.123 [−0.150, −0.101] loses | −0.063 [−0.075, −0.052] loses |
-| C vs A | probabilistic score | −0.164 [−0.205, −0.132] loses | −0.136 [−0.171, −0.109] loses | −0.122 [−0.149, −0.100] loses | −0.075 [−0.089, −0.063] loses |
-| B vs C | MAE | −0.061 [−0.106, −0.013] loses | −0.079 [−0.113, −0.044] loses | −0.076 [−0.105, −0.047] loses | −0.038 [−0.061, −0.014] loses |
-| B vs C | probabilistic score | −0.070 [−0.116, −0.019] loses | −0.090 [−0.127, −0.052] loses | −0.087 [−0.121, −0.054] loses | −0.039 [−0.067, −0.013] loses |
-| A vs weather → fitted curve | MAE | +0.145 [+0.127, +0.163] beats | +0.124 [+0.107, +0.142] beats | +0.109 [+0.094, +0.125] beats | +0.051 [+0.043, +0.059] beats |
-| A vs weather → fitted curve | probabilistic score | +0.339 [+0.324, +0.354] beats | +0.323 [+0.308, +0.338] beats | +0.313 [+0.300, +0.327] beats | +0.250 [+0.239, +0.260] beats |
-| B vs weather → fitted curve | MAE | −0.058 [−0.098, −0.017] loses | −0.077 [−0.109, −0.045] loses | −0.076 [−0.105, −0.048] loses | −0.046 [−0.067, −0.023] loses |
-| B vs weather → fitted curve | probabilistic score | +0.176 [+0.142, +0.212] beats | +0.161 [+0.132, +0.189] beats | +0.163 [+0.137, +0.187] beats | +0.162 [+0.143, +0.179] beats |
-| C vs weather → fitted curve | MAE | +0.003 [−0.023, +0.025] tie | +0.002 [−0.019, +0.022] tie | −0.000 [−0.017, +0.017] tie | −0.009 [−0.019, +0.001] tie |
-| C vs weather → fitted curve | probabilistic score | +0.230 [+0.211, +0.249] beats | +0.231 [+0.214, +0.248] beats | +0.229 [+0.215, +0.245] beats | +0.193 [+0.179, +0.207] beats |
-| A vs weather → library curve | MAE | +0.147 [+0.130, +0.165] beats | +0.126 [+0.108, +0.144] beats | +0.111 [+0.095, +0.127] beats | +0.055 [+0.047, +0.062] beats |
-| A vs weather → library curve | probabilistic score | +0.341 [+0.327, +0.356] beats | +0.324 [+0.310, +0.339] beats | +0.314 [+0.302, +0.327] beats | +0.252 [+0.243, +0.262] beats |
-| A vs A without history | MAE | +0.014 [+0.005, +0.026] beats | +0.004 [−0.001, +0.012] tie | +0.001 [−0.003, +0.006] tie | −0.001 [−0.003, +0.000] tie |
-| A vs A without history | probabilistic score | +0.018 [+0.007, +0.036] beats | +0.007 [−0.000, +0.017] tie | +0.004 [−0.001, +0.010] tie | −0.001 [−0.003, +0.001] tie |
-| weather → fitted curve vs weather → library curve | MAE | +0.003 [−0.008, +0.015] tie | +0.002 [−0.009, +0.013] tie | +0.002 [−0.008, +0.012] tie | +0.004 [−0.001, +0.009] tie |
-| weather → fitted curve vs weather → library curve | probabilistic score | +0.003 [−0.008, +0.015] tie | +0.002 [−0.009, +0.013] tie | +0.002 [−0.008, +0.012] tie | +0.004 [−0.001, +0.009] tie |
+| fine-tuned WindFM (B) vs gradient boosting (A) | MAE | −0.237 [−0.286, −0.189] loses | −0.229 [−0.272, −0.190] loses | −0.208 [−0.245, −0.175] loses | −0.103 [−0.127, −0.078] loses |
+| fine-tuned WindFM (B) vs gradient boosting (A) | probabilistic score | −0.245 [−0.292, −0.202] loses | −0.239 [−0.280, −0.201] loses | −0.219 [−0.254, −0.186] loses | −0.117 [−0.140, −0.094] loses |
+| small transformer (C) vs gradient boosting (A) | MAE | −0.166 [−0.207, −0.137] loses | −0.139 [−0.174, −0.112] loses | −0.123 [−0.150, −0.101] loses | −0.063 [−0.075, −0.052] loses |
+| small transformer (C) vs gradient boosting (A) | probabilistic score | −0.164 [−0.205, −0.132] loses | −0.136 [−0.171, −0.109] loses | −0.122 [−0.149, −0.100] loses | −0.075 [−0.089, −0.063] loses |
+| fine-tuned WindFM (B) vs small transformer (C) | MAE | −0.061 [−0.106, −0.013] loses | −0.079 [−0.113, −0.044] loses | −0.076 [−0.105, −0.047] loses | −0.038 [−0.061, −0.014] loses |
+| fine-tuned WindFM (B) vs small transformer (C) | probabilistic score | −0.070 [−0.116, −0.019] loses | −0.090 [−0.127, −0.052] loses | −0.087 [−0.121, −0.054] loses | −0.039 [−0.067, −0.013] loses |
+| gradient boosting (A) vs fitted power curve | MAE | +0.145 [+0.127, +0.163] beats | +0.124 [+0.107, +0.142] beats | +0.109 [+0.094, +0.125] beats | +0.051 [+0.043, +0.059] beats |
+| gradient boosting (A) vs fitted power curve | probabilistic score | +0.339 [+0.324, +0.354] beats | +0.323 [+0.308, +0.338] beats | +0.313 [+0.300, +0.327] beats | +0.250 [+0.239, +0.260] beats |
+| fine-tuned WindFM (B) vs fitted power curve | MAE | −0.058 [−0.098, −0.017] loses | −0.077 [−0.109, −0.045] loses | −0.076 [−0.105, −0.048] loses | −0.046 [−0.067, −0.023] loses |
+| fine-tuned WindFM (B) vs fitted power curve | probabilistic score | +0.176 [+0.142, +0.212] beats | +0.161 [+0.132, +0.189] beats | +0.163 [+0.137, +0.187] beats | +0.162 [+0.143, +0.179] beats |
+| small transformer (C) vs fitted power curve | MAE | +0.003 [−0.023, +0.025] tie | +0.002 [−0.019, +0.022] tie | −0.000 [−0.017, +0.017] tie | −0.009 [−0.019, +0.001] tie |
+| small transformer (C) vs fitted power curve | probabilistic score | +0.230 [+0.211, +0.249] beats | +0.231 [+0.214, +0.248] beats | +0.229 [+0.215, +0.245] beats | +0.193 [+0.179, +0.207] beats |
+| gradient boosting (A) vs library power curve | MAE | +0.147 [+0.130, +0.165] beats | +0.126 [+0.108, +0.144] beats | +0.111 [+0.095, +0.127] beats | +0.055 [+0.047, +0.062] beats |
+| gradient boosting (A) vs library power curve | probabilistic score | +0.341 [+0.327, +0.356] beats | +0.324 [+0.310, +0.339] beats | +0.314 [+0.302, +0.327] beats | +0.252 [+0.243, +0.262] beats |
+| gradient boosting (A) vs gradient boosting without history | MAE | +0.014 [+0.005, +0.026] beats | +0.004 [−0.001, +0.012] tie | +0.001 [−0.003, +0.006] tie | −0.001 [−0.003, +0.000] tie |
+| gradient boosting (A) vs gradient boosting without history | probabilistic score | +0.018 [+0.007, +0.036] beats | +0.007 [−0.000, +0.017] tie | +0.004 [−0.001, +0.010] tie | −0.001 [−0.003, +0.001] tie |
+| fitted power curve vs library power curve | MAE | +0.003 [−0.008, +0.015] tie | +0.002 [−0.009, +0.013] tie | +0.002 [−0.008, +0.012] tie | +0.004 [−0.001, +0.009] tie |
+| fitted power curve vs library power curve | probabilistic score | +0.003 [−0.008, +0.015] tie | +0.002 [−0.009, +0.013] tie | +0.002 [−0.008, +0.012] tie | +0.004 [−0.001, +0.009] tie |
 
 After recalibration B and C still lose to A at every horizon on both scores
 on all four sets of windows, and A still beats both curves.
@@ -1179,80 +1347,80 @@ are shown for reference. Day-ahead MAE, % of rated power:
 
 | Method | Hill of Towie | Kelmarsh | Penmanshiel | Farm average |
 |---|---|---|---|---|
-| weather → library curve | 12.6% | 10.8% | 14.2% | 12.5% |
-| weather → fitted curve | 12.8% | 8.9% | 11.1% | 10.9% |
-| A | 10.8% | 7.3% | 9.0% | 9.0% |
-| B | 12.9% | 8.7% | 10.9% | 10.8% |
-| C | 12.7% | 8.4% | 10.4% | 10.5% |
-| A for an unseen farm (no site measurements) | 12.4% | 8.8% | 11.4% | 10.9% |
-| C for an unseen farm (no site measurements) | 15.8% | 9.8% | 13.5% | 13.0% |
-| B for an unseen farm (no site measurements) | 13.7% | 12.3% | 14.4% | 13.5% |
+| library power curve | 12.6% | 10.8% | 14.2% | 12.5% |
+| fitted power curve | 12.8% | 8.9% | 11.1% | 10.9% |
+| gradient boosting (A) | 10.8% | 7.3% | 9.0% | 9.0% |
+| fine-tuned WindFM (B) | 12.9% | 8.7% | 10.9% | 10.8% |
+| small transformer (C) | 12.7% | 8.4% | 10.4% | 10.5% |
+| gradient boosting, unseen farm | 12.4% | 8.8% | 11.4% | 10.9% |
+| small transformer, unseen farm | 15.8% | 9.8% | 13.5% | 13.0% |
+| fine-tuned WindFM, unseen farm | 13.7% | 12.3% | 14.4% | 13.5% |
 
 MAE / probabilistic score by horizon, farm average:
 
 | Method | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|
-| weather → library curve | 12.5 / 12.5 | 13.1 / 13.1 | 14.1 / 14.1 | 16.9 / 16.9 |
-| weather → fitted curve | 10.9 / 10.9 | 11.4 / 11.4 | 12.1 / 12.1 | 15.4 / 15.4 |
-| A | 9.0 / 6.8 | 9.9 / 7.5 | 10.7 / 8.1 | 15.0 / 11.7 |
-| B | 10.8 / 8.3 | 11.9 / 9.2 | 12.8 / 9.8 | 15.7 / 12.5 |
-| C | 10.5 / 8.0 | 11.1 / 8.5 | 11.7 / 9.1 | 15.6 / 12.6 |
-| A for an unseen farm (no site measurements) | 10.9 / 8.5 | 11.5 / 9.0 | 12.3 / 9.7 | 15.6 / 12.5 |
-| C for an unseen farm (no site measurements) | 13.0 / 10.3 | 13.6 / 10.8 | 14.5 / 11.5 | 17.5 / 14.3 |
-| B for an unseen farm (no site measurements) | 13.5 / 11.4 | 14.5 / 12.4 | 15.5 / 13.3 | 17.5 / 15.1 |
+| library power curve | 12.5 / 12.5 | 13.1 / 13.1 | 14.1 / 14.1 | 16.9 / 16.9 |
+| fitted power curve | 10.9 / 10.9 | 11.4 / 11.4 | 12.1 / 12.1 | 15.4 / 15.4 |
+| gradient boosting (A) | 9.0 / 6.8 | 9.9 / 7.5 | 10.7 / 8.1 | 15.0 / 11.7 |
+| fine-tuned WindFM (B) | 10.8 / 8.3 | 11.9 / 9.2 | 12.8 / 9.8 | 15.7 / 12.5 |
+| small transformer (C) | 10.5 / 8.0 | 11.1 / 8.5 | 11.7 / 9.1 | 15.6 / 12.6 |
+| gradient boosting, unseen farm | 10.9 / 8.5 | 11.5 / 9.0 | 12.3 / 9.7 | 15.6 / 12.5 |
+| small transformer, unseen farm | 13.0 / 10.3 | 13.6 / 10.8 | 14.5 / 11.5 | 17.5 / 14.3 |
+| fine-tuned WindFM, unseen farm | 13.5 / 11.4 | 14.5 / 12.4 | 15.5 / 13.3 | 17.5 / 15.1 |
 
 Per farm:
 
 | Comparison | Metric | Farm | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|---|
-| A for an unseen farm (no site measurements) vs weather → library curve | MAE | Hill of Towie | +0.012 [−0.005, +0.030] tie | +0.017 [+0.002, +0.032] beats | +0.023 [+0.006, +0.040] beats | +0.028 [+0.017, +0.040] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | MAE | Kelmarsh | +0.182 [+0.113, +0.250] beats | +0.163 [+0.127, +0.202] beats | +0.155 [+0.113, +0.196] beats | +0.104 [+0.078, +0.130] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | MAE | Penmanshiel | +0.197 [+0.114, +0.276] beats | +0.185 [+0.127, +0.241] beats | +0.190 [+0.149, +0.233] beats | +0.099 [+0.076, +0.121] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | MAE | farm average | +0.131 [+0.091, +0.170] beats | +0.124 [+0.095, +0.151] beats | +0.127 [+0.104, +0.148] beats | +0.077 [+0.064, +0.090] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Hill of Towie | +0.231 [+0.212, +0.250] beats | +0.231 [+0.214, +0.246] beats | +0.232 [+0.215, +0.247] beats | +0.213 [+0.202, +0.224] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Kelmarsh | +0.371 [+0.319, +0.421] beats | +0.358 [+0.325, +0.390] beats | +0.348 [+0.304, +0.385] beats | +0.304 [+0.276, +0.332] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Penmanshiel | +0.363 [+0.313, +0.411] beats | +0.348 [+0.312, +0.384] beats | +0.353 [+0.325, +0.385] beats | +0.269 [+0.245, +0.290] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | farm average | +0.321 [+0.294, +0.347] beats | +0.313 [+0.293, +0.333] beats | +0.313 [+0.295, +0.330] beats | +0.261 [+0.247, +0.273] beats |
-| C for an unseen farm (no site measurements) vs weather → library curve | MAE | Hill of Towie | −0.256 [−0.414, −0.138] loses | −0.229 [−0.356, −0.129] loses | −0.206 [−0.323, −0.111] loses | −0.164 [−0.250, −0.098] loses |
-| C for an unseen farm (no site measurements) vs weather → library curve | MAE | Kelmarsh | +0.091 [−0.034, +0.207] tie | +0.058 [−0.024, +0.143] tie | +0.056 [−0.020, +0.125] tie | +0.038 [+0.004, +0.071] beats |
-| C for an unseen farm (no site measurements) vs weather → library curve | MAE | Penmanshiel | +0.055 [+0.000, +0.107] beats | +0.051 [−0.005, +0.101] tie | +0.060 [+0.018, +0.098] beats | +0.021 [−0.001, +0.041] tie |
-| C for an unseen farm (no site measurements) vs weather → library curve | MAE | farm average | −0.039 [−0.102, +0.016] tie | −0.038 [−0.088, +0.007] tie | −0.027 [−0.069, +0.011] tie | −0.036 [−0.063, −0.012] loses |
-| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Hill of Towie | −0.004 [−0.135, +0.093] tie | +0.016 [−0.089, +0.098] tie | +0.028 [−0.068, +0.107] tie | +0.036 [−0.033, +0.092] tie |
-| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Kelmarsh | +0.306 [+0.199, +0.401] beats | +0.279 [+0.214, +0.350] beats | +0.269 [+0.203, +0.331] beats | +0.231 [+0.197, +0.268] beats |
-| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Penmanshiel | +0.249 [+0.193, +0.304] beats | +0.238 [+0.184, +0.285] beats | +0.245 [+0.206, +0.282] beats | +0.198 [+0.174, +0.219] beats |
-| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | farm average | +0.181 [+0.129, +0.227] beats | +0.177 [+0.135, +0.215] beats | +0.182 [+0.147, +0.215] beats | +0.153 [+0.130, +0.176] beats |
-| B for an unseen farm (no site measurements) vs weather → library curve | MAE | Hill of Towie | −0.086 [−0.149, −0.039] loses | −0.082 [−0.134, −0.042] loses | −0.066 [−0.118, −0.028] loses | −0.024 [−0.057, −0.001] loses |
-| B for an unseen farm (no site measurements) vs weather → library curve | MAE | Kelmarsh | −0.142 [−0.272, −0.004] loses | −0.169 [−0.341, −0.021] loses | −0.162 [−0.316, −0.038] loses | −0.054 [−0.123, +0.007] tie |
-| B for an unseen farm (no site measurements) vs weather → library curve | MAE | Penmanshiel | −0.010 [−0.250, +0.181] tie | −0.081 [−0.259, +0.032] tie | −0.077 [−0.184, +0.002] tie | −0.031 [−0.069, +0.003] tie |
-| B for an unseen farm (no site measurements) vs weather → library curve | MAE | farm average | −0.073 [−0.175, +0.016] tie | −0.105 [−0.194, −0.036] loses | −0.096 [−0.158, −0.043] loses | −0.035 [−0.062, −0.011] loses |
-| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Hill of Towie | +0.073 [+0.027, +0.109] beats | +0.086 [+0.048, +0.115] beats | +0.100 [+0.061, +0.129] beats | +0.122 [+0.100, +0.139] beats |
-| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Kelmarsh | +0.085 [−0.027, +0.204] tie | +0.058 [−0.085, +0.187] tie | +0.062 [−0.085, +0.175] tie | +0.148 [+0.084, +0.204] beats |
-| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Penmanshiel | +0.100 [−0.137, +0.297] tie | +0.022 [−0.158, +0.141] tie | +0.024 [−0.082, +0.109] tie | +0.058 [+0.015, +0.093] beats |
-| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | farm average | +0.087 [−0.013, +0.174] tie | +0.053 [−0.033, +0.119] tie | +0.059 [−0.002, +0.110] tie | +0.106 [+0.080, +0.130] beats |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Hill of Towie | −0.272 [−0.438, −0.149] loses | −0.250 [−0.387, −0.145] loses | −0.234 [−0.360, −0.136] loses | −0.198 [−0.292, −0.128] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Kelmarsh | −0.111 [−0.184, −0.034] loses | −0.125 [−0.191, −0.060] loses | −0.117 [−0.176, −0.065] loses | −0.073 [−0.100, −0.045] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Penmanshiel | −0.178 [−0.275, −0.095] loses | −0.163 [−0.244, −0.094] loses | −0.161 [−0.215, −0.117] loses | −0.086 [−0.112, −0.064] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | farm average | −0.196 [−0.261, −0.137] loses | −0.185 [−0.240, −0.136] loses | −0.176 [−0.222, −0.134] loses | −0.122 [−0.153, −0.095] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Hill of Towie | −0.305 [−0.483, −0.170] loses | −0.280 [−0.421, −0.168] loses | −0.265 [−0.399, −0.162] loses | −0.225 [−0.320, −0.152] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Kelmarsh | −0.103 [−0.203, −0.002] loses | −0.123 [−0.187, −0.052] loses | −0.121 [−0.187, −0.058] loses | −0.105 [−0.148, −0.062] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Penmanshiel | −0.178 [−0.241, −0.117] loses | −0.168 [−0.231, −0.115] loses | −0.168 [−0.210, −0.133] loses | −0.097 [−0.129, −0.065] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | farm average | −0.207 [−0.275, −0.145] loses | −0.197 [−0.250, −0.150] loses | −0.191 [−0.236, −0.148] loses | −0.145 [−0.179, −0.114] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Hill of Towie | −0.099 [−0.168, −0.047] loses | −0.101 [−0.157, −0.060] loses | −0.090 [−0.145, −0.054] loses | −0.054 [−0.088, −0.030] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Kelmarsh | −0.396 [−0.521, −0.263] loses | −0.396 [−0.584, −0.235] loses | −0.375 [−0.559, −0.211] loses | −0.176 [−0.258, −0.101] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Penmanshiel | −0.259 [−0.680, +0.023] tie | −0.326 [−0.633, −0.137] loses | −0.329 [−0.510, −0.205] loses | −0.144 [−0.198, −0.093] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | farm average | −0.235 [−0.386, −0.115] loses | −0.262 [−0.391, −0.168] loses | −0.255 [−0.342, −0.183] loses | −0.121 [−0.153, −0.090] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Hill of Towie | −0.204 [−0.271, −0.149] loses | −0.189 [−0.241, −0.149] loses | −0.171 [−0.221, −0.135] loses | −0.116 [−0.148, −0.092] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Kelmarsh | −0.454 [−0.628, −0.274] loses | −0.467 [−0.663, −0.278] loses | −0.438 [−0.651, −0.249] loses | −0.224 [−0.316, −0.143] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Penmanshiel | −0.412 [−0.892, −0.077] loses | −0.500 [−0.846, −0.283] loses | −0.509 [−0.728, −0.355] loses | −0.289 [−0.355, −0.227] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | farm average | −0.344 [−0.523, −0.204] loses | −0.378 [−0.524, −0.268] loses | −0.369 [−0.470, −0.280] loses | −0.209 [−0.246, −0.171] loses |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | Hill of Towie | +0.136 [+0.065, +0.212] beats | +0.120 [+0.056, +0.188] beats | +0.116 [+0.058, +0.176] beats | +0.120 [+0.076, +0.167] beats |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | Kelmarsh | −0.256 [−0.401, −0.130] loses | −0.241 [−0.378, −0.113] loses | −0.231 [−0.380, −0.088] loses | −0.095 [−0.177, −0.029] loses |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | Penmanshiel | −0.069 [−0.337, +0.125] tie | −0.139 [−0.353, +0.000] tie | −0.145 [−0.284, −0.039] loses | −0.053 [−0.099, −0.009] loses |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | farm average | −0.033 [−0.136, +0.050] tie | −0.065 [−0.153, +0.006] tie | −0.068 [−0.137, −0.009] loses | +0.001 [−0.029, +0.032] tie |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | Hill of Towie | +0.077 [−0.007, +0.166] tie | +0.071 [−0.005, +0.152] tie | +0.074 [+0.002, +0.148] beats | +0.089 [+0.038, +0.142] beats |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | Kelmarsh | −0.318 [−0.491, −0.167] loses | −0.307 [−0.457, −0.167] loses | −0.283 [−0.461, −0.124] loses | −0.108 [−0.201, −0.035] loses |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | Penmanshiel | −0.198 [−0.556, +0.054] tie | −0.284 [−0.567, −0.095] loses | −0.292 [−0.481, −0.151] loses | −0.174 [−0.242, −0.112] loses |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | farm average | −0.114 [−0.249, −0.005] loses | −0.151 [−0.268, −0.060] loses | −0.150 [−0.237, −0.077] loses | −0.055 [−0.093, −0.019] loses |
+| gradient boosting, unseen farm vs library power curve | MAE | Hill of Towie | +0.012 [−0.005, +0.030] tie | +0.017 [+0.002, +0.032] beats | +0.023 [+0.006, +0.040] beats | +0.028 [+0.017, +0.040] beats |
+| gradient boosting, unseen farm vs library power curve | MAE | Kelmarsh | +0.182 [+0.113, +0.250] beats | +0.163 [+0.127, +0.202] beats | +0.155 [+0.113, +0.196] beats | +0.104 [+0.078, +0.130] beats |
+| gradient boosting, unseen farm vs library power curve | MAE | Penmanshiel | +0.197 [+0.114, +0.276] beats | +0.185 [+0.127, +0.241] beats | +0.190 [+0.149, +0.233] beats | +0.099 [+0.076, +0.121] beats |
+| gradient boosting, unseen farm vs library power curve | MAE | farm average | +0.131 [+0.091, +0.170] beats | +0.124 [+0.095, +0.151] beats | +0.127 [+0.104, +0.148] beats | +0.077 [+0.064, +0.090] beats |
+| gradient boosting, unseen farm vs library power curve | probabilistic score | Hill of Towie | +0.231 [+0.212, +0.250] beats | +0.231 [+0.214, +0.246] beats | +0.232 [+0.215, +0.247] beats | +0.213 [+0.202, +0.224] beats |
+| gradient boosting, unseen farm vs library power curve | probabilistic score | Kelmarsh | +0.371 [+0.319, +0.421] beats | +0.358 [+0.325, +0.390] beats | +0.348 [+0.304, +0.385] beats | +0.304 [+0.276, +0.332] beats |
+| gradient boosting, unseen farm vs library power curve | probabilistic score | Penmanshiel | +0.363 [+0.313, +0.411] beats | +0.348 [+0.312, +0.384] beats | +0.353 [+0.325, +0.385] beats | +0.269 [+0.245, +0.290] beats |
+| gradient boosting, unseen farm vs library power curve | probabilistic score | farm average | +0.321 [+0.294, +0.347] beats | +0.313 [+0.293, +0.333] beats | +0.313 [+0.295, +0.330] beats | +0.261 [+0.247, +0.273] beats |
+| small transformer, unseen farm vs library power curve | MAE | Hill of Towie | −0.256 [−0.414, −0.138] loses | −0.229 [−0.356, −0.129] loses | −0.206 [−0.323, −0.111] loses | −0.164 [−0.250, −0.098] loses |
+| small transformer, unseen farm vs library power curve | MAE | Kelmarsh | +0.091 [−0.034, +0.207] tie | +0.058 [−0.024, +0.143] tie | +0.056 [−0.020, +0.125] tie | +0.038 [+0.004, +0.071] beats |
+| small transformer, unseen farm vs library power curve | MAE | Penmanshiel | +0.055 [+0.000, +0.107] beats | +0.051 [−0.005, +0.101] tie | +0.060 [+0.018, +0.098] beats | +0.021 [−0.001, +0.041] tie |
+| small transformer, unseen farm vs library power curve | MAE | farm average | −0.039 [−0.102, +0.016] tie | −0.038 [−0.088, +0.007] tie | −0.027 [−0.069, +0.011] tie | −0.036 [−0.063, −0.012] loses |
+| small transformer, unseen farm vs library power curve | probabilistic score | Hill of Towie | −0.004 [−0.135, +0.093] tie | +0.016 [−0.089, +0.098] tie | +0.028 [−0.068, +0.107] tie | +0.036 [−0.033, +0.092] tie |
+| small transformer, unseen farm vs library power curve | probabilistic score | Kelmarsh | +0.306 [+0.199, +0.401] beats | +0.279 [+0.214, +0.350] beats | +0.269 [+0.203, +0.331] beats | +0.231 [+0.197, +0.268] beats |
+| small transformer, unseen farm vs library power curve | probabilistic score | Penmanshiel | +0.249 [+0.193, +0.304] beats | +0.238 [+0.184, +0.285] beats | +0.245 [+0.206, +0.282] beats | +0.198 [+0.174, +0.219] beats |
+| small transformer, unseen farm vs library power curve | probabilistic score | farm average | +0.181 [+0.129, +0.227] beats | +0.177 [+0.135, +0.215] beats | +0.182 [+0.147, +0.215] beats | +0.153 [+0.130, +0.176] beats |
+| fine-tuned WindFM, unseen farm vs library power curve | MAE | Hill of Towie | −0.086 [−0.149, −0.039] loses | −0.082 [−0.134, −0.042] loses | −0.066 [−0.118, −0.028] loses | −0.024 [−0.057, −0.001] loses |
+| fine-tuned WindFM, unseen farm vs library power curve | MAE | Kelmarsh | −0.142 [−0.272, −0.004] loses | −0.169 [−0.341, −0.021] loses | −0.162 [−0.316, −0.038] loses | −0.054 [−0.123, +0.007] tie |
+| fine-tuned WindFM, unseen farm vs library power curve | MAE | Penmanshiel | −0.010 [−0.250, +0.181] tie | −0.081 [−0.259, +0.032] tie | −0.077 [−0.184, +0.002] tie | −0.031 [−0.069, +0.003] tie |
+| fine-tuned WindFM, unseen farm vs library power curve | MAE | farm average | −0.073 [−0.175, +0.016] tie | −0.105 [−0.194, −0.036] loses | −0.096 [−0.158, −0.043] loses | −0.035 [−0.062, −0.011] loses |
+| fine-tuned WindFM, unseen farm vs library power curve | probabilistic score | Hill of Towie | +0.073 [+0.027, +0.109] beats | +0.086 [+0.048, +0.115] beats | +0.100 [+0.061, +0.129] beats | +0.122 [+0.100, +0.139] beats |
+| fine-tuned WindFM, unseen farm vs library power curve | probabilistic score | Kelmarsh | +0.085 [−0.027, +0.204] tie | +0.058 [−0.085, +0.187] tie | +0.062 [−0.085, +0.175] tie | +0.148 [+0.084, +0.204] beats |
+| fine-tuned WindFM, unseen farm vs library power curve | probabilistic score | Penmanshiel | +0.100 [−0.137, +0.297] tie | +0.022 [−0.158, +0.141] tie | +0.024 [−0.082, +0.109] tie | +0.058 [+0.015, +0.093] beats |
+| fine-tuned WindFM, unseen farm vs library power curve | probabilistic score | farm average | +0.087 [−0.013, +0.174] tie | +0.053 [−0.033, +0.119] tie | +0.059 [−0.002, +0.110] tie | +0.106 [+0.080, +0.130] beats |
+| small transformer, unseen farm vs gradient boosting, unseen farm | MAE | Hill of Towie | −0.272 [−0.438, −0.149] loses | −0.250 [−0.387, −0.145] loses | −0.234 [−0.360, −0.136] loses | −0.198 [−0.292, −0.128] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | MAE | Kelmarsh | −0.111 [−0.184, −0.034] loses | −0.125 [−0.191, −0.060] loses | −0.117 [−0.176, −0.065] loses | −0.073 [−0.100, −0.045] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | MAE | Penmanshiel | −0.178 [−0.275, −0.095] loses | −0.163 [−0.244, −0.094] loses | −0.161 [−0.215, −0.117] loses | −0.086 [−0.112, −0.064] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | MAE | farm average | −0.196 [−0.261, −0.137] loses | −0.185 [−0.240, −0.136] loses | −0.176 [−0.222, −0.134] loses | −0.122 [−0.153, −0.095] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | probabilistic score | Hill of Towie | −0.305 [−0.483, −0.170] loses | −0.280 [−0.421, −0.168] loses | −0.265 [−0.399, −0.162] loses | −0.225 [−0.320, −0.152] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | probabilistic score | Kelmarsh | −0.103 [−0.203, −0.002] loses | −0.123 [−0.187, −0.052] loses | −0.121 [−0.187, −0.058] loses | −0.105 [−0.148, −0.062] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | probabilistic score | Penmanshiel | −0.178 [−0.241, −0.117] loses | −0.168 [−0.231, −0.115] loses | −0.168 [−0.210, −0.133] loses | −0.097 [−0.129, −0.065] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | probabilistic score | farm average | −0.207 [−0.275, −0.145] loses | −0.197 [−0.250, −0.150] loses | −0.191 [−0.236, −0.148] loses | −0.145 [−0.179, −0.114] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | MAE | Hill of Towie | −0.099 [−0.168, −0.047] loses | −0.101 [−0.157, −0.060] loses | −0.090 [−0.145, −0.054] loses | −0.054 [−0.088, −0.030] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | MAE | Kelmarsh | −0.396 [−0.521, −0.263] loses | −0.396 [−0.584, −0.235] loses | −0.375 [−0.559, −0.211] loses | −0.176 [−0.258, −0.101] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | MAE | Penmanshiel | −0.259 [−0.680, +0.023] tie | −0.326 [−0.633, −0.137] loses | −0.329 [−0.510, −0.205] loses | −0.144 [−0.198, −0.093] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | MAE | farm average | −0.235 [−0.386, −0.115] loses | −0.262 [−0.391, −0.168] loses | −0.255 [−0.342, −0.183] loses | −0.121 [−0.153, −0.090] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | probabilistic score | Hill of Towie | −0.204 [−0.271, −0.149] loses | −0.189 [−0.241, −0.149] loses | −0.171 [−0.221, −0.135] loses | −0.116 [−0.148, −0.092] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | probabilistic score | Kelmarsh | −0.454 [−0.628, −0.274] loses | −0.467 [−0.663, −0.278] loses | −0.438 [−0.651, −0.249] loses | −0.224 [−0.316, −0.143] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | probabilistic score | Penmanshiel | −0.412 [−0.892, −0.077] loses | −0.500 [−0.846, −0.283] loses | −0.509 [−0.728, −0.355] loses | −0.289 [−0.355, −0.227] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | probabilistic score | farm average | −0.344 [−0.523, −0.204] loses | −0.378 [−0.524, −0.268] loses | −0.369 [−0.470, −0.280] loses | −0.209 [−0.246, −0.171] loses |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | MAE | Hill of Towie | +0.136 [+0.065, +0.212] beats | +0.120 [+0.056, +0.188] beats | +0.116 [+0.058, +0.176] beats | +0.120 [+0.076, +0.167] beats |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | MAE | Kelmarsh | −0.256 [−0.401, −0.130] loses | −0.241 [−0.378, −0.113] loses | −0.231 [−0.380, −0.088] loses | −0.095 [−0.177, −0.029] loses |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | MAE | Penmanshiel | −0.069 [−0.337, +0.125] tie | −0.139 [−0.353, +0.000] tie | −0.145 [−0.284, −0.039] loses | −0.053 [−0.099, −0.009] loses |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | MAE | farm average | −0.033 [−0.136, +0.050] tie | −0.065 [−0.153, +0.006] tie | −0.068 [−0.137, −0.009] loses | +0.001 [−0.029, +0.032] tie |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | probabilistic score | Hill of Towie | +0.077 [−0.007, +0.166] tie | +0.071 [−0.005, +0.152] tie | +0.074 [+0.002, +0.148] beats | +0.089 [+0.038, +0.142] beats |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | probabilistic score | Kelmarsh | −0.318 [−0.491, −0.167] loses | −0.307 [−0.457, −0.167] loses | −0.283 [−0.461, −0.124] loses | −0.108 [−0.201, −0.035] loses |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | probabilistic score | Penmanshiel | −0.198 [−0.556, +0.054] tie | −0.284 [−0.567, −0.095] loses | −0.292 [−0.481, −0.151] loses | −0.174 [−0.242, −0.112] loses |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | probabilistic score | farm average | −0.114 [−0.249, −0.005] loses | −0.151 [−0.268, −0.060] loses | −0.150 [−0.237, −0.077] loses | −0.055 [−0.093, −0.019] loses |
 
 **The fourth amendment's rule picks A's variant.** A's variant beats the
 library curve on the 24 h MAE by +0.131 (+0.091 to +0.170); C's ties with it
@@ -1268,29 +1436,29 @@ On the dense windows:
 
 | Method | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|
-| weather → library curve | 13.5 / 13.5 | 13.8 / 13.8 | 14.3 / 14.3 | 17.6 / 17.6 |
-| weather → fitted curve | 10.9 / 10.9 | 11.4 / 11.4 | 12.0 / 12.0 | 15.7 / 15.7 |
-| A | 9.4 / 7.1 | 10.0 / 7.6 | 10.9 / 8.2 | 15.3 / 11.9 |
-| B | 11.3 / 8.7 | 11.9 / 9.2 | 12.6 / 9.7 | 16.0 / 12.8 |
-| C | 10.4 / 7.9 | 10.9 / 8.3 | 11.6 / 9.0 | 15.8 / 12.7 |
-| A for an unseen farm (no site measurements) | 11.4 / 8.9 | 11.8 / 9.2 | 12.4 / 9.7 | 16.1 / 12.8 |
-| C for an unseen farm (no site measurements) | 13.5 / 10.6 | 13.8 / 10.9 | 14.3 / 11.4 | 17.8 / 14.6 |
-| B for an unseen farm (no site measurements) | 14.4 / 12.2 | 14.7 / 12.4 | 15.1 / 12.8 | 17.9 / 15.4 |
+| library power curve | 13.5 / 13.5 | 13.8 / 13.8 | 14.3 / 14.3 | 17.6 / 17.6 |
+| fitted power curve | 10.9 / 10.9 | 11.4 / 11.4 | 12.0 / 12.0 | 15.7 / 15.7 |
+| gradient boosting (A) | 9.4 / 7.1 | 10.0 / 7.6 | 10.9 / 8.2 | 15.3 / 11.9 |
+| fine-tuned WindFM (B) | 11.3 / 8.7 | 11.9 / 9.2 | 12.6 / 9.7 | 16.0 / 12.8 |
+| small transformer (C) | 10.4 / 7.9 | 10.9 / 8.3 | 11.6 / 9.0 | 15.8 / 12.7 |
+| gradient boosting, unseen farm | 11.4 / 8.9 | 11.8 / 9.2 | 12.4 / 9.7 | 16.1 / 12.8 |
+| small transformer, unseen farm | 13.5 / 10.6 | 13.8 / 10.9 | 14.3 / 11.4 | 17.8 / 14.6 |
+| fine-tuned WindFM, unseen farm | 14.4 / 12.2 | 14.7 / 12.4 | 15.1 / 12.8 | 17.9 / 15.4 |
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
-| A for an unseen farm (no site measurements) vs weather → library curve | MAE | +0.150 [+0.134, +0.167] beats | +0.143 [+0.128, +0.160] beats | +0.133 [+0.118, +0.149] beats | +0.083 [+0.073, +0.094] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.340 [+0.328, +0.352] beats | +0.332 [+0.320, +0.344] beats | +0.322 [+0.310, +0.335] beats | +0.269 [+0.259, +0.279] beats |
-| C for an unseen farm (no site measurements) vs weather → library curve | MAE | −0.003 [−0.043, +0.033] tie | −0.000 [−0.037, +0.033] tie | −0.001 [−0.036, +0.030] tie | −0.015 [−0.042, +0.010] tie |
-| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.212 [+0.178, +0.242] beats | +0.210 [+0.180, +0.238] beats | +0.205 [+0.176, +0.231] beats | +0.172 [+0.148, +0.193] beats |
-| B for an unseen farm (no site measurements) vs weather → library curve | MAE | −0.065 [−0.094, −0.039] loses | −0.066 [−0.100, −0.035] loses | −0.054 [−0.086, −0.024] loses | −0.018 [−0.036, +0.001] tie |
-| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.095 [+0.069, +0.119] beats | +0.096 [+0.066, +0.125] beats | +0.106 [+0.078, +0.134] beats | +0.123 [+0.106, +0.139] beats |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | −0.180 [−0.230, −0.137] loses | −0.167 [−0.209, −0.131] loses | −0.155 [−0.194, −0.123] loses | −0.107 [−0.136, −0.082] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | −0.195 [−0.250, −0.149] loses | −0.182 [−0.227, −0.142] loses | −0.173 [−0.215, −0.137] loses | −0.133 [−0.164, −0.105] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | −0.254 [−0.295, −0.217] loses | −0.243 [−0.287, −0.203] loses | −0.216 [−0.259, −0.177] loses | −0.110 [−0.134, −0.085] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | −0.371 [−0.416, −0.332] loses | −0.353 [−0.401, −0.309] loses | −0.319 [−0.367, −0.275] loses | −0.200 [−0.227, −0.173] loses |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | −0.062 [−0.107, −0.022] loses | −0.066 [−0.110, −0.024] loses | −0.053 [−0.095, −0.013] loses | −0.003 [−0.028, +0.023] tie |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | −0.148 [−0.199, −0.099] loses | −0.144 [−0.198, −0.095] loses | −0.124 [−0.175, −0.078] loses | −0.059 [−0.089, −0.028] loses |
+| gradient boosting, unseen farm vs library power curve | MAE | +0.150 [+0.134, +0.167] beats | +0.143 [+0.128, +0.160] beats | +0.133 [+0.118, +0.149] beats | +0.083 [+0.073, +0.094] beats |
+| gradient boosting, unseen farm vs library power curve | probabilistic score | +0.340 [+0.328, +0.352] beats | +0.332 [+0.320, +0.344] beats | +0.322 [+0.310, +0.335] beats | +0.269 [+0.259, +0.279] beats |
+| small transformer, unseen farm vs library power curve | MAE | −0.003 [−0.043, +0.033] tie | −0.000 [−0.037, +0.033] tie | −0.001 [−0.036, +0.030] tie | −0.015 [−0.042, +0.010] tie |
+| small transformer, unseen farm vs library power curve | probabilistic score | +0.212 [+0.178, +0.242] beats | +0.210 [+0.180, +0.238] beats | +0.205 [+0.176, +0.231] beats | +0.172 [+0.148, +0.193] beats |
+| fine-tuned WindFM, unseen farm vs library power curve | MAE | −0.065 [−0.094, −0.039] loses | −0.066 [−0.100, −0.035] loses | −0.054 [−0.086, −0.024] loses | −0.018 [−0.036, +0.001] tie |
+| fine-tuned WindFM, unseen farm vs library power curve | probabilistic score | +0.095 [+0.069, +0.119] beats | +0.096 [+0.066, +0.125] beats | +0.106 [+0.078, +0.134] beats | +0.123 [+0.106, +0.139] beats |
+| small transformer, unseen farm vs gradient boosting, unseen farm | MAE | −0.180 [−0.230, −0.137] loses | −0.167 [−0.209, −0.131] loses | −0.155 [−0.194, −0.123] loses | −0.107 [−0.136, −0.082] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | probabilistic score | −0.195 [−0.250, −0.149] loses | −0.182 [−0.227, −0.142] loses | −0.173 [−0.215, −0.137] loses | −0.133 [−0.164, −0.105] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | MAE | −0.254 [−0.295, −0.217] loses | −0.243 [−0.287, −0.203] loses | −0.216 [−0.259, −0.177] loses | −0.110 [−0.134, −0.085] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | probabilistic score | −0.371 [−0.416, −0.332] loses | −0.353 [−0.401, −0.309] loses | −0.319 [−0.367, −0.275] loses | −0.200 [−0.227, −0.173] loses |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | MAE | −0.062 [−0.107, −0.022] loses | −0.066 [−0.110, −0.024] loses | −0.053 [−0.095, −0.013] loses | −0.003 [−0.028, +0.023] tie |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | probabilistic score | −0.148 [−0.199, −0.099] loses | −0.144 [−0.198, −0.095] loses | −0.124 [−0.175, −0.078] loses | −0.059 [−0.089, −0.028] loses |
 
 On the dense windows A's variant beats the library curve at every horizon
 (+0.150 at 24 h), C's ties with it at every horizon, and B's loses to it at
@@ -1302,33 +1470,33 @@ Primary, then dense windows:
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
-| A for an unseen farm (no site measurements) vs weather → library curve | MAE | +0.054 [+0.002, +0.096] beats | +0.058 [+0.019, +0.088] beats | +0.073 [+0.047, +0.094] beats | +0.038 [+0.027, +0.050] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.256 [+0.222, +0.284] beats | +0.255 [+0.230, +0.277] beats | +0.262 [+0.243, +0.280] beats | +0.212 [+0.198, +0.227] beats |
-| C for an unseen farm (no site measurements) vs weather → library curve | MAE | −0.034 [−0.080, +0.011] tie | −0.030 [−0.066, +0.008] tie | −0.012 [−0.042, +0.017] tie | −0.009 [−0.026, +0.008] tie |
-| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.175 [+0.137, +0.219] beats | +0.179 [+0.149, +0.211] beats | +0.189 [+0.164, +0.214] beats | +0.162 [+0.146, +0.178] beats |
-| B for an unseen farm (no site measurements) vs weather → library curve | MAE | −0.076 [−0.182, +0.014] tie | −0.113 [−0.191, −0.056] loses | −0.090 [−0.149, −0.044] loses | −0.046 [−0.078, −0.016] loses |
-| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.100 [+0.009, +0.179] beats | +0.073 [+0.003, +0.126] beats | +0.095 [+0.043, +0.138] beats | +0.109 [+0.081, +0.135] beats |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | −0.094 [−0.146, −0.047] loses | −0.093 [−0.133, −0.055] loses | −0.092 [−0.125, −0.062] loses | −0.049 [−0.066, −0.033] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | −0.108 [−0.162, −0.057] loses | −0.102 [−0.146, −0.062] loses | −0.099 [−0.134, −0.066] loses | −0.065 [−0.087, −0.042] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | −0.138 [−0.252, −0.037] loses | −0.181 [−0.271, −0.107] loses | −0.176 [−0.242, −0.115] loses | −0.088 [−0.120, −0.057] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | −0.209 [−0.328, −0.104] loses | −0.244 [−0.348, −0.159] loses | −0.227 [−0.308, −0.156] loses | −0.131 [−0.169, −0.097] loses |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | −0.040 [−0.127, +0.032] tie | −0.081 [−0.154, −0.023] loses | −0.077 [−0.133, −0.027] loses | −0.037 [−0.066, −0.008] loses |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | −0.091 [−0.191, −0.008] loses | −0.129 [−0.219, −0.057] loses | −0.116 [−0.186, −0.057] loses | −0.063 [−0.098, −0.030] loses |
+| gradient boosting, unseen farm vs library power curve | MAE | +0.054 [+0.002, +0.096] beats | +0.058 [+0.019, +0.088] beats | +0.073 [+0.047, +0.094] beats | +0.038 [+0.027, +0.050] beats |
+| gradient boosting, unseen farm vs library power curve | probabilistic score | +0.256 [+0.222, +0.284] beats | +0.255 [+0.230, +0.277] beats | +0.262 [+0.243, +0.280] beats | +0.212 [+0.198, +0.227] beats |
+| small transformer, unseen farm vs library power curve | MAE | −0.034 [−0.080, +0.011] tie | −0.030 [−0.066, +0.008] tie | −0.012 [−0.042, +0.017] tie | −0.009 [−0.026, +0.008] tie |
+| small transformer, unseen farm vs library power curve | probabilistic score | +0.175 [+0.137, +0.219] beats | +0.179 [+0.149, +0.211] beats | +0.189 [+0.164, +0.214] beats | +0.162 [+0.146, +0.178] beats |
+| fine-tuned WindFM, unseen farm vs library power curve | MAE | −0.076 [−0.182, +0.014] tie | −0.113 [−0.191, −0.056] loses | −0.090 [−0.149, −0.044] loses | −0.046 [−0.078, −0.016] loses |
+| fine-tuned WindFM, unseen farm vs library power curve | probabilistic score | +0.100 [+0.009, +0.179] beats | +0.073 [+0.003, +0.126] beats | +0.095 [+0.043, +0.138] beats | +0.109 [+0.081, +0.135] beats |
+| small transformer, unseen farm vs gradient boosting, unseen farm | MAE | −0.094 [−0.146, −0.047] loses | −0.093 [−0.133, −0.055] loses | −0.092 [−0.125, −0.062] loses | −0.049 [−0.066, −0.033] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | probabilistic score | −0.108 [−0.162, −0.057] loses | −0.102 [−0.146, −0.062] loses | −0.099 [−0.134, −0.066] loses | −0.065 [−0.087, −0.042] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | MAE | −0.138 [−0.252, −0.037] loses | −0.181 [−0.271, −0.107] loses | −0.176 [−0.242, −0.115] loses | −0.088 [−0.120, −0.057] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | probabilistic score | −0.209 [−0.328, −0.104] loses | −0.244 [−0.348, −0.159] loses | −0.227 [−0.308, −0.156] loses | −0.131 [−0.169, −0.097] loses |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | MAE | −0.040 [−0.127, +0.032] tie | −0.081 [−0.154, −0.023] loses | −0.077 [−0.133, −0.027] loses | −0.037 [−0.066, −0.008] loses |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | probabilistic score | −0.091 [−0.191, −0.008] loses | −0.129 [−0.219, −0.057] loses | −0.116 [−0.186, −0.057] loses | −0.063 [−0.098, −0.030] loses |
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
-| A for an unseen farm (no site measurements) vs weather → library curve | MAE | +0.080 [+0.055, +0.101] beats | +0.078 [+0.056, +0.097] beats | +0.074 [+0.058, +0.090] beats | +0.045 [+0.036, +0.056] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.269 [+0.251, +0.286] beats | +0.267 [+0.251, +0.283] beats | +0.261 [+0.246, +0.275] beats | +0.220 [+0.207, +0.232] beats |
-| C for an unseen farm (no site measurements) vs weather → library curve | MAE | −0.008 [−0.036, +0.019] tie | −0.002 [−0.029, +0.025] tie | +0.002 [−0.022, +0.025] tie | +0.001 [−0.014, +0.016] tie |
-| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.192 [+0.169, +0.215] beats | +0.197 [+0.175, +0.220] beats | +0.196 [+0.177, +0.216] beats | +0.170 [+0.157, +0.184] beats |
-| B for an unseen farm (no site measurements) vs weather → library curve | MAE | −0.081 [−0.107, −0.057] loses | −0.087 [−0.121, −0.057] loses | −0.072 [−0.106, −0.042] loses | −0.035 [−0.055, −0.015] loses |
-| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | +0.099 [+0.079, +0.118] beats | +0.095 [+0.070, +0.121] beats | +0.109 [+0.083, +0.133] beats | +0.116 [+0.099, +0.132] beats |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | −0.096 [−0.131, −0.060] loses | −0.087 [−0.118, −0.055] loses | −0.078 [−0.104, −0.053] loses | −0.046 [−0.061, −0.031] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | −0.106 [−0.141, −0.070] loses | −0.096 [−0.128, −0.064] loses | −0.088 [−0.114, −0.061] loses | −0.063 [−0.081, −0.046] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | −0.176 [−0.213, −0.135] loses | −0.179 [−0.221, −0.135] loses | −0.158 [−0.198, −0.120] loses | −0.083 [−0.104, −0.062] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | −0.233 [−0.274, −0.191] loses | −0.234 [−0.279, −0.190] loses | −0.206 [−0.246, −0.166] loses | −0.132 [−0.155, −0.110] loses |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | −0.073 [−0.106, −0.041] loses | −0.085 [−0.123, −0.047] loses | −0.074 [−0.110, −0.038] loses | −0.036 [−0.055, −0.015] loses |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | −0.115 [−0.153, −0.079] loses | −0.126 [−0.168, −0.085] loses | −0.108 [−0.148, −0.069] loses | −0.065 [−0.088, −0.041] loses |
+| gradient boosting, unseen farm vs library power curve | MAE | +0.080 [+0.055, +0.101] beats | +0.078 [+0.056, +0.097] beats | +0.074 [+0.058, +0.090] beats | +0.045 [+0.036, +0.056] beats |
+| gradient boosting, unseen farm vs library power curve | probabilistic score | +0.269 [+0.251, +0.286] beats | +0.267 [+0.251, +0.283] beats | +0.261 [+0.246, +0.275] beats | +0.220 [+0.207, +0.232] beats |
+| small transformer, unseen farm vs library power curve | MAE | −0.008 [−0.036, +0.019] tie | −0.002 [−0.029, +0.025] tie | +0.002 [−0.022, +0.025] tie | +0.001 [−0.014, +0.016] tie |
+| small transformer, unseen farm vs library power curve | probabilistic score | +0.192 [+0.169, +0.215] beats | +0.197 [+0.175, +0.220] beats | +0.196 [+0.177, +0.216] beats | +0.170 [+0.157, +0.184] beats |
+| fine-tuned WindFM, unseen farm vs library power curve | MAE | −0.081 [−0.107, −0.057] loses | −0.087 [−0.121, −0.057] loses | −0.072 [−0.106, −0.042] loses | −0.035 [−0.055, −0.015] loses |
+| fine-tuned WindFM, unseen farm vs library power curve | probabilistic score | +0.099 [+0.079, +0.118] beats | +0.095 [+0.070, +0.121] beats | +0.109 [+0.083, +0.133] beats | +0.116 [+0.099, +0.132] beats |
+| small transformer, unseen farm vs gradient boosting, unseen farm | MAE | −0.096 [−0.131, −0.060] loses | −0.087 [−0.118, −0.055] loses | −0.078 [−0.104, −0.053] loses | −0.046 [−0.061, −0.031] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | probabilistic score | −0.106 [−0.141, −0.070] loses | −0.096 [−0.128, −0.064] loses | −0.088 [−0.114, −0.061] loses | −0.063 [−0.081, −0.046] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | MAE | −0.176 [−0.213, −0.135] loses | −0.179 [−0.221, −0.135] loses | −0.158 [−0.198, −0.120] loses | −0.083 [−0.104, −0.062] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | probabilistic score | −0.233 [−0.274, −0.191] loses | −0.234 [−0.279, −0.190] loses | −0.206 [−0.246, −0.166] loses | −0.132 [−0.155, −0.110] loses |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | MAE | −0.073 [−0.106, −0.041] loses | −0.085 [−0.123, −0.047] loses | −0.074 [−0.110, −0.038] loses | −0.036 [−0.055, −0.015] loses |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | probabilistic score | −0.115 [−0.153, −0.079] loses | −0.126 [−0.168, −0.085] loses | −0.108 [−0.148, −0.069] loses | −0.065 [−0.088, −0.041] loses |
 
 ## Descriptive breakdowns
 
@@ -1343,8 +1511,7 @@ The tables of [The primary test in full](#the-primary-test-in-full),
 give every method's MAE and probabilistic score per farm and horizon. At 24 h
 Hill of Towie was the hardest farm for A, B, C and the fitted curve: A's
 day-ahead MAE there was 10.7% against 7.2% at Kelmarsh and 8.9% at
-Penmanshiel, and B (12.8%) and C (12.6%) were close to the weather through
-either curve (fitted 12.7%, library 12.5%).
+Penmanshiel, and B (12.8%) and C (12.6%) were close to either power curve (fitted 12.7%, library 12.5%).
 
 ### By lead day
 
@@ -1357,13 +1524,13 @@ rated power:
 | climatology (mean) | 24.2 | 25.5 | 24.4 | 23.9 | 22.7 | 23.0 | 24.3 |
 | climatological distribution | 22.0 | 24.2 | 22.7 | 22.0 | 20.7 | 20.0 | 21.7 |
 | blend | 18.6 | 24.1 | 23.6 | 23.2 | 22.2 | 22.5 | 24.0 |
-| weather → library curve | 12.4 | 13.7 | 16.1 | 17.1 | 18.4 | 20.0 | 21.2 |
-| weather → fitted curve | 10.9 | 11.8 | 13.6 | 15.5 | 17.2 | 18.7 | 20.6 |
+| library power curve | 12.4 | 13.7 | 16.1 | 17.1 | 18.4 | 20.0 | 21.2 |
+| fitted power curve | 10.9 | 11.8 | 13.6 | 15.5 | 17.2 | 18.7 | 20.6 |
 | published WindFM | 18.1 | 24.2 | 23.7 | 22.2 | 23.2 | 21.9 | 23.7 |
-| A | 8.9 | 10.7 | 12.4 | 15.4 | 17.5 | 19.2 | 21.2 |
-| A without history | 9.1 | 10.7 | 12.4 | 15.4 | 17.7 | 19.3 | 21.3 |
-| B | 10.7 | 12.9 | 14.4 | 15.9 | 17.4 | 18.7 | 20.5 |
-| C | 10.4 | 11.5 | 13.1 | 16.0 | 17.5 | 19.8 | 21.5 |
+| gradient boosting (A) | 8.9 | 10.7 | 12.4 | 15.4 | 17.5 | 19.2 | 21.2 |
+| gradient boosting without history | 9.1 | 10.7 | 12.4 | 15.4 | 17.7 | 19.3 | 21.3 |
+| fine-tuned WindFM (B) | 10.7 | 12.9 | 14.4 | 15.9 | 17.4 | 18.7 | 20.5 |
+| small transformer (C) | 10.4 | 11.5 | 13.1 | 16.0 | 17.5 | 19.8 | 21.5 |
 
 Mean error (measured minus median; positive means the median was too low),
 % of rated power:
@@ -1374,31 +1541,31 @@ Mean error (measured minus median; positive means the median was too low),
 | climatology (mean) | −1.8 | +0.9 | −0.4 | −1.4 | −2.8 | −4.2 | −2.6 |
 | climatological distribution | +9.4 | +12.1 | +10.8 | +9.8 | +8.4 | +7.0 | +8.5 |
 | blend | −0.9 | +1.3 | −0.1 | −1.2 | −2.5 | −4.0 | −2.4 |
-| weather → library curve | +0.5 | +1.5 | +2.6 | +1.4 | +1.7 | +0.5 | +4.8 |
-| weather → fitted curve | −0.3 | +0.8 | +1.0 | +1.1 | +0.6 | −1.0 | +3.5 |
+| library power curve | +0.5 | +1.5 | +2.6 | +1.4 | +1.7 | +0.5 | +4.8 |
+| fitted power curve | −0.3 | +0.8 | +1.0 | +1.1 | +0.6 | −1.0 | +3.5 |
 | published WindFM | +1.2 | +9.4 | +9.9 | +9.8 | +7.9 | +5.1 | +6.1 |
-| A | −1.2 | −0.7 | −0.1 | −0.1 | −0.4 | −2.0 | +2.7 |
-| A without history | −1.4 | −0.9 | −0.3 | −0.2 | −0.4 | −2.1 | +2.6 |
-| B | −0.5 | +1.7 | +2.6 | +3.9 | +3.1 | +1.1 | +6.1 |
-| C | −1.0 | −0.4 | +0.4 | +0.4 | −0.2 | −2.0 | +2.8 |
+| gradient boosting (A) | −1.2 | −0.7 | −0.1 | −0.1 | −0.4 | −2.0 | +2.7 |
+| gradient boosting without history | −1.4 | −0.9 | −0.3 | −0.2 | −0.4 | −2.1 | +2.6 |
+| fine-tuned WindFM (B) | −0.5 | +1.7 | +2.6 | +3.9 | +3.1 | +1.1 | +6.1 |
+| small transformer (C) | −1.0 | −0.4 | +0.4 | +0.4 | −0.2 | −2.0 | +2.8 |
 
 *Post hoc* (the plan lists the mean error by lead day, not by farm and lead
 day):
 
 | Method | Farm | day 1 | day 2 | day 3 | day 4 | day 5 | day 6 | day 7 |
 |---|---|---|---|---|---|---|---|---|
-| weather → fitted curve | Hill of Towie | −2.6 | −2.1 | −2.6 | −1.9 | −1.5 | −1.5 | −1.4 |
-| weather → fitted curve | Kelmarsh | +2.7 | +2.7 | +3.3 | +3.4 | +4.5 | +2.1 | +8.4 |
-| weather → fitted curve | Penmanshiel | −1.0 | +1.6 | +2.3 | +1.7 | −1.1 | −3.7 | +3.3 |
-| A | Hill of Towie | −2.8 | −2.2 | −2.7 | −2.0 | −1.9 | −1.6 | −2.3 |
-| A | Kelmarsh | +2.8 | +2.6 | +3.7 | +2.9 | +4.8 | +2.7 | +8.8 |
-| A | Penmanshiel | −3.7 | −2.5 | −1.2 | −1.3 | −3.9 | −7.0 | +1.6 |
-| B | Hill of Towie | −1.5 | +1.2 | +2.1 | +3.6 | +2.7 | +3.3 | +3.6 |
-| B | Kelmarsh | −0.4 | +1.5 | +2.0 | +3.3 | +5.1 | +1.6 | +8.4 |
-| B | Penmanshiel | +0.5 | +2.4 | +3.7 | +4.9 | +1.6 | −1.4 | +6.5 |
-| C | Hill of Towie | −2.9 | −2.4 | −2.2 | −1.0 | −1.4 | −1.7 | −2.9 |
-| C | Kelmarsh | +2.7 | +3.4 | +4.7 | +3.8 | +4.9 | +2.5 | +9.1 |
-| C | Penmanshiel | −2.8 | −2.3 | −1.3 | −1.6 | −4.0 | −6.9 | +2.1 |
+| fitted power curve | Hill of Towie | −2.6 | −2.1 | −2.6 | −1.9 | −1.5 | −1.5 | −1.4 |
+| fitted power curve | Kelmarsh | +2.7 | +2.7 | +3.3 | +3.4 | +4.5 | +2.1 | +8.4 |
+| fitted power curve | Penmanshiel | −1.0 | +1.6 | +2.3 | +1.7 | −1.1 | −3.7 | +3.3 |
+| gradient boosting (A) | Hill of Towie | −2.8 | −2.2 | −2.7 | −2.0 | −1.9 | −1.6 | −2.3 |
+| gradient boosting (A) | Kelmarsh | +2.8 | +2.6 | +3.7 | +2.9 | +4.8 | +2.7 | +8.8 |
+| gradient boosting (A) | Penmanshiel | −3.7 | −2.5 | −1.2 | −1.3 | −3.9 | −7.0 | +1.6 |
+| fine-tuned WindFM (B) | Hill of Towie | −1.5 | +1.2 | +2.1 | +3.6 | +2.7 | +3.3 | +3.6 |
+| fine-tuned WindFM (B) | Kelmarsh | −0.4 | +1.5 | +2.0 | +3.3 | +5.1 | +1.6 | +8.4 |
+| fine-tuned WindFM (B) | Penmanshiel | +0.5 | +2.4 | +3.7 | +4.9 | +1.6 | −1.4 | +6.5 |
+| small transformer (C) | Hill of Towie | −2.9 | −2.4 | −2.2 | −1.0 | −1.4 | −1.7 | −2.9 |
+| small transformer (C) | Kelmarsh | +2.7 | +3.4 | +4.7 | +3.8 | +4.9 | +2.5 | +9.1 |
+| small transformer (C) | Penmanshiel | −2.8 | −2.3 | −1.3 | −1.6 | −4.0 | −6.9 | +2.1 |
 
 Probabilistic score:
 
@@ -1408,22 +1575,22 @@ Probabilistic score:
 | climatology (mean) | 24.2 | 25.5 | 24.4 | 23.9 | 22.7 | 23.0 | 24.3 |
 | climatological distribution | 16.1 | 17.4 | 16.6 | 16.1 | 15.3 | 15.0 | 16.0 |
 | blend | 18.6 | 24.1 | 23.6 | 23.2 | 22.2 | 22.5 | 24.0 |
-| weather → library curve | 12.4 | 13.7 | 16.1 | 17.1 | 18.4 | 20.0 | 21.2 |
-| weather → fitted curve | 10.9 | 11.8 | 13.6 | 15.5 | 17.2 | 18.7 | 20.6 |
+| library power curve | 12.4 | 13.7 | 16.1 | 17.1 | 18.4 | 20.0 | 21.2 |
+| fitted power curve | 10.9 | 11.8 | 13.6 | 15.5 | 17.2 | 18.7 | 20.6 |
 | published WindFM | 13.7 | 18.0 | 18.0 | 16.6 | 16.7 | 16.1 | 17.9 |
-| A | 6.8 | 8.0 | 9.5 | 11.9 | 13.7 | 15.1 | 17.3 |
-| A without history | 6.9 | 8.1 | 9.6 | 11.9 | 13.8 | 15.2 | 17.3 |
-| B | 8.3 | 9.9 | 11.2 | 12.5 | 13.9 | 15.0 | 17.1 |
-| C | 7.9 | 8.8 | 10.3 | 12.7 | 14.1 | 16.3 | 18.2 |
+| gradient boosting (A) | 6.8 | 8.0 | 9.5 | 11.9 | 13.7 | 15.1 | 17.3 |
+| gradient boosting without history | 6.9 | 8.1 | 9.6 | 11.9 | 13.8 | 15.2 | 17.3 |
+| fine-tuned WindFM (B) | 8.3 | 9.9 | 11.2 | 12.5 | 13.9 | 15.0 | 17.1 |
+| small transformer (C) | 7.9 | 8.8 | 10.3 | 12.7 | 14.1 | 16.3 | 18.2 |
 
 Width of the 5–95% band, % of rated power:
 
 | Method | day 1 | day 2 | day 3 | day 4 | day 5 | day 6 | day 7 |
 |---|---|---|---|---|---|---|---|
-| A | 42.8 | 44.4 | 43.2 | 42.4 | 42.5 | 41.8 | 36.9 |
-| A without history | 42.9 | 44.4 | 43.4 | 42.4 | 42.5 | 41.9 | 36.9 |
-| B | 31.0 | 34.6 | 35.0 | 34.4 | 34.8 | 34.4 | 30.1 |
-| C | 31.1 | 31.5 | 31.4 | 31.6 | 32.4 | 31.5 | 28.4 |
+| gradient boosting (A) | 42.8 | 44.4 | 43.2 | 42.4 | 42.5 | 41.8 | 36.9 |
+| gradient boosting without history | 42.9 | 44.4 | 43.4 | 42.4 | 42.5 | 41.9 | 36.9 |
+| fine-tuned WindFM (B) | 31.0 | 34.6 | 35.0 | 34.4 | 34.8 | 34.4 | 30.1 |
+| small transformer (C) | 31.1 | 31.5 | 31.4 | 31.6 | 32.4 | 31.5 | 28.4 |
 | published WindFM | 60.1 | 69.7 | 68.9 | 69.3 | 70.8 | 71.8 | 72.5 |
 | climatological distribution | 93.3 | 93.3 | 93.3 | 93.3 | 93.3 | 93.3 | 93.3 |
 
@@ -1435,12 +1602,12 @@ MAE on the 2024 dense windows:
 | climatology (mean) | 24.2 | 24.2 | 24.1 | 24.2 | 24.2 | 24.2 | 24.3 |
 | climatological distribution | 22.2 | 22.2 | 22.1 | 22.2 | 22.2 | 22.2 | 22.3 |
 | blend | 18.6 | 23.0 | 23.5 | 23.7 | 23.6 | 23.7 | 24.1 |
-| weather → library curve | 13.5 | 14.1 | 15.5 | 17.6 | 19.8 | 21.1 | 22.3 |
-| weather → fitted curve | 11.0 | 11.8 | 13.4 | 15.6 | 18.0 | 19.7 | 21.0 |
-| A | 9.4 | 10.6 | 12.5 | 15.1 | 18.0 | 20.1 | 21.4 |
-| A without history | 9.5 | 10.6 | 12.6 | 15.2 | 18.1 | 20.2 | 21.4 |
-| B | 11.3 | 12.5 | 14.0 | 15.7 | 18.0 | 20.0 | 21.3 |
-| C | 10.3 | 11.3 | 13.1 | 15.6 | 18.3 | 20.4 | 21.5 |
+| library power curve | 13.5 | 14.1 | 15.5 | 17.6 | 19.8 | 21.1 | 22.3 |
+| fitted power curve | 11.0 | 11.8 | 13.4 | 15.6 | 18.0 | 19.7 | 21.0 |
+| gradient boosting (A) | 9.4 | 10.6 | 12.5 | 15.1 | 18.0 | 20.1 | 21.4 |
+| gradient boosting without history | 9.5 | 10.6 | 12.6 | 15.2 | 18.1 | 20.2 | 21.4 |
+| fine-tuned WindFM (B) | 11.3 | 12.5 | 14.0 | 15.7 | 18.0 | 20.0 | 21.3 |
+| small transformer (C) | 10.3 | 11.3 | 13.1 | 15.6 | 18.3 | 20.4 | 21.5 |
 
 - **A's lead over the fitted curve is a short-range one.** On day 1 A's MAE
   was 8.9% against the fitted curve's 10.9%; on day 4 they were level (15.4%
@@ -1449,7 +1616,11 @@ MAE on the 2024 dense windows:
   to 7 (17.4%, 18.7% and 20.5%). On the dense windows the curve's MAE was also
   lower than A's on days 5 to 7 (18.0%, 19.7% and 21.0% against 18.0%, 20.1%
   and 21.4%), and B's was 18.0%, 20.0% and 21.3% on days 5 to 7 against A's 18.0%, 20.1%
-  and 21.4%. These lead-day figures have no intervals. The comparisons at
+  and 21.4%. These lead-day figures have no intervals in the planned results;
+  the post hoc intervals of [Late forecast days](#late-forecast-days-rmse-and-whole-farms)
+  confirm the curve's lower MAE over those three days together in 2024 but
+  not at Hill of Towie in 2025, and do not tell gradient boosting and the
+  fine-tuned WindFM apart on those days. The comparisons at
   each horizon up to 168 h, which average every hour from the first, still
   favour A over the curve, B and C.
 - **Bias.** On days 1 to 6 the mean errors of A and C lay between −2.04
@@ -1479,27 +1650,27 @@ share equals the quantile's level.
 
 | Method | Lead day | at or below 5% | at or below 25% | at or below 50% | at or below 75% | at or below 95% | 5–95% width |
 |---|---|---|---|---|---|---|---|
-| A | 1 | 13.3% | 34.6% | 54.9% | 75.7% | 93.6% | 42.8% |
-| A | 2 | 11.9% | 36.1% | 53.5% | 70.7% | 89.5% | 44.4% |
-| A | 3 | 10.5% | 34.2% | 52.2% | 68.1% | 85.4% | 43.2% |
-| A | 4 | 12.1% | 38.5% | 51.8% | 63.6% | 80.0% | 42.4% |
-| A | 5 | 14.1% | 40.1% | 52.9% | 63.9% | 78.1% | 42.5% |
-| A | 6 | 14.2% | 44.1% | 54.9% | 64.2% | 75.7% | 41.8% |
-| A | 7 | 12.0% | 37.7% | 47.0% | 56.1% | 67.3% | 36.9% |
-| B | 1 | 23.5% | 39.8% | 56.2% | 72.7% | 89.3% | 31.0% |
-| B | 2 | 20.3% | 36.1% | 52.8% | 69.4% | 86.5% | 34.6% |
-| B | 3 | 20.2% | 33.8% | 47.9% | 64.4% | 85.2% | 35.0% |
-| B | 4 | 22.2% | 34.3% | 47.9% | 61.9% | 80.3% | 34.4% |
-| B | 5 | 25.8% | 37.1% | 48.6% | 61.4% | 78.0% | 34.8% |
-| B | 6 | 28.6% | 41.6% | 51.8% | 63.4% | 77.8% | 34.4% |
-| B | 7 | 25.0% | 34.9% | 44.1% | 55.2% | 70.4% | 30.1% |
-| C | 1 | 20.4% | 35.8% | 54.2% | 72.2% | 91.7% | 31.1% |
-| C | 2 | 19.4% | 36.3% | 52.0% | 69.0% | 88.8% | 31.5% |
-| C | 3 | 18.8% | 35.1% | 50.5% | 65.1% | 85.2% | 31.4% |
-| C | 4 | 23.3% | 39.0% | 50.7% | 63.1% | 80.7% | 31.6% |
-| C | 5 | 27.3% | 40.7% | 52.5% | 63.8% | 79.3% | 32.4% |
-| C | 6 | 31.6% | 44.1% | 54.3% | 64.0% | 77.2% | 31.5% |
-| C | 7 | 25.3% | 37.5% | 46.2% | 56.4% | 70.0% | 28.4% |
+| gradient boosting (A) | 1 | 13.3% | 34.6% | 54.9% | 75.7% | 93.6% | 42.8% |
+| gradient boosting (A) | 2 | 11.9% | 36.1% | 53.5% | 70.7% | 89.5% | 44.4% |
+| gradient boosting (A) | 3 | 10.5% | 34.2% | 52.2% | 68.1% | 85.4% | 43.2% |
+| gradient boosting (A) | 4 | 12.1% | 38.5% | 51.8% | 63.6% | 80.0% | 42.4% |
+| gradient boosting (A) | 5 | 14.1% | 40.1% | 52.9% | 63.9% | 78.1% | 42.5% |
+| gradient boosting (A) | 6 | 14.2% | 44.1% | 54.9% | 64.2% | 75.7% | 41.8% |
+| gradient boosting (A) | 7 | 12.0% | 37.7% | 47.0% | 56.1% | 67.3% | 36.9% |
+| fine-tuned WindFM (B) | 1 | 23.5% | 39.8% | 56.2% | 72.7% | 89.3% | 31.0% |
+| fine-tuned WindFM (B) | 2 | 20.3% | 36.1% | 52.8% | 69.4% | 86.5% | 34.6% |
+| fine-tuned WindFM (B) | 3 | 20.2% | 33.8% | 47.9% | 64.4% | 85.2% | 35.0% |
+| fine-tuned WindFM (B) | 4 | 22.2% | 34.3% | 47.9% | 61.9% | 80.3% | 34.4% |
+| fine-tuned WindFM (B) | 5 | 25.8% | 37.1% | 48.6% | 61.4% | 78.0% | 34.8% |
+| fine-tuned WindFM (B) | 6 | 28.6% | 41.6% | 51.8% | 63.4% | 77.8% | 34.4% |
+| fine-tuned WindFM (B) | 7 | 25.0% | 34.9% | 44.1% | 55.2% | 70.4% | 30.1% |
+| small transformer (C) | 1 | 20.4% | 35.8% | 54.2% | 72.2% | 91.7% | 31.1% |
+| small transformer (C) | 2 | 19.4% | 36.3% | 52.0% | 69.0% | 88.8% | 31.5% |
+| small transformer (C) | 3 | 18.8% | 35.1% | 50.5% | 65.1% | 85.2% | 31.4% |
+| small transformer (C) | 4 | 23.3% | 39.0% | 50.7% | 63.1% | 80.7% | 31.6% |
+| small transformer (C) | 5 | 27.3% | 40.7% | 52.5% | 63.8% | 79.3% | 32.4% |
+| small transformer (C) | 6 | 31.6% | 44.1% | 54.3% | 64.0% | 77.2% | 31.5% |
+| small transformer (C) | 7 | 25.3% | 37.5% | 46.2% | 56.4% | 70.0% | 28.4% |
 | published WindFM | 1 | 9.0% | 30.7% | 54.1% | 74.0% | 91.4% | 60.1% |
 | published WindFM | 2 | 6.1% | 24.6% | 47.1% | 68.6% | 85.9% | 69.7% |
 | published WindFM | 3 | 4.9% | 21.1% | 44.8% | 69.2% | 86.1% | 68.9% |
@@ -1527,13 +1698,13 @@ C are A2, B2 and C1.
 | climatology (mean) | 23.9 → 24.2 | 23.8 → 24.0 | 23.9 → 24.2 | 23.8 → 24.0 |
 | climatological distribution | 21.6 → 22.0 | 21.5 → 21.9 | 15.9 → 16.1 | 15.9 → 16.1 |
 | blend | 18.4 → 18.6 | 22.6 → 22.6 | 18.4 → 18.6 | 22.6 → 22.6 |
-| weather → library curve | 14.9 → 12.4 | 15.0 → 17.0 | 14.9 → 12.4 | 15.0 → 17.0 |
-| weather → fitted curve | 10.8 → 10.9 | 10.8 → 15.5 | 10.8 → 10.9 | 10.8 → 15.5 |
+| library power curve | 14.9 → 12.4 | 15.0 → 17.0 | 14.9 → 12.4 | 15.0 → 17.0 |
+| fitted power curve | 10.8 → 10.9 | 10.8 → 15.5 | 10.8 → 10.9 | 10.8 → 15.5 |
 | published WindFM | 18.0 → 18.1 | 21.7 → 22.4 | 13.3 → 13.7 | 16.0 → 16.7 |
-| A | 8.8 → 8.9 | 8.9 → 15.0 | 6.6 → 6.8 | 6.7 → 11.7 |
-| A without history | 8.9 → 9.1 | 8.9 → 15.1 | 6.8 → 6.9 | 6.8 → 11.8 |
-| B | 11.0 → 10.7 | 12.0 → 15.8 | 8.4 → 8.3 | 9.2 → 12.6 |
-| C | 9.1 → 10.4 | 9.2 → 15.7 | 6.9 → 7.9 | 6.9 → 12.6 |
+| gradient boosting (A) | 8.8 → 8.9 | 8.9 → 15.0 | 6.6 → 6.8 | 6.7 → 11.7 |
+| gradient boosting without history | 8.9 → 9.1 | 8.9 → 15.1 | 6.8 → 6.9 | 6.8 → 11.8 |
+| fine-tuned WindFM (B) | 11.0 → 10.7 | 12.0 → 15.8 | 8.4 → 8.3 | 9.2 → 12.6 |
+| small transformer (C) | 9.1 → 10.4 | 9.2 → 15.7 | 6.9 → 7.9 | 6.9 → 12.6 |
 
 At 24 h the gap was small for every method but C, whose day-ahead MAE rose
 from 9.1% to 10.4%: A's went from 8.8% to 8.9%, B's from 11.0% to 10.7% and
@@ -1549,20 +1720,20 @@ Width of the 95% interval of the 24 h MAE skill (upper minus lower end):
 
 | Windows | Comparison | Hill of Towie | Kelmarsh | Penmanshiel | Farm average |
 |---|---|---|---|---|---|
-| `test` | B vs A | 0.199 | 0.289 | 0.610 | 0.240 |
-| `test` | C vs A | 0.137 | 0.196 | 0.181 | 0.099 |
-| `test` | B vs C | 0.107 | 0.291 | 0.539 | 0.209 |
-| `test` | A vs weather → fitted curve | 0.083 | 0.154 | 0.246 | 0.099 |
-| `test` | A vs weather → library curve | 0.075 | 0.247 | 0.409 | 0.181 |
-| `test` | A vs A without history | 0.029 | 0.100 | 0.026 | 0.030 |
-| `test` | weather → fitted curve vs weather → library curve | 0.037 | 0.279 | 0.313 | 0.152 |
-| `test_dense` | B vs A | 0.119 | 0.061 | 0.178 | 0.079 |
-| `test_dense` | C vs A | 0.079 | 0.061 | 0.064 | 0.041 |
-| `test_dense` | B vs C | 0.075 | 0.085 | 0.182 | 0.075 |
-| `test_dense` | A vs weather → fitted curve | 0.050 | 0.057 | 0.107 | 0.042 |
-| `test_dense` | A vs weather → library curve | 0.037 | 0.066 | 0.167 | 0.080 |
-| `test_dense` | A vs A without history | 0.022 | 0.015 | 0.014 | 0.011 |
-| `test_dense` | weather → fitted curve vs weather → library curve | 0.025 | 0.095 | 0.123 | 0.066 |
+| `test` | fine-tuned WindFM (B) vs gradient boosting (A) | 0.199 | 0.289 | 0.610 | 0.240 |
+| `test` | small transformer (C) vs gradient boosting (A) | 0.137 | 0.196 | 0.181 | 0.099 |
+| `test` | fine-tuned WindFM (B) vs small transformer (C) | 0.107 | 0.291 | 0.539 | 0.209 |
+| `test` | gradient boosting (A) vs fitted power curve | 0.083 | 0.154 | 0.246 | 0.099 |
+| `test` | gradient boosting (A) vs library power curve | 0.075 | 0.247 | 0.409 | 0.181 |
+| `test` | gradient boosting (A) vs gradient boosting without history | 0.029 | 0.100 | 0.026 | 0.030 |
+| `test` | fitted power curve vs library power curve | 0.037 | 0.279 | 0.313 | 0.152 |
+| `test_dense` | fine-tuned WindFM (B) vs gradient boosting (A) | 0.119 | 0.061 | 0.178 | 0.079 |
+| `test_dense` | small transformer (C) vs gradient boosting (A) | 0.079 | 0.061 | 0.064 | 0.041 |
+| `test_dense` | fine-tuned WindFM (B) vs small transformer (C) | 0.075 | 0.085 | 0.182 | 0.075 |
+| `test_dense` | gradient boosting (A) vs fitted power curve | 0.050 | 0.057 | 0.107 | 0.042 |
+| `test_dense` | gradient boosting (A) vs library power curve | 0.037 | 0.066 | 0.167 | 0.080 |
+| `test_dense` | gradient boosting (A) vs gradient boosting without history | 0.022 | 0.015 | 0.014 | 0.011 |
+| `test_dense` | fitted power curve vs library power curve | 0.025 | 0.095 | 0.123 | 0.066 |
 
 On the primary windows the farm-average interval of B against A was 0.240
 wide and that of C against A 0.099; a true skill of about half that width,
@@ -1587,7 +1758,7 @@ The validation year was used only to choose among each design's three
 configurations.
 
 <!-- check_doc_numbers: start -->
-- **A against the weather through the fitted curve.** A's day-ahead MAE was
+- **A against the fitted power curve.** A's day-ahead MAE was
   8.8% of rated power (farm average), against 10.8% for the curve: a skill
   of +0.188 (95% interval +0.162 to +0.210). It beat the curve on MAE at
   every horizon and on every farm, and its probabilistic score was 6.6%
@@ -1606,7 +1777,7 @@ configurations.
   This may change in the test: there the history is the only input that can
   reveal an error of the issued forecast.
 - **The variant for an unseen farm**, leave one farm out, had a day-ahead MAE of
-  12.6% against 14.9% for the weather through the library curve: a skill of
+  12.6% against 14.9% for the library power curve: a skill of
   +0.155 (+0.136 to +0.174) in the farm average. The gain is not everywhere.
   At Hill of Towie, whose library curve is itself a fit to that farm's 2019
   SCADA, it ties (−0.014, −0.045 to +0.010). It beats the library curve at
@@ -1630,7 +1801,7 @@ configurations.
   same pattern (16.5% and 6.4 points too high in that quarter). The measured
   history corrects little of it: A without history was 6.8 points too high.
 - **B against the fitted curve and A.** B's day-ahead MAE was 11.0% of rated power
-  (farm average), against 10.8% for the weather through the fitted curve and
+  (farm average), against 10.8% for the fitted power curve and
   8.8% for A: a tie with the curve (−0.023, −0.059 to +0.013) and a loss
   to A (−0.259, −0.319 to −0.189). At Kelmarsh it lost to the curve
   (−0.088). Its probabilistic score, 8.4%, beat the curve's
@@ -1659,14 +1830,12 @@ configurations.
   In the third and fourth quarters its median was 2.2 and
   1.4 points too low.
 - **The variant for an unseen farm**, leave one farm out, had a
-  day-ahead MAE of 15.8% against 14.9% for the weather through the library
-  curve: it loses (−0.055, −0.085 to −0.030), at Hill of Towie and Kelmarsh,
+  day-ahead MAE of 15.8% against 14.9% for the library power curve: it loses (−0.055, −0.085 to −0.030), at Hill of Towie and Kelmarsh,
   and ties at Penmanshiel. Its probabilistic score,
   13.5%, beats the library curve's 14.9%. It loses to A's variant
   for an unseen farm (−0.250, −0.295 to −0.209).
 - **C against the fitted curve and A.** C's day-ahead MAE was 9.1% of rated
-  power (farm average), against 10.8% for the weather through the fitted
-  curve and 8.8% for A: it beats the curve (+0.157, +0.137 to +0.178) and
+  power (farm average), against 10.8% for the fitted power curve and 8.8% for A: it beats the curve (+0.157, +0.137 to +0.178) and
   loses to A (−0.038, −0.057 to −0.018). By farm it loses to A at Penmanshiel
   (−0.065) and ties at Hill of Towie (−0.029) and Kelmarsh (−0.016). Its
   probabilistic score, 6.9%, beats the curve's 10.8% and loses to A's 6.6%
@@ -1698,7 +1867,7 @@ configurations.
   window it was 5.0 points too high: C's own history corrects part of the
   curtailment's bias.
 - **The variant for an unseen farm**, leave one farm out, had a day-ahead MAE of
-  15.3% against 14.9% for the weather through the library curve: a tie
+  15.3% against 14.9% for the library power curve: a tie
   (−0.024, −0.055 to +0.006). It beats the library curve at Kelmarsh
   (+0.080) and Penmanshiel (+0.031) and loses at Hill of Towie (−0.246),
   whose library curve is a fit to that farm's SCADA. Its probabilistic
@@ -1791,25 +1960,25 @@ equal.
 | climatology (mean) | 23.9% | 23.8% | 23.9% | 23.8% |
 | climatological distribution | 21.6% | 21.5% | 15.9% | 15.9% |
 | blend | 18.4% | 22.6% | 18.4% | 22.6% |
-| weather → library curve | 14.9% | 15.0% | 14.9% | 15.0% |
-| weather → fitted curve | 10.8% | 10.8% | 10.8% | 10.8% |
+| library power curve | 14.9% | 15.0% | 14.9% | 15.0% |
+| fitted power curve | 10.8% | 10.8% | 10.8% | 10.8% |
 | A1 | 9.0% | 9.1% | 6.8% | 6.9% |
 | A2 | 8.8% | 8.9% | 6.6% | 6.7% |
 | A3 | 9.3% | 9.4% | 7.0% | 7.0% |
-| A without history | 8.9% | 8.9% | 6.8% | 6.8% |
-| A for an unseen farm (no site measurements) | 12.6% | 12.6% | 9.7% | 9.7% |
+| gradient boosting without history | 8.9% | 8.9% | 6.8% | 6.8% |
+| gradient boosting, unseen farm | 12.6% | 12.6% | 9.7% | 9.7% |
 | published WindFM | 18.0% | 21.7% | 13.3% | 16.0% |
 | B1 | 12.5% | 13.7% | 9.4% | 10.3% |
 | B2 | 11.0% | 12.0% | 8.4% | 9.2% |
 | B3 | 11.4% | 12.3% | 8.9% | 9.6% |
 | B with shuffled forecast | 25.5% | 27.1% | 21.3% | 22.9% |
-| B for an unseen farm (no site measurements) | 15.8% | 15.8% | 13.5% | 13.3% |
+| fine-tuned WindFM, unseen farm | 15.8% | 15.8% | 13.5% | 13.3% |
 | C1 | 9.1% | 9.2% | 6.9% | 6.9% |
 | C2 | 9.1% | 9.1% | 7.0% | 7.0% |
 | C3 | 9.2% | 9.3% | 7.2% | 7.2% |
 | C with shuffled history | 9.4% | 9.4% | 7.1% | 7.2% |
 | C with shuffled forecast | 30.3% | 30.0% | 26.3% | 25.9% |
-| C for an unseen farm (no site measurements) | 15.3% | 15.4% | 12.1% | 12.3% |
+| small transformer, unseen farm | 15.3% | 15.4% | 12.1% | 12.3% |
 
 ### Per farm
 
@@ -1833,14 +2002,14 @@ MAE / probabilistic score, % of rated power, over the first h forecast hours.
 | blend | Kelmarsh | 16.3 / 16.3 | 18.3 / 18.3 | 19.2 / 19.2 | 20.2 / 20.2 |
 | blend | Penmanshiel | 21.1 / 21.1 | 23.9 / 23.9 | 24.9 / 24.9 | 26.3 / 26.3 |
 | blend | farm average | 18.4 / 18.4 | 20.6 / 20.6 | 21.5 / 21.5 | 22.6 / 22.6 |
-| weather → library curve | Hill of Towie | 11.5 / 11.5 | 11.5 / 11.5 | 11.5 / 11.5 | 11.5 / 11.5 |
-| weather → library curve | Kelmarsh | 14.7 / 14.7 | 14.7 / 14.7 | 14.8 / 14.8 | 14.9 / 14.9 |
-| weather → library curve | Penmanshiel | 18.6 / 18.6 | 18.6 / 18.6 | 18.6 / 18.6 | 18.6 / 18.6 |
-| weather → library curve | farm average | 14.9 / 14.9 | 14.9 / 14.9 | 14.9 / 14.9 | 15.0 / 15.0 |
-| weather → fitted curve | Hill of Towie | 11.7 / 11.7 | 11.7 / 11.7 | 11.7 / 11.7 | 11.7 / 11.7 |
-| weather → fitted curve | Kelmarsh | 9.1 / 9.1 | 9.1 / 9.1 | 9.1 / 9.1 | 9.1 / 9.1 |
-| weather → fitted curve | Penmanshiel | 11.5 / 11.5 | 11.5 / 11.5 | 11.5 / 11.5 | 11.5 / 11.5 |
-| weather → fitted curve | farm average | 10.8 / 10.8 | 10.8 / 10.8 | 10.8 / 10.8 | 10.8 / 10.8 |
+| library power curve | Hill of Towie | 11.5 / 11.5 | 11.5 / 11.5 | 11.5 / 11.5 | 11.5 / 11.5 |
+| library power curve | Kelmarsh | 14.7 / 14.7 | 14.7 / 14.7 | 14.8 / 14.8 | 14.9 / 14.9 |
+| library power curve | Penmanshiel | 18.6 / 18.6 | 18.6 / 18.6 | 18.6 / 18.6 | 18.6 / 18.6 |
+| library power curve | farm average | 14.9 / 14.9 | 14.9 / 14.9 | 14.9 / 14.9 | 15.0 / 15.0 |
+| fitted power curve | Hill of Towie | 11.7 / 11.7 | 11.7 / 11.7 | 11.7 / 11.7 | 11.7 / 11.7 |
+| fitted power curve | Kelmarsh | 9.1 / 9.1 | 9.1 / 9.1 | 9.1 / 9.1 | 9.1 / 9.1 |
+| fitted power curve | Penmanshiel | 11.5 / 11.5 | 11.5 / 11.5 | 11.5 / 11.5 | 11.5 / 11.5 |
+| fitted power curve | farm average | 10.8 / 10.8 | 10.8 / 10.8 | 10.8 / 10.8 | 10.8 / 10.8 |
 | A1 | Hill of Towie | 9.7 / 7.3 | 9.8 / 7.3 | 9.8 / 7.4 | 9.9 / 7.5 |
 | A1 | Kelmarsh | 7.9 / 6.0 | 7.9 / 6.0 | 7.9 / 6.0 | 8.0 / 6.1 |
 | A1 | Penmanshiel | 9.2 / 7.0 | 9.3 / 7.0 | 9.3 / 7.0 | 9.3 / 7.0 |
@@ -1853,14 +2022,14 @@ MAE / probabilistic score, % of rated power, over the first h forecast hours.
 | A3 | Kelmarsh | 8.1 / 6.1 | 8.1 / 6.1 | 8.1 / 6.1 | 8.2 / 6.2 |
 | A3 | Penmanshiel | 9.8 / 7.3 | 9.8 / 7.3 | 9.9 / 7.3 | 9.9 / 7.3 |
 | A3 | farm average | 9.3 / 7.0 | 9.3 / 7.0 | 9.3 / 7.0 | 9.4 / 7.0 |
-| A without history | Hill of Towie | 9.8 / 7.5 | 9.8 / 7.4 | 9.8 / 7.4 | 9.8 / 7.4 |
-| A without history | Kelmarsh | 7.8 / 6.0 | 7.8 / 6.0 | 7.8 / 6.0 | 7.9 / 6.0 |
-| A without history | Penmanshiel | 9.0 / 6.9 | 9.0 / 6.9 | 9.0 / 6.9 | 9.0 / 6.9 |
-| A without history | farm average | 8.9 / 6.8 | 8.9 / 6.8 | 8.9 / 6.8 | 8.9 / 6.8 |
-| A for an unseen farm (no site measurements) | Hill of Towie | 11.6 / 9.1 | 11.6 / 9.1 | 11.6 / 9.1 | 11.7 / 9.1 |
-| A for an unseen farm (no site measurements) | Kelmarsh | 11.4 / 8.4 | 11.4 / 8.4 | 11.4 / 8.4 | 11.5 / 8.5 |
-| A for an unseen farm (no site measurements) | Penmanshiel | 14.8 / 11.4 | 14.7 / 11.4 | 14.7 / 11.4 | 14.7 / 11.4 |
-| A for an unseen farm (no site measurements) | farm average | 12.6 / 9.7 | 12.6 / 9.7 | 12.6 / 9.7 | 12.6 / 9.7 |
+| gradient boosting without history | Hill of Towie | 9.8 / 7.5 | 9.8 / 7.4 | 9.8 / 7.4 | 9.8 / 7.4 |
+| gradient boosting without history | Kelmarsh | 7.8 / 6.0 | 7.8 / 6.0 | 7.8 / 6.0 | 7.9 / 6.0 |
+| gradient boosting without history | Penmanshiel | 9.0 / 6.9 | 9.0 / 6.9 | 9.0 / 6.9 | 9.0 / 6.9 |
+| gradient boosting without history | farm average | 8.9 / 6.8 | 8.9 / 6.8 | 8.9 / 6.8 | 8.9 / 6.8 |
+| gradient boosting, unseen farm | Hill of Towie | 11.6 / 9.1 | 11.6 / 9.1 | 11.6 / 9.1 | 11.7 / 9.1 |
+| gradient boosting, unseen farm | Kelmarsh | 11.4 / 8.4 | 11.4 / 8.4 | 11.4 / 8.4 | 11.5 / 8.5 |
+| gradient boosting, unseen farm | Penmanshiel | 14.8 / 11.4 | 14.7 / 11.4 | 14.7 / 11.4 | 14.7 / 11.4 |
+| gradient boosting, unseen farm | farm average | 12.6 / 9.7 | 12.6 / 9.7 | 12.6 / 9.7 | 12.6 / 9.7 |
 | published WindFM | Hill of Towie | 16.4 / 12.3 | 17.9 / 13.4 | 18.4 / 13.8 | 19.1 / 14.4 |
 | published WindFM | Kelmarsh | 17.2 / 12.7 | 19.4 / 14.3 | 20.2 / 14.9 | 21.8 / 16.0 |
 | published WindFM | Penmanshiel | 20.4 / 14.8 | 22.7 / 16.5 | 23.4 / 17.0 | 24.2 / 17.5 |
@@ -1881,10 +2050,10 @@ MAE / probabilistic score, % of rated power, over the first h forecast hours.
 | B with shuffled forecast | Kelmarsh | 24.9 / 20.7 | 25.5 / 21.4 | 25.7 / 21.5 | 26.0 / 21.8 |
 | B with shuffled forecast | Penmanshiel | 28.5 / 24.1 | 29.9 / 25.4 | 30.3 / 25.7 | 30.6 / 26.1 |
 | B with shuffled forecast | farm average | 25.5 / 21.3 | 26.5 / 22.2 | 26.7 / 22.5 | 27.1 / 22.9 |
-| B for an unseen farm (no site measurements) | Hill of Towie | 12.9 / 11.0 | 13.1 / 11.0 | 13.1 / 11.0 | 13.2 / 10.9 |
-| B for an unseen farm (no site measurements) | Kelmarsh | 15.9 / 12.7 | 15.4 / 12.2 | 15.2 / 12.0 | 15.2 / 11.9 |
-| B for an unseen farm (no site measurements) | Penmanshiel | 18.5 / 16.7 | 18.6 / 16.8 | 18.7 / 16.8 | 19.0 / 17.0 |
-| B for an unseen farm (no site measurements) | farm average | 15.8 / 13.5 | 15.7 / 13.3 | 15.7 / 13.3 | 15.8 / 13.3 |
+| fine-tuned WindFM, unseen farm | Hill of Towie | 12.9 / 11.0 | 13.1 / 11.0 | 13.1 / 11.0 | 13.2 / 10.9 |
+| fine-tuned WindFM, unseen farm | Kelmarsh | 15.9 / 12.7 | 15.4 / 12.2 | 15.2 / 12.0 | 15.2 / 11.9 |
+| fine-tuned WindFM, unseen farm | Penmanshiel | 18.5 / 16.7 | 18.6 / 16.8 | 18.7 / 16.8 | 19.0 / 17.0 |
+| fine-tuned WindFM, unseen farm | farm average | 15.8 / 13.5 | 15.7 / 13.3 | 15.7 / 13.3 | 15.8 / 13.3 |
 | C1 | Hill of Towie | 9.9 / 7.6 | 9.9 / 7.7 | 9.9 / 7.7 | 10.0 / 7.7 |
 | C1 | Kelmarsh | 7.8 / 5.9 | 7.8 / 5.9 | 7.8 / 5.9 | 7.9 / 5.9 |
 | C1 | Penmanshiel | 9.6 / 7.2 | 9.6 / 7.2 | 9.5 / 7.2 | 9.6 / 7.2 |
@@ -1905,63 +2074,63 @@ MAE / probabilistic score, % of rated power, over the first h forecast hours.
 | C with shuffled forecast | Kelmarsh | 28.8 / 24.8 | 28.3 / 24.4 | 28.2 / 24.2 | 28.0 / 24.0 |
 | C with shuffled forecast | Penmanshiel | 33.9 / 29.6 | 34.0 / 29.7 | 33.9 / 29.6 | 33.7 / 29.4 |
 | C with shuffled forecast | farm average | 30.3 / 26.3 | 30.2 / 26.1 | 30.1 / 26.0 | 30.0 / 25.9 |
-| C for an unseen farm (no site measurements) | Hill of Towie | 14.3 / 11.4 | 14.3 / 11.4 | 14.3 / 11.5 | 14.5 / 11.6 |
-| C for an unseen farm (no site measurements) | Kelmarsh | 13.5 / 10.3 | 13.5 / 10.3 | 13.6 / 10.4 | 13.7 / 10.5 |
-| C for an unseen farm (no site measurements) | Penmanshiel | 18.0 / 14.6 | 18.0 / 14.6 | 18.0 / 14.6 | 18.0 / 14.7 |
-| C for an unseen farm (no site measurements) | farm average | 15.3 / 12.1 | 15.3 / 12.1 | 15.3 / 12.1 | 15.4 / 12.3 |
+| small transformer, unseen farm | Hill of Towie | 14.3 / 11.4 | 14.3 / 11.4 | 14.3 / 11.5 | 14.5 / 11.6 |
+| small transformer, unseen farm | Kelmarsh | 13.5 / 10.3 | 13.5 / 10.3 | 13.6 / 10.4 | 13.7 / 10.5 |
+| small transformer, unseen farm | Penmanshiel | 18.0 / 14.6 | 18.0 / 14.6 | 18.0 / 14.6 | 18.0 / 14.7 |
+| small transformer, unseen farm | farm average | 15.3 / 12.1 | 15.3 / 12.1 | 15.3 / 12.1 | 15.4 / 12.3 |
 
 ### Skills with 95% intervals
 
 | Comparison | Metric | Farm | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|---|
-| A1 vs weather → fitted curve | MAE | Hill of Towie | +0.168 [+0.115, +0.216] beats | +0.166 [+0.116, +0.212] beats | +0.164 [+0.114, +0.210] beats | +0.157 [+0.114, +0.204] beats |
-| A1 vs weather → fitted curve | MAE | Kelmarsh | +0.130 [+0.109, +0.158] beats | +0.127 [+0.106, +0.154] beats | +0.124 [+0.104, +0.151] beats | +0.115 [+0.096, +0.138] beats |
-| A1 vs weather → fitted curve | MAE | Penmanshiel | +0.198 [+0.166, +0.227] beats | +0.196 [+0.163, +0.224] beats | +0.195 [+0.163, +0.223] beats | +0.193 [+0.161, +0.221] beats |
-| A1 vs weather → fitted curve | MAE | farm average | +0.168 [+0.142, +0.190] beats | +0.166 [+0.141, +0.186] beats | +0.164 [+0.139, +0.185] beats | +0.158 [+0.137, +0.179] beats |
-| A1 vs weather → fitted curve | probabilistic score | Hill of Towie | +0.375 [+0.342, +0.404] beats | +0.373 [+0.344, +0.401] beats | +0.370 [+0.340, +0.399] beats | +0.364 [+0.336, +0.395] beats |
-| A1 vs weather → fitted curve | probabilistic score | Kelmarsh | +0.339 [+0.323, +0.361] beats | +0.337 [+0.321, +0.359] beats | +0.335 [+0.320, +0.356] beats | +0.329 [+0.315, +0.348] beats |
-| A1 vs weather → fitted curve | probabilistic score | Penmanshiel | +0.391 [+0.368, +0.412] beats | +0.389 [+0.365, +0.410] beats | +0.389 [+0.366, +0.410] beats | +0.388 [+0.364, +0.409] beats |
-| A1 vs weather → fitted curve | probabilistic score | farm average | +0.370 [+0.354, +0.385] beats | +0.368 [+0.353, +0.382] beats | +0.367 [+0.351, +0.381] beats | +0.363 [+0.348, +0.377] beats |
-| A2 vs weather → fitted curve | MAE | Hill of Towie | +0.181 [+0.127, +0.228] beats | +0.178 [+0.129, +0.223] beats | +0.174 [+0.125, +0.221] beats | +0.168 [+0.123, +0.214] beats |
-| A2 vs weather → fitted curve | MAE | Kelmarsh | +0.155 [+0.135, +0.180] beats | +0.150 [+0.131, +0.175] beats | +0.146 [+0.128, +0.170] beats | +0.138 [+0.121, +0.158] beats |
-| A2 vs weather → fitted curve | MAE | Penmanshiel | +0.221 [+0.186, +0.251] beats | +0.218 [+0.183, +0.249] beats | +0.217 [+0.183, +0.248] beats | +0.216 [+0.182, +0.247] beats |
-| A2 vs weather → fitted curve | MAE | farm average | +0.188 [+0.162, +0.210] beats | +0.184 [+0.160, +0.206] beats | +0.182 [+0.158, +0.204] beats | +0.177 [+0.155, +0.198] beats |
-| A2 vs weather → fitted curve | probabilistic score | Hill of Towie | +0.385 [+0.357, +0.411] beats | +0.382 [+0.357, +0.407] beats | +0.378 [+0.350, +0.405] beats | +0.371 [+0.345, +0.400] beats |
-| A2 vs weather → fitted curve | probabilistic score | Kelmarsh | +0.355 [+0.338, +0.377] beats | +0.351 [+0.335, +0.373] beats | +0.349 [+0.334, +0.369] beats | +0.343 [+0.329, +0.361] beats |
-| A2 vs weather → fitted curve | probabilistic score | Penmanshiel | +0.403 [+0.379, +0.425] beats | +0.402 [+0.377, +0.424] beats | +0.401 [+0.377, +0.423] beats | +0.400 [+0.375, +0.423] beats |
-| A2 vs weather → fitted curve | probabilistic score | farm average | +0.383 [+0.368, +0.397] beats | +0.380 [+0.366, +0.394] beats | +0.378 [+0.363, +0.392] beats | +0.374 [+0.359, +0.388] beats |
-| A3 vs weather → fitted curve | MAE | Hill of Towie | +0.153 [+0.098, +0.202] beats | +0.152 [+0.099, +0.198] beats | +0.150 [+0.099, +0.197] beats | +0.145 [+0.103, +0.193] beats |
-| A3 vs weather → fitted curve | MAE | Kelmarsh | +0.113 [+0.090, +0.141] beats | +0.109 [+0.088, +0.138] beats | +0.107 [+0.086, +0.135] beats | +0.098 [+0.078, +0.122] beats |
-| A3 vs weather → fitted curve | MAE | Penmanshiel | +0.147 [+0.121, +0.170] beats | +0.145 [+0.119, +0.167] beats | +0.144 [+0.118, +0.166] beats | +0.141 [+0.116, +0.162] beats |
-| A3 vs weather → fitted curve | MAE | farm average | +0.140 [+0.116, +0.160] beats | +0.137 [+0.115, +0.157] beats | +0.136 [+0.113, +0.155] beats | +0.130 [+0.112, +0.149] beats |
-| A3 vs weather → fitted curve | probabilistic score | Hill of Towie | +0.362 [+0.326, +0.393] beats | +0.361 [+0.327, +0.390] beats | +0.360 [+0.327, +0.389] beats | +0.357 [+0.329, +0.386] beats |
-| A3 vs weather → fitted curve | probabilistic score | Kelmarsh | +0.328 [+0.312, +0.350] beats | +0.326 [+0.310, +0.348] beats | +0.325 [+0.309, +0.346] beats | +0.320 [+0.305, +0.338] beats |
-| A3 vs weather → fitted curve | probabilistic score | Penmanshiel | +0.366 [+0.347, +0.384] beats | +0.365 [+0.346, +0.383] beats | +0.365 [+0.346, +0.383] beats | +0.364 [+0.344, +0.381] beats |
-| A3 vs weather → fitted curve | probabilistic score | farm average | +0.354 [+0.338, +0.368] beats | +0.353 [+0.337, +0.366] beats | +0.352 [+0.336, +0.365] beats | +0.349 [+0.335, +0.362] beats |
-| A2 vs A without history | MAE | Hill of Towie | +0.021 [+0.006, +0.038] beats | +0.016 [+0.002, +0.035] beats | +0.011 [−0.000, +0.026] tie | +0.003 [−0.005, +0.014] tie |
-| A2 vs A without history | MAE | Kelmarsh | +0.018 [+0.004, +0.038] beats | +0.013 [+0.001, +0.033] beats | +0.010 [−0.001, +0.029] tie | +0.003 [−0.009, +0.019] tie |
-| A2 vs A without history | MAE | Penmanshiel | +0.004 [−0.000, +0.008] tie | −0.000 [−0.004, +0.004] tie | −0.001 [−0.005, +0.003] tie | −0.004 [−0.007, +0.000] tie |
-| A2 vs A without history | MAE | farm average | +0.014 [+0.006, +0.023] beats | +0.010 [+0.002, +0.019] beats | +0.007 [−0.000, +0.015] tie | +0.001 [−0.004, +0.007] tie |
-| A2 vs A without history | probabilistic score | Hill of Towie | +0.033 [+0.009, +0.061] beats | +0.027 [+0.005, +0.057] beats | +0.020 [+0.002, +0.044] beats | +0.010 [−0.003, +0.027] tie |
-| A2 vs A without history | probabilistic score | Kelmarsh | +0.023 [+0.005, +0.051] beats | +0.017 [+0.001, +0.045] beats | +0.014 [+0.000, +0.041] beats | +0.007 [−0.006, +0.028] tie |
-| A2 vs A without history | probabilistic score | Penmanshiel | +0.004 [+0.001, +0.007] beats | +0.001 [−0.002, +0.003] tie | −0.000 [−0.002, +0.002] tie | −0.002 [−0.004, −0.000] loses |
-| A2 vs A without history | probabilistic score | farm average | +0.020 [+0.008, +0.035] beats | +0.015 [+0.003, +0.030] beats | +0.012 [+0.002, +0.024] beats | +0.005 [−0.003, +0.014] tie |
-| A for an unseen farm (no site measurements) vs weather → library curve | MAE | Hill of Towie | −0.014 [−0.045, +0.010] tie | −0.015 [−0.046, +0.009] tie | −0.015 [−0.047, +0.009] tie | −0.016 [−0.047, +0.008] tie |
-| A for an unseen farm (no site measurements) vs weather → library curve | MAE | Kelmarsh | +0.223 [+0.200, +0.246] beats | +0.224 [+0.202, +0.248] beats | +0.225 [+0.203, +0.249] beats | +0.228 [+0.206, +0.252] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | MAE | Penmanshiel | +0.206 [+0.175, +0.240] beats | +0.206 [+0.174, +0.241] beats | +0.206 [+0.174, +0.239] beats | +0.207 [+0.173, +0.240] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | MAE | farm average | +0.155 [+0.136, +0.174] beats | +0.155 [+0.137, +0.174] beats | +0.156 [+0.137, +0.174] beats | +0.157 [+0.138, +0.175] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Hill of Towie | +0.207 [+0.180, +0.227] beats | +0.206 [+0.180, +0.227] beats | +0.206 [+0.180, +0.226] beats | +0.205 [+0.179, +0.225] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Kelmarsh | +0.428 [+0.409, +0.447] beats | +0.429 [+0.410, +0.448] beats | +0.430 [+0.412, +0.448] beats | +0.432 [+0.415, +0.451] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Penmanshiel | +0.384 [+0.358, +0.413] beats | +0.384 [+0.358, +0.412] beats | +0.384 [+0.359, +0.412] beats | +0.384 [+0.358, +0.412] beats |
-| A for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | farm average | +0.353 [+0.336, +0.370] beats | +0.353 [+0.337, +0.370] beats | +0.353 [+0.338, +0.369] beats | +0.354 [+0.339, +0.370] beats |
-| B2 vs weather → fitted curve | MAE | Hill of Towie | +0.015 [−0.057, +0.086] tie | −0.030 [−0.117, +0.058] tie | −0.055 [−0.148, +0.038] tie | −0.098 [−0.194, −0.009] loses |
-| B2 vs weather → fitted curve | MAE | Kelmarsh | −0.088 [−0.141, −0.029] loses | −0.093 [−0.148, −0.029] loses | −0.101 [−0.160, −0.034] loses | −0.135 [−0.212, −0.058] loses |
-| B2 vs weather → fitted curve | MAE | Penmanshiel | −0.009 [−0.052, +0.030] tie | −0.052 [−0.098, −0.011] loses | −0.075 [−0.125, −0.030] loses | −0.116 [−0.182, −0.054] loses |
-| B2 vs weather → fitted curve | MAE | farm average | −0.023 [−0.059, +0.013] tie | −0.056 [−0.095, −0.015] loses | −0.075 [−0.117, −0.032] loses | −0.115 [−0.162, −0.070] loses |
-| B2 vs weather → fitted curve | probabilistic score | Hill of Towie | +0.242 [+0.189, +0.297] beats | +0.209 [+0.143, +0.277] beats | +0.191 [+0.119, +0.263] beats | +0.161 [+0.087, +0.229] beats |
-| B2 vs weather → fitted curve | probabilistic score | Kelmarsh | +0.174 [+0.132, +0.220] beats | +0.170 [+0.126, +0.219] beats | +0.164 [+0.115, +0.217] beats | +0.136 [+0.074, +0.198] beats |
-| B2 vs weather → fitted curve | probabilistic score | Penmanshiel | +0.228 [+0.192, +0.262] beats | +0.197 [+0.159, +0.232] beats | +0.181 [+0.139, +0.221] beats | +0.149 [+0.095, +0.201] beats |
-| B2 vs weather → fitted curve | probabilistic score | farm average | +0.218 [+0.190, +0.246] beats | +0.194 [+0.163, +0.226] beats | +0.180 [+0.146, +0.214] beats | +0.150 [+0.112, +0.186] beats |
+| A1 vs fitted power curve | MAE | Hill of Towie | +0.168 [+0.115, +0.216] beats | +0.166 [+0.116, +0.212] beats | +0.164 [+0.114, +0.210] beats | +0.157 [+0.114, +0.204] beats |
+| A1 vs fitted power curve | MAE | Kelmarsh | +0.130 [+0.109, +0.158] beats | +0.127 [+0.106, +0.154] beats | +0.124 [+0.104, +0.151] beats | +0.115 [+0.096, +0.138] beats |
+| A1 vs fitted power curve | MAE | Penmanshiel | +0.198 [+0.166, +0.227] beats | +0.196 [+0.163, +0.224] beats | +0.195 [+0.163, +0.223] beats | +0.193 [+0.161, +0.221] beats |
+| A1 vs fitted power curve | MAE | farm average | +0.168 [+0.142, +0.190] beats | +0.166 [+0.141, +0.186] beats | +0.164 [+0.139, +0.185] beats | +0.158 [+0.137, +0.179] beats |
+| A1 vs fitted power curve | probabilistic score | Hill of Towie | +0.375 [+0.342, +0.404] beats | +0.373 [+0.344, +0.401] beats | +0.370 [+0.340, +0.399] beats | +0.364 [+0.336, +0.395] beats |
+| A1 vs fitted power curve | probabilistic score | Kelmarsh | +0.339 [+0.323, +0.361] beats | +0.337 [+0.321, +0.359] beats | +0.335 [+0.320, +0.356] beats | +0.329 [+0.315, +0.348] beats |
+| A1 vs fitted power curve | probabilistic score | Penmanshiel | +0.391 [+0.368, +0.412] beats | +0.389 [+0.365, +0.410] beats | +0.389 [+0.366, +0.410] beats | +0.388 [+0.364, +0.409] beats |
+| A1 vs fitted power curve | probabilistic score | farm average | +0.370 [+0.354, +0.385] beats | +0.368 [+0.353, +0.382] beats | +0.367 [+0.351, +0.381] beats | +0.363 [+0.348, +0.377] beats |
+| A2 vs fitted power curve | MAE | Hill of Towie | +0.181 [+0.127, +0.228] beats | +0.178 [+0.129, +0.223] beats | +0.174 [+0.125, +0.221] beats | +0.168 [+0.123, +0.214] beats |
+| A2 vs fitted power curve | MAE | Kelmarsh | +0.155 [+0.135, +0.180] beats | +0.150 [+0.131, +0.175] beats | +0.146 [+0.128, +0.170] beats | +0.138 [+0.121, +0.158] beats |
+| A2 vs fitted power curve | MAE | Penmanshiel | +0.221 [+0.186, +0.251] beats | +0.218 [+0.183, +0.249] beats | +0.217 [+0.183, +0.248] beats | +0.216 [+0.182, +0.247] beats |
+| A2 vs fitted power curve | MAE | farm average | +0.188 [+0.162, +0.210] beats | +0.184 [+0.160, +0.206] beats | +0.182 [+0.158, +0.204] beats | +0.177 [+0.155, +0.198] beats |
+| A2 vs fitted power curve | probabilistic score | Hill of Towie | +0.385 [+0.357, +0.411] beats | +0.382 [+0.357, +0.407] beats | +0.378 [+0.350, +0.405] beats | +0.371 [+0.345, +0.400] beats |
+| A2 vs fitted power curve | probabilistic score | Kelmarsh | +0.355 [+0.338, +0.377] beats | +0.351 [+0.335, +0.373] beats | +0.349 [+0.334, +0.369] beats | +0.343 [+0.329, +0.361] beats |
+| A2 vs fitted power curve | probabilistic score | Penmanshiel | +0.403 [+0.379, +0.425] beats | +0.402 [+0.377, +0.424] beats | +0.401 [+0.377, +0.423] beats | +0.400 [+0.375, +0.423] beats |
+| A2 vs fitted power curve | probabilistic score | farm average | +0.383 [+0.368, +0.397] beats | +0.380 [+0.366, +0.394] beats | +0.378 [+0.363, +0.392] beats | +0.374 [+0.359, +0.388] beats |
+| A3 vs fitted power curve | MAE | Hill of Towie | +0.153 [+0.098, +0.202] beats | +0.152 [+0.099, +0.198] beats | +0.150 [+0.099, +0.197] beats | +0.145 [+0.103, +0.193] beats |
+| A3 vs fitted power curve | MAE | Kelmarsh | +0.113 [+0.090, +0.141] beats | +0.109 [+0.088, +0.138] beats | +0.107 [+0.086, +0.135] beats | +0.098 [+0.078, +0.122] beats |
+| A3 vs fitted power curve | MAE | Penmanshiel | +0.147 [+0.121, +0.170] beats | +0.145 [+0.119, +0.167] beats | +0.144 [+0.118, +0.166] beats | +0.141 [+0.116, +0.162] beats |
+| A3 vs fitted power curve | MAE | farm average | +0.140 [+0.116, +0.160] beats | +0.137 [+0.115, +0.157] beats | +0.136 [+0.113, +0.155] beats | +0.130 [+0.112, +0.149] beats |
+| A3 vs fitted power curve | probabilistic score | Hill of Towie | +0.362 [+0.326, +0.393] beats | +0.361 [+0.327, +0.390] beats | +0.360 [+0.327, +0.389] beats | +0.357 [+0.329, +0.386] beats |
+| A3 vs fitted power curve | probabilistic score | Kelmarsh | +0.328 [+0.312, +0.350] beats | +0.326 [+0.310, +0.348] beats | +0.325 [+0.309, +0.346] beats | +0.320 [+0.305, +0.338] beats |
+| A3 vs fitted power curve | probabilistic score | Penmanshiel | +0.366 [+0.347, +0.384] beats | +0.365 [+0.346, +0.383] beats | +0.365 [+0.346, +0.383] beats | +0.364 [+0.344, +0.381] beats |
+| A3 vs fitted power curve | probabilistic score | farm average | +0.354 [+0.338, +0.368] beats | +0.353 [+0.337, +0.366] beats | +0.352 [+0.336, +0.365] beats | +0.349 [+0.335, +0.362] beats |
+| A2 vs gradient boosting without history | MAE | Hill of Towie | +0.021 [+0.006, +0.038] beats | +0.016 [+0.002, +0.035] beats | +0.011 [−0.000, +0.026] tie | +0.003 [−0.005, +0.014] tie |
+| A2 vs gradient boosting without history | MAE | Kelmarsh | +0.018 [+0.004, +0.038] beats | +0.013 [+0.001, +0.033] beats | +0.010 [−0.001, +0.029] tie | +0.003 [−0.009, +0.019] tie |
+| A2 vs gradient boosting without history | MAE | Penmanshiel | +0.004 [−0.000, +0.008] tie | −0.000 [−0.004, +0.004] tie | −0.001 [−0.005, +0.003] tie | −0.004 [−0.007, +0.000] tie |
+| A2 vs gradient boosting without history | MAE | farm average | +0.014 [+0.006, +0.023] beats | +0.010 [+0.002, +0.019] beats | +0.007 [−0.000, +0.015] tie | +0.001 [−0.004, +0.007] tie |
+| A2 vs gradient boosting without history | probabilistic score | Hill of Towie | +0.033 [+0.009, +0.061] beats | +0.027 [+0.005, +0.057] beats | +0.020 [+0.002, +0.044] beats | +0.010 [−0.003, +0.027] tie |
+| A2 vs gradient boosting without history | probabilistic score | Kelmarsh | +0.023 [+0.005, +0.051] beats | +0.017 [+0.001, +0.045] beats | +0.014 [+0.000, +0.041] beats | +0.007 [−0.006, +0.028] tie |
+| A2 vs gradient boosting without history | probabilistic score | Penmanshiel | +0.004 [+0.001, +0.007] beats | +0.001 [−0.002, +0.003] tie | −0.000 [−0.002, +0.002] tie | −0.002 [−0.004, −0.000] loses |
+| A2 vs gradient boosting without history | probabilistic score | farm average | +0.020 [+0.008, +0.035] beats | +0.015 [+0.003, +0.030] beats | +0.012 [+0.002, +0.024] beats | +0.005 [−0.003, +0.014] tie |
+| gradient boosting, unseen farm vs library power curve | MAE | Hill of Towie | −0.014 [−0.045, +0.010] tie | −0.015 [−0.046, +0.009] tie | −0.015 [−0.047, +0.009] tie | −0.016 [−0.047, +0.008] tie |
+| gradient boosting, unseen farm vs library power curve | MAE | Kelmarsh | +0.223 [+0.200, +0.246] beats | +0.224 [+0.202, +0.248] beats | +0.225 [+0.203, +0.249] beats | +0.228 [+0.206, +0.252] beats |
+| gradient boosting, unseen farm vs library power curve | MAE | Penmanshiel | +0.206 [+0.175, +0.240] beats | +0.206 [+0.174, +0.241] beats | +0.206 [+0.174, +0.239] beats | +0.207 [+0.173, +0.240] beats |
+| gradient boosting, unseen farm vs library power curve | MAE | farm average | +0.155 [+0.136, +0.174] beats | +0.155 [+0.137, +0.174] beats | +0.156 [+0.137, +0.174] beats | +0.157 [+0.138, +0.175] beats |
+| gradient boosting, unseen farm vs library power curve | probabilistic score | Hill of Towie | +0.207 [+0.180, +0.227] beats | +0.206 [+0.180, +0.227] beats | +0.206 [+0.180, +0.226] beats | +0.205 [+0.179, +0.225] beats |
+| gradient boosting, unseen farm vs library power curve | probabilistic score | Kelmarsh | +0.428 [+0.409, +0.447] beats | +0.429 [+0.410, +0.448] beats | +0.430 [+0.412, +0.448] beats | +0.432 [+0.415, +0.451] beats |
+| gradient boosting, unseen farm vs library power curve | probabilistic score | Penmanshiel | +0.384 [+0.358, +0.413] beats | +0.384 [+0.358, +0.412] beats | +0.384 [+0.359, +0.412] beats | +0.384 [+0.358, +0.412] beats |
+| gradient boosting, unseen farm vs library power curve | probabilistic score | farm average | +0.353 [+0.336, +0.370] beats | +0.353 [+0.337, +0.370] beats | +0.353 [+0.338, +0.369] beats | +0.354 [+0.339, +0.370] beats |
+| B2 vs fitted power curve | MAE | Hill of Towie | +0.015 [−0.057, +0.086] tie | −0.030 [−0.117, +0.058] tie | −0.055 [−0.148, +0.038] tie | −0.098 [−0.194, −0.009] loses |
+| B2 vs fitted power curve | MAE | Kelmarsh | −0.088 [−0.141, −0.029] loses | −0.093 [−0.148, −0.029] loses | −0.101 [−0.160, −0.034] loses | −0.135 [−0.212, −0.058] loses |
+| B2 vs fitted power curve | MAE | Penmanshiel | −0.009 [−0.052, +0.030] tie | −0.052 [−0.098, −0.011] loses | −0.075 [−0.125, −0.030] loses | −0.116 [−0.182, −0.054] loses |
+| B2 vs fitted power curve | MAE | farm average | −0.023 [−0.059, +0.013] tie | −0.056 [−0.095, −0.015] loses | −0.075 [−0.117, −0.032] loses | −0.115 [−0.162, −0.070] loses |
+| B2 vs fitted power curve | probabilistic score | Hill of Towie | +0.242 [+0.189, +0.297] beats | +0.209 [+0.143, +0.277] beats | +0.191 [+0.119, +0.263] beats | +0.161 [+0.087, +0.229] beats |
+| B2 vs fitted power curve | probabilistic score | Kelmarsh | +0.174 [+0.132, +0.220] beats | +0.170 [+0.126, +0.219] beats | +0.164 [+0.115, +0.217] beats | +0.136 [+0.074, +0.198] beats |
+| B2 vs fitted power curve | probabilistic score | Penmanshiel | +0.228 [+0.192, +0.262] beats | +0.197 [+0.159, +0.232] beats | +0.181 [+0.139, +0.221] beats | +0.149 [+0.095, +0.201] beats |
+| B2 vs fitted power curve | probabilistic score | farm average | +0.218 [+0.190, +0.246] beats | +0.194 [+0.163, +0.226] beats | +0.180 [+0.146, +0.214] beats | +0.150 [+0.112, +0.186] beats |
 | B2 vs published WindFM | MAE | Hill of Towie | +0.294 [+0.221, +0.360] beats | +0.326 [+0.249, +0.398] beats | +0.329 [+0.248, +0.402] beats | +0.326 [+0.240, +0.401] beats |
 | B2 vs published WindFM | MAE | Kelmarsh | +0.424 [+0.382, +0.462] beats | +0.488 [+0.444, +0.526] beats | +0.507 [+0.462, +0.547] beats | +0.527 [+0.474, +0.573] beats |
 | B2 vs published WindFM | MAE | Penmanshiel | +0.431 [+0.392, +0.467] beats | +0.466 [+0.417, +0.512] beats | +0.472 [+0.420, +0.518] beats | +0.470 [+0.415, +0.518] beats |
@@ -1986,30 +2155,30 @@ MAE / probabilistic score, % of rated power, over the first h forecast hours.
 | B2 vs B with shuffled forecast | probabilistic score | Kelmarsh | +0.637 [+0.613, +0.663] beats | +0.647 [+0.624, +0.672] beats | +0.648 [+0.623, +0.672] beats | +0.640 [+0.607, +0.668] beats |
 | B2 vs B with shuffled forecast | probabilistic score | Penmanshiel | +0.631 [+0.600, +0.661] beats | +0.636 [+0.605, +0.666] beats | +0.634 [+0.601, +0.664] beats | +0.624 [+0.591, +0.656] beats |
 | B2 vs B with shuffled forecast | probabilistic score | farm average | +0.605 [+0.580, +0.626] beats | +0.610 [+0.587, +0.631] beats | +0.608 [+0.585, +0.630] beats | +0.599 [+0.575, +0.621] beats |
-| B for an unseen farm (no site measurements) vs weather → library curve | MAE | Hill of Towie | −0.127 [−0.207, −0.067] loses | −0.139 [−0.232, −0.070] loses | −0.145 [−0.241, −0.072] loses | −0.147 [−0.226, −0.081] loses |
-| B for an unseen farm (no site measurements) vs weather → library curve | MAE | Kelmarsh | −0.076 [−0.141, −0.016] loses | −0.044 [−0.109, +0.018] tie | −0.028 [−0.091, +0.036] tie | −0.020 [−0.093, +0.049] tie |
-| B for an unseen farm (no site measurements) vs weather → library curve | MAE | Penmanshiel | +0.005 [−0.016, +0.026] tie | −0.004 [−0.029, +0.020] tie | −0.009 [−0.038, +0.017] tie | −0.023 [−0.062, +0.012] tie |
-| B for an unseen farm (no site measurements) vs weather → library curve | MAE | farm average | −0.055 [−0.085, −0.030] loses | −0.052 [−0.084, −0.023] loses | −0.050 [−0.083, −0.020] loses | −0.054 [−0.088, −0.022] loses |
-| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Hill of Towie | +0.045 [−0.011, +0.087] tie | +0.043 [−0.023, +0.093] tie | +0.042 [−0.030, +0.096] tie | +0.048 [−0.010, +0.097] tie |
-| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Kelmarsh | +0.136 [+0.082, +0.186] beats | +0.171 [+0.117, +0.224] beats | +0.188 [+0.136, +0.242] beats | +0.200 [+0.139, +0.257] beats |
-| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Penmanshiel | +0.103 [+0.074, +0.130] beats | +0.098 [+0.067, +0.126] beats | +0.094 [+0.060, +0.126] beats | +0.084 [+0.042, +0.123] beats |
-| B for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | farm average | +0.099 [+0.075, +0.122] beats | +0.108 [+0.082, +0.133] beats | +0.112 [+0.085, +0.139] beats | +0.113 [+0.084, +0.141] beats |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Hill of Towie | −0.112 [−0.192, −0.050] loses | −0.123 [−0.208, −0.054] loses | −0.128 [−0.217, −0.057] loses | −0.128 [−0.205, −0.065] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Kelmarsh | −0.385 [−0.476, −0.310] loses | −0.345 [−0.432, −0.266] loses | −0.327 [−0.411, −0.247] loses | −0.321 [−0.417, −0.234] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Penmanshiel | −0.253 [−0.325, −0.200] loses | −0.265 [−0.338, −0.208] loses | −0.271 [−0.343, −0.213] loses | −0.289 [−0.364, −0.234] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | farm average | −0.250 [−0.295, −0.209] loses | −0.245 [−0.292, −0.204] loses | −0.244 [−0.291, −0.201] loses | −0.250 [−0.296, −0.206] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Hill of Towie | −0.204 [−0.284, −0.138] loses | −0.205 [−0.295, −0.135] loses | −0.206 [−0.298, −0.132] loses | −0.197 [−0.276, −0.133] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Kelmarsh | −0.510 [−0.613, −0.421] loses | −0.452 [−0.549, −0.364] loses | −0.424 [−0.517, −0.336] loses | −0.408 [−0.510, −0.311] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Penmanshiel | −0.457 [−0.547, −0.384] loses | −0.465 [−0.561, −0.386] loses | −0.470 [−0.568, −0.392] loses | −0.487 [−0.597, −0.407] loses |
-| B for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | farm average | −0.393 [−0.447, −0.346] loses | −0.379 [−0.435, −0.331] loses | −0.374 [−0.430, −0.325] loses | −0.373 [−0.427, −0.323] loses |
-| C1 vs weather → fitted curve | MAE | Hill of Towie | +0.157 [+0.131, +0.188] beats | +0.154 [+0.127, +0.185] beats | +0.151 [+0.123, +0.184] beats | +0.147 [+0.118, +0.180] beats |
-| C1 vs weather → fitted curve | MAE | Kelmarsh | +0.141 [+0.119, +0.167] beats | +0.139 [+0.118, +0.164] beats | +0.136 [+0.116, +0.161] beats | +0.131 [+0.111, +0.156] beats |
-| C1 vs weather → fitted curve | MAE | Penmanshiel | +0.170 [+0.124, +0.213] beats | +0.170 [+0.127, +0.211] beats | +0.171 [+0.128, +0.210] beats | +0.170 [+0.122, +0.214] beats |
-| C1 vs weather → fitted curve | MAE | farm average | +0.157 [+0.137, +0.178] beats | +0.155 [+0.136, +0.176] beats | +0.154 [+0.134, +0.175] beats | +0.151 [+0.129, +0.172] beats |
-| C1 vs weather → fitted curve | probabilistic score | Hill of Towie | +0.350 [+0.318, +0.382] beats | +0.346 [+0.315, +0.379] beats | +0.344 [+0.312, +0.379] beats | +0.340 [+0.308, +0.375] beats |
-| C1 vs weather → fitted curve | probabilistic score | Kelmarsh | +0.355 [+0.339, +0.376] beats | +0.354 [+0.338, +0.373] beats | +0.352 [+0.337, +0.371] beats | +0.348 [+0.333, +0.366] beats |
-| C1 vs weather → fitted curve | probabilistic score | Penmanshiel | +0.376 [+0.342, +0.409] beats | +0.377 [+0.344, +0.409] beats | +0.377 [+0.345, +0.408] beats | +0.376 [+0.340, +0.409] beats |
-| C1 vs weather → fitted curve | probabilistic score | farm average | +0.361 [+0.342, +0.379] beats | +0.359 [+0.341, +0.378] beats | +0.358 [+0.340, +0.377] beats | +0.355 [+0.337, +0.373] beats |
+| fine-tuned WindFM, unseen farm vs library power curve | MAE | Hill of Towie | −0.127 [−0.207, −0.067] loses | −0.139 [−0.232, −0.070] loses | −0.145 [−0.241, −0.072] loses | −0.147 [−0.226, −0.081] loses |
+| fine-tuned WindFM, unseen farm vs library power curve | MAE | Kelmarsh | −0.076 [−0.141, −0.016] loses | −0.044 [−0.109, +0.018] tie | −0.028 [−0.091, +0.036] tie | −0.020 [−0.093, +0.049] tie |
+| fine-tuned WindFM, unseen farm vs library power curve | MAE | Penmanshiel | +0.005 [−0.016, +0.026] tie | −0.004 [−0.029, +0.020] tie | −0.009 [−0.038, +0.017] tie | −0.023 [−0.062, +0.012] tie |
+| fine-tuned WindFM, unseen farm vs library power curve | MAE | farm average | −0.055 [−0.085, −0.030] loses | −0.052 [−0.084, −0.023] loses | −0.050 [−0.083, −0.020] loses | −0.054 [−0.088, −0.022] loses |
+| fine-tuned WindFM, unseen farm vs library power curve | probabilistic score | Hill of Towie | +0.045 [−0.011, +0.087] tie | +0.043 [−0.023, +0.093] tie | +0.042 [−0.030, +0.096] tie | +0.048 [−0.010, +0.097] tie |
+| fine-tuned WindFM, unseen farm vs library power curve | probabilistic score | Kelmarsh | +0.136 [+0.082, +0.186] beats | +0.171 [+0.117, +0.224] beats | +0.188 [+0.136, +0.242] beats | +0.200 [+0.139, +0.257] beats |
+| fine-tuned WindFM, unseen farm vs library power curve | probabilistic score | Penmanshiel | +0.103 [+0.074, +0.130] beats | +0.098 [+0.067, +0.126] beats | +0.094 [+0.060, +0.126] beats | +0.084 [+0.042, +0.123] beats |
+| fine-tuned WindFM, unseen farm vs library power curve | probabilistic score | farm average | +0.099 [+0.075, +0.122] beats | +0.108 [+0.082, +0.133] beats | +0.112 [+0.085, +0.139] beats | +0.113 [+0.084, +0.141] beats |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | MAE | Hill of Towie | −0.112 [−0.192, −0.050] loses | −0.123 [−0.208, −0.054] loses | −0.128 [−0.217, −0.057] loses | −0.128 [−0.205, −0.065] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | MAE | Kelmarsh | −0.385 [−0.476, −0.310] loses | −0.345 [−0.432, −0.266] loses | −0.327 [−0.411, −0.247] loses | −0.321 [−0.417, −0.234] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | MAE | Penmanshiel | −0.253 [−0.325, −0.200] loses | −0.265 [−0.338, −0.208] loses | −0.271 [−0.343, −0.213] loses | −0.289 [−0.364, −0.234] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | MAE | farm average | −0.250 [−0.295, −0.209] loses | −0.245 [−0.292, −0.204] loses | −0.244 [−0.291, −0.201] loses | −0.250 [−0.296, −0.206] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | probabilistic score | Hill of Towie | −0.204 [−0.284, −0.138] loses | −0.205 [−0.295, −0.135] loses | −0.206 [−0.298, −0.132] loses | −0.197 [−0.276, −0.133] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | probabilistic score | Kelmarsh | −0.510 [−0.613, −0.421] loses | −0.452 [−0.549, −0.364] loses | −0.424 [−0.517, −0.336] loses | −0.408 [−0.510, −0.311] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | probabilistic score | Penmanshiel | −0.457 [−0.547, −0.384] loses | −0.465 [−0.561, −0.386] loses | −0.470 [−0.568, −0.392] loses | −0.487 [−0.597, −0.407] loses |
+| fine-tuned WindFM, unseen farm vs gradient boosting, unseen farm | probabilistic score | farm average | −0.393 [−0.447, −0.346] loses | −0.379 [−0.435, −0.331] loses | −0.374 [−0.430, −0.325] loses | −0.373 [−0.427, −0.323] loses |
+| C1 vs fitted power curve | MAE | Hill of Towie | +0.157 [+0.131, +0.188] beats | +0.154 [+0.127, +0.185] beats | +0.151 [+0.123, +0.184] beats | +0.147 [+0.118, +0.180] beats |
+| C1 vs fitted power curve | MAE | Kelmarsh | +0.141 [+0.119, +0.167] beats | +0.139 [+0.118, +0.164] beats | +0.136 [+0.116, +0.161] beats | +0.131 [+0.111, +0.156] beats |
+| C1 vs fitted power curve | MAE | Penmanshiel | +0.170 [+0.124, +0.213] beats | +0.170 [+0.127, +0.211] beats | +0.171 [+0.128, +0.210] beats | +0.170 [+0.122, +0.214] beats |
+| C1 vs fitted power curve | MAE | farm average | +0.157 [+0.137, +0.178] beats | +0.155 [+0.136, +0.176] beats | +0.154 [+0.134, +0.175] beats | +0.151 [+0.129, +0.172] beats |
+| C1 vs fitted power curve | probabilistic score | Hill of Towie | +0.350 [+0.318, +0.382] beats | +0.346 [+0.315, +0.379] beats | +0.344 [+0.312, +0.379] beats | +0.340 [+0.308, +0.375] beats |
+| C1 vs fitted power curve | probabilistic score | Kelmarsh | +0.355 [+0.339, +0.376] beats | +0.354 [+0.338, +0.373] beats | +0.352 [+0.337, +0.371] beats | +0.348 [+0.333, +0.366] beats |
+| C1 vs fitted power curve | probabilistic score | Penmanshiel | +0.376 [+0.342, +0.409] beats | +0.377 [+0.344, +0.409] beats | +0.377 [+0.345, +0.408] beats | +0.376 [+0.340, +0.409] beats |
+| C1 vs fitted power curve | probabilistic score | farm average | +0.361 [+0.342, +0.379] beats | +0.359 [+0.341, +0.378] beats | +0.358 [+0.340, +0.377] beats | +0.355 [+0.337, +0.373] beats |
 | C1 vs A2 | MAE | Hill of Towie | −0.029 [−0.068, +0.008] tie | −0.029 [−0.064, +0.004] tie | −0.028 [−0.065, +0.007] tie | −0.025 [−0.061, +0.008] tie |
 | C1 vs A2 | MAE | Kelmarsh | −0.016 [−0.041, +0.005] tie | −0.013 [−0.038, +0.009] tie | −0.012 [−0.036, +0.010] tie | −0.008 [−0.028, +0.014] tie |
 | C1 vs A2 | MAE | Penmanshiel | −0.065 [−0.098, −0.031] loses | −0.061 [−0.093, −0.027] loses | −0.059 [−0.091, −0.027] loses | −0.060 [−0.091, −0.028] loses |
@@ -2042,30 +2211,30 @@ MAE / probabilistic score, % of rated power, over the first h forecast hours.
 | B2 vs C1 | probabilistic score | Kelmarsh | −0.282 [−0.363, −0.206] loses | −0.285 [−0.367, −0.205] loses | −0.291 [−0.379, −0.206] loses | −0.325 [−0.430, −0.222] loses |
 | B2 vs C1 | probabilistic score | Penmanshiel | −0.237 [−0.289, −0.183] loses | −0.288 [−0.342, −0.233] loses | −0.315 [−0.376, −0.252] loses | −0.365 [−0.470, −0.275] loses |
 | B2 vs C1 | probabilistic score | farm average | −0.223 [−0.282, −0.161] loses | −0.258 [−0.324, −0.192] loses | −0.278 [−0.347, −0.210] loses | −0.318 [−0.394, −0.252] loses |
-| C for an unseen farm (no site measurements) vs weather → library curve | MAE | Hill of Towie | −0.246 [−0.374, −0.151] loses | −0.248 [−0.372, −0.156] loses | −0.251 [−0.367, −0.161] loses | −0.268 [−0.378, −0.178] loses |
-| C for an unseen farm (no site measurements) vs weather → library curve | MAE | Kelmarsh | +0.080 [+0.024, +0.136] beats | +0.081 [+0.024, +0.137] beats | +0.081 [+0.024, +0.138] beats | +0.082 [+0.021, +0.138] beats |
-| C for an unseen farm (no site measurements) vs weather → library curve | MAE | Penmanshiel | +0.031 [+0.003, +0.060] beats | +0.031 [+0.003, +0.060] beats | +0.031 [+0.004, +0.058] beats | +0.030 [+0.008, +0.052] beats |
-| C for an unseen farm (no site measurements) vs weather → library curve | MAE | farm average | −0.024 [−0.055, +0.006] tie | −0.024 [−0.055, +0.005] tie | −0.025 [−0.055, +0.004] tie | −0.029 [−0.057, −0.002] loses |
-| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Hill of Towie | +0.005 [−0.097, +0.078] tie | +0.003 [−0.092, +0.073] tie | +0.001 [−0.090, +0.068] tie | −0.014 [−0.099, +0.054] tie |
-| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Kelmarsh | +0.298 [+0.252, +0.343] beats | +0.297 [+0.250, +0.344] beats | +0.298 [+0.250, +0.344] beats | +0.298 [+0.248, +0.344] beats |
-| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | Penmanshiel | +0.213 [+0.184, +0.245] beats | +0.212 [+0.184, +0.244] beats | +0.212 [+0.184, +0.242] beats | +0.210 [+0.185, +0.235] beats |
-| C for an unseen farm (no site measurements) vs weather → library curve | probabilistic score | farm average | +0.188 [+0.161, +0.213] beats | +0.187 [+0.161, +0.212] beats | +0.186 [+0.161, +0.210] beats | +0.182 [+0.158, +0.204] beats |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Hill of Towie | −0.228 [−0.358, −0.134] loses | −0.230 [−0.354, −0.139] loses | −0.232 [−0.350, −0.144] loses | −0.247 [−0.356, −0.158] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Kelmarsh | −0.184 [−0.235, −0.132] loses | −0.184 [−0.236, −0.133] loses | −0.185 [−0.238, −0.137] loses | −0.189 [−0.242, −0.143] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | Penmanshiel | −0.221 [−0.284, −0.159] loses | −0.221 [−0.282, −0.158] loses | −0.221 [−0.281, −0.159] loses | −0.223 [−0.280, −0.162] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | MAE | farm average | −0.212 [−0.257, −0.169] loses | −0.213 [−0.258, −0.171] loses | −0.214 [−0.258, −0.172] loses | −0.220 [−0.262, −0.181] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Hill of Towie | −0.254 [−0.391, −0.154] loses | −0.256 [−0.389, −0.159] loses | −0.258 [−0.384, −0.162] loses | −0.275 [−0.391, −0.182] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Kelmarsh | −0.228 [−0.288, −0.168] loses | −0.230 [−0.291, −0.171] loses | −0.232 [−0.293, −0.174] loses | −0.237 [−0.301, −0.185] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | Penmanshiel | −0.278 [−0.333, −0.220] loses | −0.279 [−0.332, −0.221] loses | −0.279 [−0.332, −0.223] loses | −0.282 [−0.333, −0.229] loses |
-| C for an unseen farm (no site measurements) vs A for an unseen farm (no site measurements) | probabilistic score | farm average | −0.256 [−0.304, −0.212] loses | −0.257 [−0.304, −0.214] loses | −0.259 [−0.305, −0.217] loses | −0.267 [−0.310, −0.227] loses |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | Hill of Towie | +0.095 [+0.034, +0.165] beats | +0.087 [+0.022, +0.156] beats | +0.085 [+0.019, +0.154] beats | +0.096 [+0.038, +0.162] beats |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | Kelmarsh | −0.170 [−0.270, −0.085] loses | −0.136 [−0.230, −0.054] loses | −0.119 [−0.209, −0.041] loses | −0.111 [−0.206, −0.030] loses |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | Penmanshiel | −0.027 [−0.068, +0.009] tie | −0.036 [−0.081, +0.001] tie | −0.041 [−0.086, −0.003] loses | −0.054 [−0.103, −0.012] loses |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | MAE | farm average | −0.031 [−0.066, +0.004] tie | −0.027 [−0.064, +0.008] tie | −0.025 [−0.060, +0.009] tie | −0.024 [−0.060, +0.011] tie |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | Hill of Towie | +0.040 [−0.029, +0.118] tie | +0.040 [−0.031, +0.117] tie | +0.041 [−0.030, +0.118] tie | +0.061 [−0.002, +0.134] tie |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | Kelmarsh | −0.230 [−0.341, −0.134] loses | −0.180 [−0.285, −0.089] loses | −0.156 [−0.256, −0.069] loses | −0.139 [−0.241, −0.050] loses |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | Penmanshiel | −0.140 [−0.209, −0.085] loses | −0.146 [−0.219, −0.086] loses | −0.149 [−0.223, −0.088] loses | −0.159 [−0.233, −0.096] loses |
-| B for an unseen farm (no site measurements) vs C for an unseen farm (no site measurements) | probabilistic score | farm average | −0.109 [−0.153, −0.067] loses | −0.097 [−0.140, −0.054] loses | −0.091 [−0.133, −0.051] loses | −0.084 [−0.127, −0.043] loses |
+| small transformer, unseen farm vs library power curve | MAE | Hill of Towie | −0.246 [−0.374, −0.151] loses | −0.248 [−0.372, −0.156] loses | −0.251 [−0.367, −0.161] loses | −0.268 [−0.378, −0.178] loses |
+| small transformer, unseen farm vs library power curve | MAE | Kelmarsh | +0.080 [+0.024, +0.136] beats | +0.081 [+0.024, +0.137] beats | +0.081 [+0.024, +0.138] beats | +0.082 [+0.021, +0.138] beats |
+| small transformer, unseen farm vs library power curve | MAE | Penmanshiel | +0.031 [+0.003, +0.060] beats | +0.031 [+0.003, +0.060] beats | +0.031 [+0.004, +0.058] beats | +0.030 [+0.008, +0.052] beats |
+| small transformer, unseen farm vs library power curve | MAE | farm average | −0.024 [−0.055, +0.006] tie | −0.024 [−0.055, +0.005] tie | −0.025 [−0.055, +0.004] tie | −0.029 [−0.057, −0.002] loses |
+| small transformer, unseen farm vs library power curve | probabilistic score | Hill of Towie | +0.005 [−0.097, +0.078] tie | +0.003 [−0.092, +0.073] tie | +0.001 [−0.090, +0.068] tie | −0.014 [−0.099, +0.054] tie |
+| small transformer, unseen farm vs library power curve | probabilistic score | Kelmarsh | +0.298 [+0.252, +0.343] beats | +0.297 [+0.250, +0.344] beats | +0.298 [+0.250, +0.344] beats | +0.298 [+0.248, +0.344] beats |
+| small transformer, unseen farm vs library power curve | probabilistic score | Penmanshiel | +0.213 [+0.184, +0.245] beats | +0.212 [+0.184, +0.244] beats | +0.212 [+0.184, +0.242] beats | +0.210 [+0.185, +0.235] beats |
+| small transformer, unseen farm vs library power curve | probabilistic score | farm average | +0.188 [+0.161, +0.213] beats | +0.187 [+0.161, +0.212] beats | +0.186 [+0.161, +0.210] beats | +0.182 [+0.158, +0.204] beats |
+| small transformer, unseen farm vs gradient boosting, unseen farm | MAE | Hill of Towie | −0.228 [−0.358, −0.134] loses | −0.230 [−0.354, −0.139] loses | −0.232 [−0.350, −0.144] loses | −0.247 [−0.356, −0.158] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | MAE | Kelmarsh | −0.184 [−0.235, −0.132] loses | −0.184 [−0.236, −0.133] loses | −0.185 [−0.238, −0.137] loses | −0.189 [−0.242, −0.143] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | MAE | Penmanshiel | −0.221 [−0.284, −0.159] loses | −0.221 [−0.282, −0.158] loses | −0.221 [−0.281, −0.159] loses | −0.223 [−0.280, −0.162] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | MAE | farm average | −0.212 [−0.257, −0.169] loses | −0.213 [−0.258, −0.171] loses | −0.214 [−0.258, −0.172] loses | −0.220 [−0.262, −0.181] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | probabilistic score | Hill of Towie | −0.254 [−0.391, −0.154] loses | −0.256 [−0.389, −0.159] loses | −0.258 [−0.384, −0.162] loses | −0.275 [−0.391, −0.182] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | probabilistic score | Kelmarsh | −0.228 [−0.288, −0.168] loses | −0.230 [−0.291, −0.171] loses | −0.232 [−0.293, −0.174] loses | −0.237 [−0.301, −0.185] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | probabilistic score | Penmanshiel | −0.278 [−0.333, −0.220] loses | −0.279 [−0.332, −0.221] loses | −0.279 [−0.332, −0.223] loses | −0.282 [−0.333, −0.229] loses |
+| small transformer, unseen farm vs gradient boosting, unseen farm | probabilistic score | farm average | −0.256 [−0.304, −0.212] loses | −0.257 [−0.304, −0.214] loses | −0.259 [−0.305, −0.217] loses | −0.267 [−0.310, −0.227] loses |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | MAE | Hill of Towie | +0.095 [+0.034, +0.165] beats | +0.087 [+0.022, +0.156] beats | +0.085 [+0.019, +0.154] beats | +0.096 [+0.038, +0.162] beats |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | MAE | Kelmarsh | −0.170 [−0.270, −0.085] loses | −0.136 [−0.230, −0.054] loses | −0.119 [−0.209, −0.041] loses | −0.111 [−0.206, −0.030] loses |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | MAE | Penmanshiel | −0.027 [−0.068, +0.009] tie | −0.036 [−0.081, +0.001] tie | −0.041 [−0.086, −0.003] loses | −0.054 [−0.103, −0.012] loses |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | MAE | farm average | −0.031 [−0.066, +0.004] tie | −0.027 [−0.064, +0.008] tie | −0.025 [−0.060, +0.009] tie | −0.024 [−0.060, +0.011] tie |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | probabilistic score | Hill of Towie | +0.040 [−0.029, +0.118] tie | +0.040 [−0.031, +0.117] tie | +0.041 [−0.030, +0.118] tie | +0.061 [−0.002, +0.134] tie |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | probabilistic score | Kelmarsh | −0.230 [−0.341, −0.134] loses | −0.180 [−0.285, −0.089] loses | −0.156 [−0.256, −0.069] loses | −0.139 [−0.241, −0.050] loses |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | probabilistic score | Penmanshiel | −0.140 [−0.209, −0.085] loses | −0.146 [−0.219, −0.086] loses | −0.149 [−0.223, −0.088] loses | −0.159 [−0.233, −0.096] loses |
+| fine-tuned WindFM, unseen farm vs small transformer, unseen farm | probabilistic score | farm average | −0.109 [−0.153, −0.067] loses | −0.097 [−0.140, −0.054] loses | −0.091 [−0.133, −0.051] loses | −0.084 [−0.127, −0.043] loses |
 
 ### Calibration of A's quantiles
 
@@ -2099,7 +2268,7 @@ configuration's quantile values.
 | A1 | 65,036 | 4,000,000 | 93.1% | 1.6% | 0.6% |
 | A2 | 65,036 | 4,000,000 | 85.3% | 1.7% | 0.5% |
 | A3 | 65,036 | 4,000,000 | 90.4% | 1.7% | 0.7% |
-| A without history | 65,036 | 4,000,000 | 84.5% | 1.7% | 0.5% |
+| gradient boosting without history | 65,036 | 4,000,000 | 84.5% | 1.7% | 0.5% |
 | A for an unseen farm, trained without Hill of Towie | 30,527 | 4,000,000 | 96.0% | 1.9% | 0.0% |
 | A for an unseen farm, trained without Kelmarsh | 55,446 | 4,000,000 | 74.5% | 0.6% | 0.2% |
 | A for an unseen farm, trained without Penmanshiel | 44,099 | 4,000,000 | 79.3% | 2.8% | 0.2% |
@@ -2146,9 +2315,9 @@ too high.
 | Method | Q1 (1582) | Q2 (1785) | Q3 (1526) | Q4 (1661) |
 |---|---|---|---|---|
 | A2 | 14.5 / −5.9 | 7.0 / −0.5 | 8.4 / −0.5 | 8.8 / +0.2 |
-| A without history | 15.2 / −6.8 | 7.1 / −0.6 | 8.5 / −0.6 | 8.9 / +0.3 |
+| gradient boosting without history | 15.2 / −6.8 | 7.1 / −0.6 | 8.5 / −0.6 | 8.9 / +0.3 |
 | persistence | 20.9 / +0.6 | 12.4 / +0.4 | 17.3 / +0.9 | 21.8 / +0.3 |
-| weather → fitted curve | 16.5 / −6.4 | 8.8 / −2.0 | 10.2 / −1.3 | 11.7 / +1.4 |
+| fitted power curve | 16.5 / −6.4 | 8.8 / −2.0 | 10.2 / −1.3 | 11.7 / +1.4 |
 
 The same for B, next to the untouched published WindFM:
 
@@ -2157,7 +2326,7 @@ The same for B, next to the untouched published WindFM:
 | B2 | 15.6 / +0.3 | 8.2 / +0.1 | 10.6 / +2.2 | 12.2 / +1.4 |
 | published WindFM | 18.3 / +1.9 | 11.0 / +4.0 | 14.8 / +6.6 | 21.7 / +7.6 |
 | persistence | 20.9 / +0.6 | 12.4 / +0.4 | 17.3 / +0.9 | 21.8 / +0.3 |
-| weather → fitted curve | 16.5 / −6.4 | 8.8 / −2.0 | 10.2 / −1.3 | 11.7 / +1.4 |
+| fitted power curve | 16.5 / −6.4 | 8.8 / −2.0 | 10.2 / −1.3 | 11.7 / +1.4 |
 
 The same for C, next to C with the history of another window:
 
@@ -2167,7 +2336,7 @@ The same for C, next to C with the history of another window:
 | C with shuffled history | 15.7 / −5.0 | 7.0 / −0.1 | 8.9 / +0.6 | 10.4 / +1.9 |
 | A2 | 14.5 / −5.9 | 7.0 / −0.5 | 8.4 / −0.5 | 8.8 / +0.2 |
 | persistence | 20.9 / +0.6 | 12.4 / +0.4 | 17.3 / +0.9 | 21.8 / +0.3 |
-| weather → fitted curve | 16.5 / −6.4 | 8.8 / −2.0 | 10.2 / −1.3 | 11.7 / +1.4 |
+| fitted power curve | 16.5 / −6.4 | 8.8 / −2.0 | 10.2 / −1.3 | 11.7 / +1.4 |
 
 ### B's models for an unseen farm
 

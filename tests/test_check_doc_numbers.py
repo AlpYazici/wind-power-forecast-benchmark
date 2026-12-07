@@ -48,7 +48,7 @@ def test_a_new_number_without_a_source_is_reported():
 
 
 def test_a_supplementary_record_that_contradicts_a_sentence_is_reported(monkeypatch):
-    """A seed pairing that met the success criterion no longer matches 'None of the 9 pairings'."""
+    """A seed pairing that met the success criterion no longer matches 'no pairing met the success criterion'."""
     real = cdn.stt.load
 
     def load(name):
@@ -58,7 +58,8 @@ def test_a_supplementary_record_that_contradicts_a_sentence_is_reported(monkeypa
         return record
 
     monkeypatch.setattr(cdn.stt, "load", load)
-    problems = [p for p in cdn.check() if "claim not found: NOT none of the 9 pairings" in p]
+    problems = [p for p in cdn.check() if "claim not found: 9 pairings per transformer" in p
+                and "NOT no pairing met" in p]
     assert sorted(p.split(":")[0] for p in problems) == ["README.md", "docs/study.md"]
 
 
@@ -89,3 +90,17 @@ def test_a_rerun_record_that_contradicts_a_sentence_is_reported(monkeypatch):
     monkeypatch.setattr(cdn.stt, "load", load)
     assert any(p == "README.md: claim not found: NOT no verdict of the success criterion changed"
                for p in cdn.check())
+
+
+def test_a_changed_post_hoc_number_is_reported():
+    problems = _check_with("rose from 9.08% to 9.59%", "rose from 9.08% to 9.60%", "README.md")
+    assert any(p.startswith("README.md: claim not found: day-ahead MAE rose from 9.08% to 9.59%") for p in problems)
+    assert any("9.60% not traced" in p for p in problems)
+
+
+def test_a_post_hoc_interval_that_no_longer_supports_a_verdict_is_reported(monkeypatch):
+    """If the 2025 late-day interval no longer contained zero, 'but not at Hill of Towie in 2025' would be wrong."""
+    real = cdn.P
+    monkeypatch.setattr(cdn, "P", lambda key: "+0.10 to +0.50" if key == "ld.c.Afit.567:ci" else real(key))
+    problems = cdn.check()
+    assert any("claim not found:" in p and "NOT but not at Hill of Towie in 2025" in p for p in problems)

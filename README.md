@@ -3,17 +3,21 @@
 <!-- check_doc_numbers: start -->
 This study asked whether a transformer, a type of neural network, forecasts a
 wind turbine's hourly power for the next day more accurately than gradient
-boosting, a widely used machine-learning method, when both read the same
-weather forecast issued in advance and the turbine's recent measured power.
-Neither of the two transformers tried did: on the primary test set, 253
-forecasts made in 2024 at three wind farms in Great Britain, gradient boosting
-(A) had a mean absolute error of 8.9% of the turbine's rated power over the
-first 24 h (the three farms weighted equally), against 10.4% for a small
-transformer (C), 10.7% for the fine-tuned WindFM (B) and 10.9% for the weather
-forecast put through a fitted power curve. Gradient boosting also came first on
-the second-year test set (Hill of Towie in 2025), and the rules of the
+boosting, a widely used machine-learning method, when each reads a weather
+forecast issued in advance and the turbine's recent measurements; only
+gradient boosting is also told which turbine it forecasts. Neither of the two
+transformers tried beat it: on the primary test set, 253 forecasts made in
+2024 at three wind farms in Great Britain, gradient boosting had a mean
+absolute error of 8.9% of the turbine's rated power over the first 24 h (the
+three farms weighted equally), against 10.4% for a small transformer, 10.7%
+for the fine-tuned WindFM and 10.9% for the weather forecast put through a
+fitted power curve. Gradient boosting also came first on the second-year test
+set (Hill of Towie in 2025) and on the daily test sets, and the rules of the
 comparison were committed to the project's version history before any model
-was trained.
+was trained. A check made after scoring found that part of the small
+transformer's gap is an artefact of the test layout: in training it had
+learned to recognise each turbine from the fixed hour at which its forecasts
+started, and the test used other hours.
 <!-- check_doc_numbers: end -->
 
 The paper is [paper/paper.pdf](paper/paper.pdf) (source:
@@ -26,18 +30,17 @@ benchmark of published WindFM that led to the study.
 ## Results
 
 <!-- check_doc_numbers: start -->
-The designs were scored on the 2024 and 2025 windows once, by one script,
-executed once after every design was frozen, which scored the baselines with
+The methods were scored on the 2024 and 2025 windows once, by one script,
+executed once after every method was frozen, which scored the baselines with
 them; its output is committed unchanged ([docs/study.md](docs/study.md), from
 the files under [`outputs/study/`](outputs/study/)). The naive baselines, the
-weather through the library curve and published WindFM had been scored before
+library power curve and published WindFM had been scored before
 on the 74 Kelmarsh and Penmanshiel windows of 2024, by the benchmark and, for
 the baselines, by a check of the study's scorer. Day-ahead MAE on the 253
 primary test windows of 2024, % of rated power; the farm average weights the
-farms equally. A is gradient boosting, B the fine-tuned WindFM and C the small
-transformer; "weather → library curve" and "weather → fitted curve" are the
-library and fitted power curve forecasts
-([Questions, data and methods](#questions-data-and-methods)):
+farms equally. The library and fitted power curves put the issued forecast's
+hub-height wind through the turbine model's catalogue curve or through a curve
+fitted to each farm ([Questions, data and methods](#questions-data-and-methods)):
 
 | Method | Hill of Towie | Kelmarsh | Penmanshiel | Farm average |
 |---|---|---|---|---|
@@ -45,33 +48,68 @@ library and fitted power curve forecasts
 | climatology (mean) | 21.9% | 23.2% | 27.4% | 24.2% |
 | climatological distribution | 21.2% | 20.5% | 24.2% | 22.0% |
 | blend | 17.2% | 17.8% | 20.8% | 18.6% |
-| weather → library curve | 12.5% | 10.6% | 14.0% | 12.4% |
-| weather → fitted curve | 12.7% | 8.9% | 11.0% | 10.9% |
+| library power curve | 12.5% | 10.6% | 14.0% | 12.4% |
+| fitted power curve | 12.7% | 8.9% | 11.0% | 10.9% |
 | published WindFM | 17.9% | 15.9% | 20.7% | 18.1% |
-| A | 10.7% | 7.2% | 8.9% | 8.9% |
-| A without history | 10.9% | 7.5% | 8.9% | 9.1% |
-| B | 12.8% | 8.6% | 10.7% | 10.7% |
-| C | 12.6% | 8.4% | 10.2% | 10.4% |
+| gradient boosting (A) | 10.7% | 7.2% | 8.9% | 8.9% |
+| gradient boosting without history | 10.9% | 7.5% | 8.9% | 9.1% |
+| fine-tuned WindFM (B) | 12.8% | 8.6% | 10.7% | 10.7% |
+| small transformer (C) | 12.6% | 8.4% | 10.2% | 10.4% |
 
-**Neither transformer beats gradient boosting.** B's 24 h MAE skill against A
-is −0.202 (97.5% interval −0.342 to −0.066) and C's −0.163 (−0.226 to
-−0.112); both also lose to A at 48, 72 and 168 h and on the probabilistic
-score at every horizon. A beats the weather through the fitted power curve by
-+0.178 (95% interval +0.129 to +0.228), and the result held at Hill of Towie
-in 2025 (+0.143, +0.106 to +0.186). Without site measurements, only A's
-variant beats the library curve on a farm it was not trained on (+0.131,
-+0.091 to +0.170). The pre-specified rolling recalibration made the
+**Neither transformer beats gradient boosting.** The fine-tuned WindFM's 24 h
+MAE skill against gradient boosting is −0.202 (97.5% interval −0.342 to
+−0.066) and the small transformer's −0.163 (−0.226 to −0.112); both also lose
+to it at 48, 72 and 168 h and on the probabilistic score at every horizon. For
+the small transformer the size of the loss is partly an artefact of the start
+hours (below). Gradient boosting beats the fitted power curve by +0.178 (95% interval
++0.129 to +0.228) over the first 24 h, and the result held at Hill of Towie
+in 2025 (+0.143, +0.106 to +0.186); by forecast day its lead is a short-range
+one (below). Without site measurements, only gradient boosting's variant beats
+the library power curve on a farm it was not trained on (+0.131, +0.091 to
++0.170), but only Kelmarsh is a clean test of this: at Hill of Towie the
+library curve is fitted to that farm's own data, and at Penmanshiel it is a
+generic placeholder. The pre-specified rolling recalibration made the
 forecasts worse. Every table, the verdicts with their intervals, and what the
 results do and do not show are in [docs/study.md](docs/study.md).
 
-**Post hoc: seeds and the turbine's identity.** After the scoring, each
-design was retrained on another machine with three seeds, and A also without
-the turbine's identity ([docs/supplementary.md](docs/supplementary.md);
-descriptive, not part of the protocol). None of the 9 pairings of a B or C
-seed with an A seed met the success criterion; A without the turbine's
-identity (day-ahead MAE 9.3%) still came before B and C in every seed; and
-the frozen B's day-ahead MAE, 10.7%, was below that of each retrained B
-(10.8% to 11.0%) on the primary windows.
+**Checks added after scoring (post hoc).** None was in the plan of the
+scoring; they describe the planned results and do not replace them
+([docs/study.md](docs/study.md#checks-added-after-scoring-post-hoc)).
+
+- *Start hours.* Each turbine always started its forecasts at the same hour
+  of the day, and in training these hours told the turbines of a farm apart;
+  the test mostly used other hours. The small transformer, which is not told
+  the turbine, had learned to recognise it from the hour. Run again on the
+  2023 validation turbines with the daily test sets' start hour (00 UTC), its
+  day-ahead MAE rose from 9.08% to 9.59%, while gradient boosting's stayed
+  between 8.78% and 8.82%. If that effect carries over to 2024, which is an
+  assumption, it is about half of the small transformer's day-ahead gap to
+  gradient boosting (52% of 0.89 points on the daily 2024 set, 49% of 1.46 on
+  the primary set). Its size without the shortcut is not known: it was not
+  retrained with start hours that do not identify the turbine.
+- *Seeds and the turbine's identity.* Each method was retrained on another
+  machine with three seeds, and gradient boosting also without the turbine's
+  identity ([docs/supplementary.md](docs/supplementary.md)). Each retrained
+  transformer was paired with each retrained gradient boosting, 9 pairings per
+  transformer, and again with each one without the turbine; no pairing met the
+  success criterion. Gradient boosting without the turbine's identity
+  (day-ahead MAE 9.3%) still came before both transformers in every seed;
+  without it gradient boosting lost 18% to 33% of its day-ahead lead over them,
+  and what the transformers would gain from being given the identity was not
+  tested. The original fine-tuned WindFM's day-ahead MAE, 10.7%, was below
+  that of each retrained one (10.8% to 11.0%) on the primary windows.
+- *Late forecast days and RMSE.* Over forecast days 5 to 7 together, gradient
+  boosting's MAE was higher than the fitted power curve's by +0.49 points on
+  the primary test set (95% interval +0.12 to +0.87), but not at Hill of Towie
+  in 2025 (−0.07; −0.53 to +0.32); on those days it and the fine-tuned WindFM
+  cannot be told apart (+0.44; −0.37 to +1.16). These intervals are not
+  corrected for looking at seven days. On the RMSE, which the protocol also
+  names but the planned write-up did not report, gradient boosting lost to the
+  fitted power curve over 168 h (−0.024; −0.036 to −0.012).
+- *Whole farms.* Summed over the turbines of a farm, the errors were lower
+  and the order of the three methods the same: on the daily 2024 set the
+  farm's day-ahead MAE was 8.3% for gradient boosting, 9.0% for the small
+  transformer and 9.9% for the fine-tuned WindFM.
 <!-- check_doc_numbers: end -->
 
 ## Questions, data and methods
@@ -84,11 +122,16 @@ weather forecast, that forecast put through a power curve beat WindFM at
 every horizon. The study therefore gives its models the issued forecast. Its
 rules are in [docs/study_protocol.md](docs/study_protocol.md).
 
-- **Primary question.** Does a transformer that reads the issued forecast and
-  the turbine's measured history (the fine-tuned WindFM, B, or the small
-  transformer, C) have a lower day-ahead error than gradient boosting that
-  reads the same forecast and the turbine's recent measured power, and also
-  the turbine's identity (A)?
+- **Primary question**, in the protocol's words: "Does a transformer that
+  reads the issued forecast and the turbine's measured history (design B or C)
+  have a lower day-ahead error than gradient boosting given the same
+  information (design A)?" Design A is gradient boosting, B the fine-tuned
+  WindFM and C the small transformer. As built, they did not get the same
+  information: only gradient boosting is told which turbine it forecasts, it
+  reads three summaries of the measured history where the transformers read
+  all 240 hours, and only it reads weather from before the forecast start. In
+  training, the small transformer could also work out the turbine from the
+  hour at which its forecasts started (post hoc finding, above).
 - **Secondary questions.** Do these models beat the forecast through a power
   curve and the naive baselines? How do they compare at 48, 72 and 168 h and
   on a probabilistic score? Does the ranking hold at Hill of Towie in 2025?
@@ -166,8 +209,7 @@ the dated amendments are in the protocol.
   each, and `git show original/<identifier>` shows it.
 - **What had been scored before.** No design of the study has a recorded
   score on 2024 or 2025 from before the one scoring. The benchmark had already
-  scored published WindFM, the naive baselines and the weather through the
-  library curve on the Kelmarsh and Penmanshiel windows of 2024, and a check
+  scored published WindFM, the naive baselines and the library power curve on the Kelmarsh and Penmanshiel windows of 2024, and a check
   of the study's scorer scored those baselines on them again.
 - **Frozen configurations.** A design is frozen by committing
   `outputs/study/frozen/<design>.json`: the chosen configuration, its

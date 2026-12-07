@@ -23,16 +23,16 @@ OUT = PROJECT_ROOT / "outputs" / "study"
 NAMES = {
     "persistence": "persistence", "climatology": "climatology (mean)",
     "climatological_distribution": "climatological distribution", "blend": "blend",
-    "nwp_library": "weather → library curve", "nwp_fitted": "weather → fitted curve",
-    "A1": "A1", "A2": "A2", "A3": "A3", "A_no_history": "A without history",
-    "A_app": "A for an unseen farm (no site measurements)",
+    "nwp_library": "library power curve", "nwp_fitted": "fitted power curve",
+    "A1": "A1", "A2": "A2", "A3": "A3", "A_no_history": "gradient boosting without history",
+    "A_app": "gradient boosting, unseen farm",
     "published_windfm": "published WindFM", "B1": "B1", "B2": "B2", "B3": "B3",
-    "B_shuffled_forecast": "B with shuffled forecast", "B_app": "B for an unseen farm (no site measurements)",
+    "B_shuffled_forecast": "B with shuffled forecast", "B_app": "fine-tuned WindFM, unseen farm",
     "C1": "C1", "C2": "C2", "C3": "C3", "C_shuffled_history": "C with shuffled history",
-    "C_shuffled_forecast": "C with shuffled forecast", "C_app": "C for an unseen farm (no site measurements)",
+    "C_shuffled_forecast": "C with shuffled forecast", "C_app": "small transformer, unseen farm",
 }
 VALIDATION_METHODS = list(NAMES)
-NAMES.update({"A": "A", "B": "B", "C": "C"})
+NAMES.update({"A": "gradient boosting (A)", "B": "fine-tuned WindFM (B)", "C": "small transformer (C)"})
 HORIZONS = ["24", "48", "72", "168"]
 FARMS = ["hill_of_towie", "kelmarsh", "penmanshiel", "farm_average"]
 LEVELS = {"5%": 0, "25%": 4, "50%": 9, "75%": 14, "95%": 18}
