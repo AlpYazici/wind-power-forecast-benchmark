@@ -312,9 +312,11 @@ each change as it was made (`e52e1a7`, `60fe7f4`, `7e9efa0`, `fc5af6a`, all on
    record against its model and prediction files (MD5) before scoring, the
    score files list each record's MD5, and the records were committed together
    with the score files.
-6. **Thread count of the command.** The server command written before the run
-   (`fc5af6a`) passed `--threads 8 --cpu_jobs 3`; the models' records state 4
-   threads. The number of CPU processes run at once is not recorded.
+6. **Threads and processes of the command.** The server command written
+   before the run (`fc5af6a`) passed `--threads 8 --cpu_jobs 3`. The run was
+   started with `--threads 4 --cpu_jobs 6`: six CPU trainings at a time, four
+   threads each, beside B on the GPU. The models' records state the 4
+   threads; the number of processes run at once is not in any record.
 
 ## How to reproduce
 
@@ -322,14 +324,14 @@ From the repository root, on a machine with a CUDA GPU, with the inputs
 below in place:
 
 ```bash
-make supplementary         # python scripts/supplementary_server.py --device cuda --threads 4
+make supplementary         # python scripts/supplementary_server.py --device cuda --threads 4 --cpu_jobs 6
 make supplementary-tables  # python scripts/supplementary_server.py --steps tables
 ```
 
 `make supplementary` checks its inputs and the installed packages against
 `requirements-lock.txt` (Python 3.12; a difference is listed, not refused),
 trains the 12 models (B on the GPU one after another; A, A without turbine
-and C on the CPU, `--cpu_jobs` at a time, 3 by default), compares seed 0 with
+and C on the CPU, `--cpu_jobs` at a time), compares seed 0 with
 the frozen models, scores, and writes the tables into the results section
 below. It is resumable: after an interruption the same command skips every
 model whose record exists, and the scoring step is skipped once its files

@@ -38,7 +38,7 @@ predictions in the store under S_srv_* (data/study/processed/predictions/).
 
 Usage (from the repository root):
     python scripts/supplementary_server.py --smoke --device cuda --threads 4 --cpu_jobs 2
-    python scripts/supplementary_server.py --device cuda --threads 8 --cpu_jobs 3
+    python scripts/supplementary_server.py --device cuda --threads 4 --cpu_jobs 6
     (after an interruption: the same command again)
     python scripts/supplementary_server.py --steps tables
 """

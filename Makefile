@@ -127,10 +127,10 @@ tables:  # the tables of docs/study.md
 # --- Supplementary experiments (post hoc; docs/supplementary.md) ---
 
 # Resumable: a model whose record exists is not trained again, and existing
-# score files are not scored again. --threads 4 is what the server's model
-# records state; B needs a CUDA GPU.
+# score files are not scored again. The command is the one the server run was
+# started with; B needs a CUDA GPU.
 supplementary:  # train, compare with the frozen models, score and tabulate the 12 server models
-	$(PYTHON) scripts/supplementary_server.py --device cuda --threads 4
+	$(PYTHON) scripts/supplementary_server.py --device cuda --threads 4 --cpu_jobs 6
 
 supplementary-tables:  # the results section of docs/supplementary.md, from the stored score files
 	$(PYTHON) scripts/supplementary_server.py --steps tables
