@@ -21,12 +21,16 @@ def _text_without_comments_and_numbers() -> str:
 
 
 def test_generated_files_are_current():
-    """A generated file in git that differs from what the scripts write now is stale."""
+    """A generated file in git that differs from what the scripts write now is stale. The example week
+    is read from the stored forecasts under data/; without them its files are only required to exist."""
     expected = {**make_numbers.build(), **make_figures.build()}
+    week = make_figures.week()
+    if week is not None:
+        expected.update(week)
     stale = [name for name, text in expected.items()
              if not (GENERATED / name).exists() or (GENERATED / name).read_text() != text]
     assert stale == [], f"run python paper/make_numbers.py and paper/make_figures.py: {stale}"
-    assert sorted(p.name for p in GENERATED.iterdir()) == sorted(expected)
+    assert sorted(p.name for p in GENERATED.iterdir()) == sorted({*expected, *make_figures.WEEK_FILES})
 
 
 def test_every_number_of_the_text_has_a_macro():
@@ -107,3 +111,63 @@ def test_the_seed_table_has_every_design_with_its_frozen_value_and_three_seeds()
                 frozen = "--" if v["frozen"] is None else f"{v['frozen']:.2f}"
                 expected = [frozen, *(f"{v[f'seed{k}']:.2f}" for k in make_numbers.SEEDS), f"{v['spread']:.2f}"]
                 assert cells[start:start + 5] == expected
+
+
+def test_a_skill_in_words_and_an_interval_end_come_from_the_record():
+    s = make_numbers.skill("t", "mae", "24", "B", "A", "avg")
+    assert make_numbers.resolve("t.mae24.B-A.avg:pct", {}) == f"{100 * abs(s['skill']):.0f}\\%"
+    assert make_numbers.resolve("t.mae24.B-A.avg:lo", {}) == f"${s['ci95'][0]:+.3f}$"
+
+
+def test_a_method_that_gives_one_value_is_printed_once():
+    """Persistence's probabilistic score equals its MAE; A's does not."""
+    rows = {line.split(" & ")[0]: line for line in make_numbers.table_errors("td", ["farm_average"]).splitlines()
+            if " & " in line}
+    assert " / " not in rows["persistence"]
+    assert " / " in rows[make_numbers.NAMES["A"]]
+
+
+def test_the_tables_name_the_methods_in_words():
+    primary = make_numbers.table_primary()
+    for m in ("A", "B", "C", "nwp_fitted", "nwp_library"):
+        assert make_numbers.NAMES[m] in primary
+    timeline = make_numbers.table_timeline()
+    assert "Amendment" not in timeline and "Part 1" not in timeline and "Change 1" in timeline
+
+
+def test_the_post_hoc_checks_give_every_key_the_text_reads():
+    keys = make_numbers.posthoc_checks()
+    for key in ("sh.share.gap.zero", "sh.share.growth.primary", "ld.t.Afit.567:ci", "fl.td.farm.mae24.A",
+                "tok.mae24.avg", "ws.share.t.168", "is.ovl.no"):
+        assert key in keys
+    assert keys["tok.mae24.avg"] == "2.05\\%" and keys["tok.rmse24.avg"] == "3.56\\%"
+    assert keys["sh.share.growth.primary"] == "63\\%" and keys["sh.share.growth.zero"] == "83\\%"
+
+
+def test_a_start_hour_record_against_the_text_is_refused(monkeypatch):
+    real = make_numbers.posthoc_record
+
+    def patched(name):
+        record = real(name)
+        if name == "start_hour.json":
+            record = copy.deepcopy(record)
+            record["validation_skill_by_farm"]["skill_C1_vs_A2_mae24"]["kelmarsh"]["verdict"] = "loses"
+        return record
+
+    monkeypatch.setattr(make_numbers, "posthoc_record", patched)
+    with pytest.raises(ValueError, match="tied with A on validation"):
+        make_numbers.posthoc_checks()
+
+
+def test_the_bar_chart_lists_every_method_of_the_primary_table_lowest_first():
+    lines = make_figures.primary().splitlines()[2:]
+    values = [float(x.split(";")[2] if x.split(";")[2] != "nan" else x.split(";")[3]) for x in lines]
+    assert len(values) == len(make_numbers.run("t")["errors_pct_rated"]["mae"]["24"]) and values == sorted(values)
+
+
+def test_the_example_week_has_168_hours_where_the_data_are_present():
+    week = make_figures.week()
+    if week is None:
+        pytest.skip("the stored forecasts and hourly tables are not present")
+    rows = [line for line in week["fig_week.dat"].splitlines()[2:] if line]
+    assert [int(r.split()[0]) for r in rows] == list(range(1, 169))

@@ -16,15 +16,17 @@ FARMS, <h> a horizon of HORIZONS, <d> a lead day 1-7:
   <run>.<metric><h>.<m>.<farm>        error, % of rated power (metric mae, rmse or prob)
   <run>.<metric><h>.<x>-<y>.<farm>    skill of x against y; with :ci its 95% interval,
                                       :ci975 its 97.5% interval, :v its verdict,
-                                      :w the width of the 95% interval
+                                      :w the width of the 95% interval, :lo its lower
+                                      end, :pct the skill in words (|skill| as a per cent:
+                                      "an error 20% higher" for -0.20)
   <run>.day<d>.<kind>.<m>[.<farm>]    by lead day: mae, me (mean error, measured minus
                                       median, points of rated power), prob, band (5-95%
                                       width), le5 ... le95 (share of measured hours at or
                                       below the quantile)
   n.<run>.<farm>, blocks.<run>.<farm> windows and 14-day blocks (<farm> all: the sum)
-and the keys of special(), posthoc() and supplementary(). A skill key ending in @2 is
-written with two decimals instead of three (running text, where the intervals are wide).
-The post hoc keys read outputs/study/posthoc/; the supplementary keys and tab_seeds*.tex
+and the keys of special(), posthoc(), posthoc_checks() and supplementary(). A skill key
+ending in @2 is written with two decimals instead of three (running text, where the
+intervals are wide). The post hoc keys read outputs/study/posthoc/; the supplementary keys and tab_seeds*.tex
 read the records and score files of the post hoc supplementary models trained on the
 server (outputs/study/supplementary/server/, docs/supplementary.md) and the laptop's
 seed 0 check (outputs/study/supplementary/seed0_check.json). tests/test_paper.py fails
@@ -64,9 +66,13 @@ METHODS = {"pers": "persistence", "clim": "climatology", "cdist": "climatologica
            "Bsf": "B_shuffled_forecast", "Csh": "C_shuffled_history", "Csf": "C_shuffled_forecast"}
 NAMES = {"persistence": "persistence", "climatology": "climatology (mean)",
          "climatological_distribution": "climatological distribution", "blend": "blend",
-         "nwp_library": "forecast $\\to$ library curve", "nwp_fitted": "forecast $\\to$ fitted curve",
-         "published_windfm": "published WindFM", "A": "A", "A_no_history": "A without history", "B": "B", "C": "C",
-         "A_app": "A, unseen farm", "B_app": "B, unseen farm", "C_app": "C, unseen farm"}
+         "nwp_library": "library power curve", "nwp_fitted": "fitted power curve",
+         "published_windfm": "published WindFM", "A": "gradient boosting (A)",
+         "A_no_history": "gradient boosting without history", "B": "fine-tuned WindFM (B)",
+         "C": "small transformer (C)", "A_app": "gradient boosting, unseen farm",
+         "B_app": "fine-tuned WindFM, unseen farm", "C_app": "small transformer, unseen farm"}
+SHORT = {"A": "gradient boosting", "B": "fine-tuned WindFM", "C": "small transformer",
+         "nwp_fitted": "fitted power curve", "nwp_library": "library power curve"}
 LEVELS = {"le5": 0, "le25": 4, "le50": 9, "le75": 14, "le95": 18}
 
 
@@ -314,7 +320,19 @@ def special() -> dict[str, str]:
         "c.steps": count(c["train"]["fits"][chosen()["C"]]["steps"]),
         # Lead days 5-7 on the dense grid: B against A
         "ld.td.BA.max567": f"{max(abs(lead_day('td', d, 'mae', 'B') - lead_day('td', d, 'mae', 'A')) for d in '567'):.2f}",
+        # Part 1's issued-forecast skill in words, the recalibration pairs that gained, the curve's gap to A
+        "bm.issued.mae24.windfm-lib.avg:pct": pct(100 * abs(is_skill["nwp_library"]["mae"]["24"]["farm_average"]["skill"]),
+                                                  0),
+        "rec.lower": count(len(gains)),
+        "wx.kel.d7.abs": f"{abs(wx['kelmarsh'][6]):.2f}",
+        "gap.fit.A": f"{error('t', 'mae', '24', 'fit', 'avg') - error('t', 'mae', '24', 'A', 'avg'):.1f}",
     }
+    # Recalibration of A on day 7: the effective widening s * b per farm (s is at its cap at every farm)
+    day7 = run("tr")["recalibration"]["A"]["by_farm_and_lead_day"]
+    for f, short in (("hill_of_towie", "hot"), ("kelmarsh", "kel"), ("penmanshiel", "pen")):
+        if day7[f]["7"]["s"] != 3.0:
+            raise ValueError("the text says the spread factor was at its cap, 3.0, at every farm on day 7")
+        out[f"rec.sb.{short}.d7"] = f"{day7[f]['7']['s'] * day7[f]['7']['b']:.2f}"
     if max(by_farm["hot"]) >= 0 or min(by_farm["kel"]) <= 0:
         raise ValueError("the text says every lead day is too high at Hill of Towie and too low at Kelmarsh")
     if max(wx["kelmarsh"]) >= 0:
@@ -410,6 +428,162 @@ def posthoc() -> dict[str, str]:
                 "tl.h.scores-paper": f"{hours_between(steps['4f33dcc'], steps['fe42cf8']):.0f}",
                 "tl.min.protocol-amendment": f"{60 * hours_between(steps['dfefcc6'], steps['799590f']):.0f}",
                 "tl.min.scorer-scores": f"{60 * hours_between(steps['229a025'], steps['4f33dcc']):.0f}"})
+    return out
+
+
+LD_SETS = {"t": "test", "c": "confirmation", "td": "test_dense", "cd": "confirmation_dense"}
+LD_PAIRS = {"Afit": "A minus nwp_fitted", "AB": "A minus B"}
+
+
+def posthoc_checks() -> dict[str, str]:
+    """Keys of the post hoc checks added later under outputs/study/posthoc/: the start hour as a stand-in
+    for the turbine, lead days with intervals, farm totals, the tokenizer's round trip, the primary windows
+    within the dense grids, and how the verdicts near zero depend on the bootstrap's draw."""
+    out = {}
+    sh = posthoc_record("start_hour.json")
+    sc, dr, gap = sh["stored_corrections"], sh["direct_run_2023"], sh["share_of_gap"]
+    val = sc["validation"]["hill_of_towie"]
+    out.update({"sh.v.sd.C": f"{val['spread_sd']['C1']:.1f}", "sh.v.sd.A": f"{val['spread_sd']['A2']:.1f}",
+                "sh.v.corr.CA": signed(val["corr_C1_with_A2"], 2)})
+
+    def corr(split: str, m: str, which: str) -> float:
+        return sc[split]["hill_of_towie"]["methods"][m][f"corr_with_{which}_validation_correction"]
+
+    for split, key in (("test", "t"), ("confirmation", "c")):
+        for m, short in (("A", "A"), ("B", "B"), ("C", "C")):
+            for which, name in (("hour_owner", "owner"), ("own", "own")):
+                out[f"sh.{key}.{short}.{name}"] = signed(corr(split, m, which), 2)
+    seeds = [corr("test", f"C_seed{k}", "hour_owner") for k in SEEDS]
+    nt = [corr("test", f"A_no_turbine_seed{k}", "hour_owner") for k in SEEDS]
+    out["sh.t.Cseeds.owner"] = span(signed(min(seeds), 2), signed(max(seeds), 2))
+    out["sh.t.Ant.owner"] = span(signed(min(nt), 2), signed(max(nt), 2))
+    if min(seeds + [corr("test", "C", "hour_owner"), corr("confirmation", "C", "hour_owner")]) < 0.8 or max(
+            nt + [corr("test", "B", "hour_owner")]) > 0.3:
+        raise ValueError("the text says C's corrections follow the hour's owner and B's and A without turbine's do not")
+    dense = sc["test_dense"]["hill_of_towie"]["methods"]
+    out.update({"sh.td.sd.C": f"{dense['C']['spread_sd']:.1f}", "sh.td.sd.A": f"{dense['A']['spread_sd']:.1f}"})
+
+    cases = {"stored": "stored_validation_windows", "zero": "all_starts_00_utc", "primary": "primary_test_start_hour"}
+    a_mae = []
+    for short, case in cases.items():
+        out[f"sh.mae.{short}.C"] = pct(dr[case]["mae24"]["C"]["farm_average"], 2)
+        a_mae.append(dr[case]["mae24"]["A_median_model"]["farm_average"])
+    out.update({"sh.mae.A.min": pct(min(a_mae), 2), "sh.mae.A.max": pct(max(a_mae), 2)})
+    if not (dr["reproduction"]["C1"]["identical"] and dr["reproduction"]["A2"]["identical"]):
+        raise ValueError("the text says the direct run reproduced the stored validation forecasts")
+    kel = dr["kelmarsh_every_training_hour"]
+    dec, own = kel["decomposition"], kel["mae24_at_own_training_hour_and_at_others"]
+    for m, short in (("correction_C", "C"), ("correction_A_median_model", "A")):
+        out[f"sh.kel.hoursd.{short}"] = f"{dec[m]['sd_of_hour_means']:.2f}"
+        out[f"sh.kel.turbsd.{short}"] = f"{dec[m]['sd_of_turbine_means']:.2f}"
+    out.update({"sh.kel.own.C": pct(own["C"]["own"], 2), "sh.kel.others.C": pct(own["C"]["others"], 2),
+                "sh.kel.own.A": pct(own["A_median_model"]["own"], 2)})
+    if pct(own["A_median_model"]["own"], 2) != pct(own["A_median_model"]["others"], 2):
+        raise ValueError("the text says A's MAE at Kelmarsh was the same at its own training hour and at the others")
+    vs = sh["validation_skill_by_farm"]["skill_C1_vs_A2_mae24"]
+    for f, short in (("hill_of_towie", "hot"), ("kelmarsh", "kel"), ("penmanshiel", "pen")):
+        out[f"sh.v.{short}"] = signed(vs[f]["skill"])
+        out[f"sh.v.{short}:ci"] = interval(vs[f]["ci95"])
+    if [vs[f]["verdict"] for f in ("hill_of_towie", "kelmarsh", "penmanshiel")] != ["tie", "tie", "loses"]:
+        raise ValueError("the text says C tied with A on validation at Hill of Towie and Kelmarsh and lost at Penmanshiel")
+    stored, zero, prim = gap["stored_gaps"], gap["cases"]["all_starts_00_utc"], gap["cases"]["primary_test_start_hour"]
+    out.update({"sh.effect.zero": f"{zero['hour_effect']:.2f}", "sh.effect.primary": f"{prim['hour_effect']:.2f}",
+                "sh.share.gap.zero": pct(100 * zero["share_of_test_gap"], 0),
+                "sh.share.gap.primary": pct(100 * prim["share_of_test_gap"], 0),
+                "sh.share.growth.zero": pct(100 * zero["share_of_growth_from_validation"], 0),
+                "sh.share.growth.primary": pct(100 * prim["share_of_growth_from_validation"], 0),
+                "sh.gap.v": f"{stored['validation']['gap']:.2f}", "sh.gap.t": f"{stored['test']['gap']:.2f}",
+                "sh.gap.td": f"{stored['test_dense']['gap']:.2f}"})
+    if not all(0.4 <= c["share_of_test_gap"] <= 0.6 for c in (zero, prim)):
+        raise ValueError("the text says the hour effect is about half of C's test gap")
+    for key in ("td", "cd"):
+        sk = [supp_run(key)["skill"][f"{seed_model('C', i)} vs {seed_model('A_nt', j)}"]["mae"]["24"]["farm_average"]
+              for i in SEEDS for j in SEEDS]
+        if any(s["verdict"] != "loses" for s in sk):
+            raise ValueError("the text says every retrained C loses to every A without turbine on the dense sets")
+        out[f"sh.Cnt.{key}"] = span(signed(min(s["skill"] for s in sk)), signed(max(s["skill"] for s in sk)))
+
+    # Lead days with intervals (outputs/study/posthoc/lead_day.json)
+    ld = posthoc_record("lead_day.json")["sets"]
+    for key, split in LD_SETS.items():
+        for pair, name in LD_PAIRS.items():
+            for day in DAYS + ["5-7"]:
+                x = ld[split]["differences"][day][name]
+                name_day = "567" if day == "5-7" else day
+                out[f"ld.{key}.{pair}.{name_day}"] = signed(x["difference"], 2)
+                out[f"ld.{key}.{pair}.{name_day}:ci"] = interval(x["ci95"], 2)
+    if [ld[s]["differences"]["5-7"]["A minus nwp_fitted"]["interval"] for s in LD_SETS.values()] != [
+            "above 0", "contains 0", "above 0", "contains 0"]:
+        raise ValueError("the text says A's days 5-7 error is above the curve's in 2024 but not in 2025")
+    if any(ld[s]["differences"]["5-7"]["A minus B"]["interval"] != "contains 0" for s in LD_SETS.values()):
+        raise ValueError("the text says B and A cannot be told apart on days 5-7 on any set")
+
+    # Farm totals on the dense grids (outputs/study/posthoc/farm_level.json)
+    fl = posthoc_record("farm_level.json")["sets"]
+    for key, split in (("td", "test_dense"), ("cd", "confirmation_dense")):
+        r = fl[split]["rules"]["complete"]
+        out[f"fl.{key}.used"] = count(sum(c["start_times_used"] for c in r["counts"].values()))
+        out[f"fl.{key}.all"] = count(sum(c["start_times_in_split"] for c in r["counts"].values()))
+        for m, short in (("A", "A"), ("B", "B"), ("C", "C"), ("nwp_fitted", "fit")):
+            out[f"fl.{key}.farm.mae24.{short}"] = pct(r["farm_level"]["mae"]["24"][m]["farm_average"])
+        for level, name in (("farm", "farm_level"), ("turb", "turbine_level_same_windows")):
+            for h in ("24", "168"):
+                s = r[name]["skill"]["A vs nwp_fitted"][h]["farm_average"]
+                out[f"fl.{key}.{level}.Afit.{h}"] = signed(s["skill"])
+                out[f"fl.{key}.{level}.Afit.{h}:ci"] = interval(s["ci95"])
+        for rule in ("complete", "present"):
+            for level in ("farm_level", "turbine_level_same_windows"):
+                e = fl[split]["rules"][rule][level]["mae"]["24"]
+                if not e["A"]["farm_average"] < e["C"]["farm_average"] < e["B"]["farm_average"]:
+                    raise ValueError("the text says the order A, C, B holds for farm totals under both rules")
+            fe, te = (fl[split]["rules"][rule][lv]["mae"] for lv in ("farm_level", "turbine_level_same_windows"))
+            if any(fe[h][m]["farm_average"] >= te[h][m]["farm_average"] for h in HORIZONS for m in fe[h]):
+                raise ValueError("the text says the farm's errors were lower than the turbines'")
+    if fl["test_dense"]["rules"]["complete"]["farm_level"]["skill"]["A vs nwp_fitted"]["168"]["farm_average"][
+            "verdict"] != "tie":
+        raise ValueError("the text says A tied with the curve over 168 h for the farm totals")
+
+    # The tokenizer's round trip (outputs/study/posthoc/tokenizer.json)
+    tok = posthoc_record("tokenizer.json")
+    rt = tok["round_trip"]["tokens"]["forecast_hours_1_24"]
+    out.update({"tok.n": count(sum(tok["windows"]["by_farm"].values())), "tok.mae24.avg": pct(rt["mae"]["farm_average"], 2),
+                "tok.rmse24.avg": pct(rt["rmse"]["farm_average"], 2)})
+
+    # The primary windows within the dense grids, and the curve's loss (outputs/study/posthoc/window_sets.json)
+    ws = posthoc_record("window_sets.json")
+    ovl = ws["primary_in_dense"]["test"]
+    if any(ovl[f]["also_dense_same_run"] != ovl[f]["primary_windows"] for f in ("kelmarsh", "penmanshiel")):
+        raise ValueError("the text says every Kelmarsh and Penmanshiel primary window is a dense window with the same run")
+    out.update({"ws.ovl.kp": count(ovl["kelmarsh"]["primary_windows"] + ovl["penmanshiel"]["primary_windows"]),
+                "ws.ovl.hot.t": count(ovl["hill_of_towie"]["also_dense_same_run"]),
+                "ws.share.t.168": pct(100 * ws["validation_against_test_stored"]["curve_rise_as_share_of_A_rise"]["test"]["168"],
+                                      0),
+                "ws.rise.fit.t.168": f"{ws['validation_against_test_stored']['rise_from_validation']['nwp_fitted']['test']['168']:.1f}",
+                "ws.rise.A.t.168": f"{ws['validation_against_test_stored']['rise_from_validation']['A']['test']['168']:.1f}"})
+    same = ws["fitted_curve_same_windows"]["test"]["mae"]
+    out.update({"ws.curve.t.analysis.168": pct(same["analysis"]["168"]["farm_average"]),
+                "ws.curve.t.issued.168": pct(same["issued_run"]["168"]["farm_average"])})
+
+    # Verdicts near zero and the two intervals of C against A (outputs/study/posthoc/interval_seeds.json)
+    iv = posthoc_record("interval_seeds.json")
+
+    def verdict(run_file: str, pair: str, horizon: int) -> dict:
+        (v,) = [v for v in iv["verdicts"] if v["run"] == run_file and v["pair"] == pair and v["horizon_h"] == horizon
+                and v["farm"] == "farm_average" and v["score"] == "mae"]
+        return v
+
+    anh, bc = verdict("scores_test.json", "A vs A_no_history", 72), verdict("scores_test.json", "B vs C", 48)
+    if anh["resamples_200000"]["verdict"] != "tie" or bc["resamples_200000"]["verdict"] != "loses":
+        raise ValueError("the text says A against A without history at 72 h is a tie with 200,000 resamples "
+                         "and B against C at 48 h still loses")
+    no = iv["non_overlap"]
+    if no["seed_0_overlap"] or not no["resamples_200000_overlap"]:
+        raise ValueError("the text says the stored intervals do not overlap and those of 200,000 resamples do")
+    out.update({"is.listed": count(iv["verdicts_listed"]), "is.near": count(iv["verdicts_near_zero"]),
+                "is.nearvalue": f"{iv['near']:.3f}", "is.Anh72.same": count(anh["other_seeds"]["same_verdict"]),
+                "is.BC48.same": count(bc["other_seeds"]["same_verdict"]),
+                "is.ovl.no": count(no["other_seeds_without_overlap"]),
+                "is.gap": f"{skill('td', 'mae', '24', 'C', 'A', 'avg')['ci95'][0] - skill('t', 'mae', '24', 'C', 'A', 'avg')['ci95'][1]:.3f}"})
     return out
 
 
@@ -516,7 +690,9 @@ def supplementary() -> dict[str, str]:
     if not all(s[m][h]["farm_average"][v] == "loses" for s in sk["c"] for m in ("mae", "prob") for h in HORIZONS
                for v in ("verdict", "verdict_975")):
         raise ValueError("the text says A without turbine loses at every horizon in 2025")
-    out.update({"s.nt.t.skill": span(signed(min(s["skill"] for s in m24), 2), signed(max(s["skill"] for s in m24), 2)),
+    out.update({"s.nt.t.pct": span(pct(100 * abs(max(s["skill"] for s in m24)), 0),
+                                   pct(100 * abs(min(s["skill"] for s in m24)), 0)),
+                "s.nt.t.skill": span(signed(min(s["skill"] for s in m24), 2), signed(max(s["skill"] for s in m24), 2)),
                 "s.nt.t.ub": span(signed(min(s["ci975"][1] for s in m24)), signed(max(s["ci975"][1] for s in m24)))})
 
     # Seed 0 on the server against the frozen models (trained on the laptop), and the laptop's own rerun
@@ -569,6 +745,10 @@ def resolve_skill(key: str, digits: int) -> str:
             return s["verdict"]
         if part == "w":
             return f"{s['ci95'][1] - s['ci95'][0]:.{digits}f}"
+        if part == "lo":
+            return signed(s["ci95"][0], digits)
+        if part == "pct":
+            return pct(100 * abs(s["skill"]), 0)
     if m := re.fullmatch(r"(\w+)\.(mae|rmse|prob)(\d+)\.(\w+)\.(\w+)", base):
         if part == "":
             return pct(error(m[1], m[2], m[3], m[4], m[5]))
@@ -582,7 +762,7 @@ def keys_used(text: str) -> list[str]:
 
 
 def numbers_tex(text: str) -> str:
-    specials = {**special(), **posthoc(), **supplementary()}
+    specials = {**special(), **posthoc(), **posthoc_checks(), **supplementary()}
     lines = [HEADER,
              "\\newcommand{\\R}[1]{\\ifcsname R@#1\\endcsname\\csname R@#1\\endcsname\\else"
              "\\PackageError{numbers}{No number for key #1 in generated/numbers.tex}"
@@ -633,7 +813,7 @@ def table_windows() -> str:
         rows.append([FARM_NAMES[f]] + [count(counts[f][s][k]) if s in counts[f] else "--" for s, k in splits])
     rows.append("\\midrule")
     rows.append(["All"] + [count(sum(counts[f][s][k] for f in counts if s in counts[f])) for s, k in splits])
-    head = ["Farm", "Train", "Validation", "Test", "Confirmation", "Dense test", "Dense conf."]
+    head = ["Farm", "Train", "Validation", "Primary test", "Second year", "Daily 2024", "Daily 2025"]
     return tabular("lrrrrrr", head, rows)
 
 
@@ -688,8 +868,8 @@ def table_criterion() -> str:
 
 
 def table_runs() -> str:
-    names = {"v": "2023 validation", "t": "2024 primary", "c": "2025", "td": "2024 dense",
-             "cd": "2025 dense"}
+    names = {"v": "2023 validation", "t": "2024 primary", "c": "2025 second year", "td": "2024 daily",
+             "cd": "2025 daily"}
     rows = []
     for key in ("v", "t", "c", "td", "cd", "tr", "cr", "tdr", "cdr"):
         if key in ("t", "tr"):
@@ -697,7 +877,7 @@ def table_runs() -> str:
         r = run(key)
         cells = [skill_cell(skill(key, "mae", "24", x, y, "avg"), verdict=False) for x, y in
                  (("B", "A"), ("C", "A"), ("A", "fit"))]
-        label = names[key] if key in names else names[key[:-1]] + ", recal."
+        label = names[key] if key in names else names[key[:-1]] + ", recalibrated"
         rows.append([label, count(sum(r["n_windows"].values()))] + cells)
     return tabular("lrlll", ["Windows", "$n$", "B against A", "C against A", "A against fitted curve"], rows)
 
@@ -721,16 +901,22 @@ def table_unseen_skill() -> str:
         for x in ("A_app", "B_app", "C_app"):
             s = r["skill"][f"{x} vs nwp_library"]["mae"]["24"]
             per_farm = [f"{signed(s[f]['skill'])} {s[f]['verdict']}" for f in ("hill_of_towie", "kelmarsh", "penmanshiel")]
-            rows.append([{"at": "primary", "atd": "dense"}[key], NAMES[x]] + per_farm
+            rows.append([{"at": "primary", "atd": "daily"}[key], NAMES[x]] + per_farm
                         + [skill_cell(s["farm_average"], verdict=False)])
     return tabular("llllll", ["Windows", "Variant", "Hill of Towie", "Kelmarsh", "Penmanshiel", "Farm average"],
                    rows)
 
 
 def table_errors(run_key: str, farms: list[str]) -> str:
-    """MAE / probabilistic score per method, farm and horizon."""
+    """MAE / probabilistic score per method, farm and horizon; one number for a method that gives one value
+    (its probabilistic score equals its MAE)."""
     r = run(run_key)
     e = r["errors_pct_rated"]
+
+    def cell(m: str, h: str, f: str) -> str:
+        mae, prob = e["mae"][h][m][f], e["prob"][h][m][f]
+        return num(mae) if abs(prob - mae) < 1e-9 else f"{num(mae)} / {num(prob)}"
+
     rows = []
     for i, group in enumerate(grouped(list(e["mae"]["24"]))):
         if i:
@@ -738,7 +924,7 @@ def table_errors(run_key: str, farms: list[str]) -> str:
         for m in group:
             for f in farms:
                 label = [NAMES[m] if f == farms[0] else "", FARM_NAMES[f]] if len(farms) > 1 else [NAMES[m]]
-                rows.append(label + [f"{num(e['mae'][h][m][f])} / {num(e['prob'][h][m][f])}" for h in HORIZONS])
+                rows.append(label + [cell(m, h, f) for h in HORIZONS])
     head = (["Method", "Farm"] if len(farms) > 1 else ["Method"]) + [f"{h} h" for h in HORIZONS]
     return tabular("l" * (len(head) - 4) + "rrrr", head, rows)
 
@@ -760,6 +946,13 @@ def table_validation() -> str:
     return tabular("lrrrr", ["Method", "MAE 24 h", "MAE 168 h", "Prob.\\ 24 h", "Prob.\\ 168 h"], rows)
 
 
+def plain_step(step: str) -> str:
+    """A step of timeline.json in the paper's words: the protocol's amendments are its changes 1-7, and
+    Part 1 is the earlier benchmark."""
+    step = re.sub(r"\bAmendment (\d)", r"Change \1", step)
+    return step.replace("Part 1 scores", "The earlier benchmark scores")
+
+
 def table_timeline() -> str:
     """The dated steps of outputs/study/posthoc/timeline.json: author date as git records it, commit, step."""
     rows, last_day = [], None
@@ -767,7 +960,7 @@ def table_timeline() -> str:
         t = datetime.fromisoformat(s["author_date"])
         day = f"{t.day} Dec" if t.day != last_day else ""
         last_day = t.day
-        rows.append([day, f"{t:%H:%M}", f"\\texttt{{{s['commit']}}}", s["step"]])
+        rows.append([day, f"{t:%H:%M}", f"\\texttt{{{s['commit']}}}", plain_step(s["step"])])
     return tabular("llll", ["Day", "Time", "Commit", "Step"], rows).replace(
         "\\begin{tabular}{llll}", "\\begin{tabular}{@{}lll>{\\raggedright\\arraybackslash}p{0.62\\textwidth}@{}}")
 
@@ -788,7 +981,7 @@ def table_origin_hour() -> str:
     return tabular("llrrrrr", ["Year", "Origin (UTC)", "$n$", "A", "B", "C", "fitted curve"], rows)
 
 
-SUPP_NAMES = {"t": "2024 primary", "c": "2025", "td": "2024 dense", "cd": "2025 dense"}
+SUPP_NAMES = {"t": "2024 primary", "c": "2025 second year", "td": "2024 daily", "cd": "2025 daily"}
 
 
 def supp_windows(key: str) -> str:
@@ -803,10 +996,10 @@ def table_seeds() -> str:
     """Post hoc: farm-averaged MAE at 24 and 168 h of each design's frozen model and of its seeds on the
     server, primary and 2025 windows."""
     cols = ["Frozen", *(f"Seed {k}" if k == SEEDS[0] else str(k) for k in SEEDS), "Spread"]
-    sets = [("t", "Primary test, 2024"), ("c", "Hill of Towie, 2025")]
+    sets = [("t", "Primary test, 2024"), ("c", "Second year, 2025")]
     n = len(cols)
     head = (" & " + " & ".join(f"\\multicolumn{{{n}}}{{c}}{{{name} ({supp_windows(k)} windows)}}" for k, name in sets)
-            + f" \\\\\n\\cmidrule(lr){{2-{n + 1}}}\\cmidrule(l){{{n + 2}-{2 * n + 1}}}\nDesign & " + " & ".join(cols * 2))
+            + f" \\\\\n\\cmidrule(lr){{2-{n + 1}}}\\cmidrule(l){{{n + 2}-{2 * n + 1}}}\nMethod & " + " & ".join(cols * 2))
     rows = []
     for metric, label in (("mae_24", "MAE, hours 1--24"), ("mae_168", "MAE, hours 1--168")):
         if rows:
@@ -825,7 +1018,7 @@ def table_seeds() -> str:
 def table_seed_errors(keys: list[str]) -> str:
     """Post hoc: farm-averaged MAE / probabilistic score by horizon of the frozen models, the fitted curve
     and every server model, on the supplementary score files' windows."""
-    frozen = {"A": "frozen A", "B": "frozen B", "C": "frozen C", "nwp_fitted": NAMES["nwp_fitted"]}
+    frozen = {"A": "A, original", "B": "B, original", "C": "C, original", "nwp_fitted": NAMES["nwp_fitted"]}
     rows = []
     for key in keys:
         r = supp_run(key)
@@ -856,7 +1049,7 @@ def table_seed_pairs() -> str:
                 rows.append([SUPP_NAMES[key], d, SEED_GROUPS[ref], frozen,
                              f"{signed(min(s['skill'] for s in firsts))} to {signed(max(s['skill'] for s in firsts))}",
                              signed(max(s["ci975"][1] for s in firsts)), f"{v['n_pairings_met']} of {len(v['pairings'])}"])
-    head = ["Windows", "Design", "Against", "Frozen designs", "Seed pairings", "Upper end", "Meeting"]
+    head = ["Windows", "Method", "Against", "Original models", "Seed pairings", "Upper end", "Meeting"]
     return tabular("@{}lllllrr@{}", head, rows)
 
 
@@ -898,12 +1091,126 @@ def table_seed_hardware() -> str:
             skills = ([skill_cell(supp_run(k)["skill"][f"{seed_model(d, 0)} vs {d}"]["mae"]["24"]["farm_average"],
                                   "ci975", False) for k in ("t", "c")] if scored else ["--", "--"])
             rows.append([d, same, largest, preds, *skills])
-    head = ["Design", "Identical", "Weights", "Predictions", "2024 primary", "2025"]
+    head = ["Method", "Identical", "Weights", "Predictions", "2024 primary", "2025 second year"]
     return tabular("@{}llllll@{}", head, rows)
+
+
+def table_start_hour() -> str:
+    """Post hoc: the frozen C and A's median model on the 2023 validation turbines with three sets of start
+    hours (outputs/study/posthoc/start_hour.json)."""
+    dr = posthoc_record("start_hour.json")["direct_run_2023"]
+    cases = [("stored_validation_windows", "as in training (the validation windows)"),
+             ("all_starts_00_utc", "all at 00 UTC (as the daily test sets)"),
+             ("primary_test_start_hour", "each turbine's primary-test hour")]
+    rows = []
+    for case, label in cases:
+        x = dr[case]
+        e = {m: x["mae24"][m]["farm_average"] for m in ("C", "A_median_model", "nwp_fitted")}
+        s = x["skill_C_vs_A_median_model"]["farm_average"]
+        rows.append([label, count(sum(x["windows"].values())), num(e["C"], 2), num(e["A_median_model"], 2),
+                     num(e["nwp_fitted"], 2), f"{x['gap_C_minus_A_median_model_points']:.2f}",
+                     f"{signed(s['skill'])} {bracket(s['ci95'])}"])
+    head = ["Start hours", "$n$", "C", "A", "Fitted curve", "Gap", "Skill of C against A"]
+    return tabular("@{}lrrrrrl@{}", head, rows)
+
+
+def table_turbines() -> str:
+    """Post hoc: the primary test set by turbine (outputs/study/posthoc/start_hour.json)."""
+    rows, last = [], None
+    for x in posthoc_record("start_hour.json")["primary_test_by_turbine"]:
+        if last is not None and x["farm"] != last:
+            rows.append("\\midrule")
+        owner = x["owner_of_test_hour"] or "--"
+        rows.append([FARM_NAMES[x["farm"]] if x["farm"] != last else "", x["turbine"],
+                     f"{x['test_start_hour']:02d} ({x['training_start_hour']:02d})", owner, count(x["windows"]),
+                     *(num(x[f"mae24_{m}"]) for m in ("A", "B", "C", "nwp_fitted")),
+                     signed(x["correction_C"], 1),
+                     "--" if x["validation_correction_C1_own"] is None else signed(x["validation_correction_C1_own"], 1),
+                     "--" if x["validation_correction_C1_owner"] is None else signed(x["validation_correction_C1_owner"], 1)])
+        last = x["farm"]
+    head = ["Farm", "Turbine", "Hour", "Owner", "$n$", "A", "B", "C", "Curve", "C's corr.", "Own (val.)",
+            "Owner's (val.)"]
+    return tabular("@{}llllrrrrrrrr@{}", head, rows)
+
+
+def table_lead_day() -> str:
+    """Post hoc: differences of MAE by lead day with 95% intervals (outputs/study/posthoc/lead_day.json)."""
+    ld = posthoc_record("lead_day.json")["sets"]
+    rows = []
+    for pair, label in (("A minus nwp_fitted", "A minus fitted power curve"), ("A minus B", "A minus B")):
+        if rows:
+            rows.append("\\addlinespace")
+        rows.append(panel(5, label))
+        for day in DAYS + ["5-7"]:
+            cells = []
+            for split in LD_SETS.values():
+                x = ld[split]["differences"][day][pair]
+                cells.append(f"{signed(x['difference'], 2)} {bracket(x['ci95'], 2)}")
+            rows.append([f"{day.replace('-', '--')}"] + cells)
+    head = ["Day", "2024 primary", "2025 second year", "2024 daily", "2025 daily"]
+    return tabular("@{}lllll@{}", head, rows)
+
+
+def table_rmse() -> str:
+    """Post hoc: RMSE and RMSE skill as the stored score files hold them (outputs/study/posthoc/rmse.json)."""
+    rm = posthoc_record("rmse.json")["runs"]
+    sets = [("validation", "2023 validation"), ("test", "2024 primary"), ("confirmation", "2025 second year"),
+            ("test_dense", "2024 daily"), ("confirmation_dense", "2025 daily")]
+    chosen_names = {"A": chosen()["A"], "B": chosen()["B"], "C": chosen()["C"]}
+    rows = []
+    for split, label in sets:
+        r = rm[split]
+        if rows:
+            rows.append("\\addlinespace")
+        n = count(sum(r["n_windows"].values()))
+        rows.append(panel(3, f"{label} ({n} windows)"))
+        for m, name in (("A", "A"), ("B", "B"), ("C", "C"), ("nwp_fitted", "fitted power curve")):
+            key = chosen_names.get(m, m) if split == "validation" else m
+            rows.append([f"RMSE, {name}"] + [num(r["rmse"][key][h]["farm_average"]) for h in ("24", "168")])
+        for pair, name in (("A vs nwp_fitted", "A against fitted curve"), ("B vs A", "B against A"),
+                           ("C vs A", "C against A")):
+            s = r["skills"][pair]["rmse"]
+            rows.append([f"skill, {name}"] + [skill_cell(s[h]["farm_average"]) for h in ("24", "168")])
+    return tabular("@{}lll@{}", ["", "Hours 1--24", "Hours 1--168"], rows)
+
+
+def table_farm_level() -> str:
+    """Post hoc: errors of the farm's total power on the dense grids, start times at which every turbine
+    has a window (outputs/study/posthoc/farm_level.json)."""
+    fl = posthoc_record("farm_level.json")["sets"]
+    sets = ["test_dense", "confirmation_dense"]
+    rules = {s: fl[s]["rules"]["complete"] for s in sets}
+    rows = []
+    for h in ("24", "168"):
+        if rows:
+            rows.append("\\addlinespace")
+        rows.append(panel(5, f"MAE, hours 1--{h}"))
+        for m in ("A", "B", "C", "nwp_fitted", "nwp_library"):
+            rows.append([NAMES[m]] + [num(rules[s][lv]["mae"][h][m]["farm_average"]) for s in sets
+                                      for lv in ("turbine_level_same_windows", "farm_level")])
+    for h in ("24", "168"):
+        rows.append("\\addlinespace")
+        rows.append(panel(5, f"Skill, hours 1--{h}"))
+        for pair, name in (("A vs nwp_fitted", "A against fitted curve"), ("B vs A", "B against A"),
+                           ("C vs A", "C against A")):
+            cells = []
+            for s in sets:
+                cells.append(signed(rules[s]["turbine_level_same_windows"]["skill"][pair][h]["farm_average"]["skill"]))
+                x = rules[s]["farm_level"]["skill"][pair][h]["farm_average"]
+                cells.append(f"{signed(x['skill'])} {bracket(x['ci95'])}")
+            rows.append([name] + cells)
+    head = ("& \\multicolumn{2}{c}{2024 daily} & \\multicolumn{2}{c}{2025 daily} \\\\\n"
+            "\\cmidrule(lr){2-3}\\cmidrule(l){4-5}\n & Turbine & Farm & Turbine & Farm")
+    return tabular("@{}lrlrl@{}", [head], rows)
 
 
 def tables() -> dict[str, str]:
     return {
+        "tab_starthour.tex": table_start_hour(),
+        "tab_turbines.tex": table_turbines(),
+        "tab_leadday.tex": table_lead_day(),
+        "tab_rmse.tex": table_rmse(),
+        "tab_farmlevel.tex": table_farm_level(),
         "tab_seeds.tex": table_seeds(),
         "tab_seeds_errors.tex": table_seed_errors(["t", "c"]),
         "tab_seeds_dense.tex": table_seed_errors(["td", "cd"]),

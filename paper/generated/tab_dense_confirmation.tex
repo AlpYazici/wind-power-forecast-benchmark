@@ -3,19 +3,19 @@
 \toprule
 Method & 24 h & 48 h & 72 h & 168 h \\
 \midrule
-persistence & 19.1 / 19.1 & 22.7 / 22.7 & 24.5 / 24.5 & 27.1 / 27.1 \\
-climatology (mean) & 23.1 / 23.1 & 23.0 / 23.0 & 23.0 / 23.0 & 22.9 / 22.9 \\
+persistence & 19.1 & 22.7 & 24.5 & 27.1 \\
+climatology (mean) & 23.1 & 23.0 & 23.0 & 22.9 \\
 climatological distribution & 21.3 / 15.7 & 21.3 / 15.7 & 21.3 / 15.6 & 21.1 / 15.5 \\
-blend & 18.5 / 18.5 & 20.4 / 20.4 & 21.2 / 21.2 & 22.1 / 22.1 \\
+blend & 18.5 & 20.4 & 21.2 & 22.1 \\
 \midrule
-forecast $\to$ library curve & 12.1 / 12.1 & 12.7 / 12.7 & 13.3 / 13.3 & 16.7 / 16.7 \\
-forecast $\to$ fitted curve & 12.3 / 12.3 & 12.8 / 12.8 & 13.5 / 13.5 & 16.7 / 16.7 \\
+library power curve & 12.1 & 12.7 & 13.3 & 16.7 \\
+fitted power curve & 12.3 & 12.8 & 13.5 & 16.7 \\
 \midrule
-A & 10.2 / 7.7 & 11.0 / 8.3 & 11.8 / 8.9 & 15.8 / 12.3 \\
-A without history & 10.3 / 7.8 & 11.0 / 8.4 & 11.8 / 8.9 & 15.8 / 12.3 \\
-B & 12.7 / 9.8 & 13.5 / 10.4 & 14.1 / 10.9 & 17.0 / 13.6 \\
-C & 12.0 / 9.1 & 12.7 / 9.7 & 13.4 / 10.3 & 17.1 / 13.6 \\
+gradient boosting (A) & 10.2 / 7.7 & 11.0 / 8.3 & 11.8 / 8.9 & 15.8 / 12.3 \\
+gradient boosting without history & 10.3 / 7.8 & 11.0 / 8.4 & 11.8 / 8.9 & 15.8 / 12.3 \\
+fine-tuned WindFM (B) & 12.7 / 9.8 & 13.5 / 10.4 & 14.1 / 10.9 & 17.0 / 13.6 \\
+small transformer (C) & 12.0 / 9.1 & 12.7 / 9.7 & 13.4 / 10.3 & 17.1 / 13.6 \\
 \midrule
-A, unseen farm & 12.0 / 9.3 & 12.5 / 9.8 & 13.1 / 10.3 & 16.3 / 13.2 \\
+gradient boosting, unseen farm & 12.0 / 9.3 & 12.5 / 9.8 & 13.1 / 10.3 & 16.3 / 13.2 \\
 \bottomrule
 \end{tabular}
