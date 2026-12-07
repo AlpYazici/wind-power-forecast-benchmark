@@ -1,5 +1,6 @@
-# The commands of README.md (Reproduce the benchmark, Reproduce the study) and
-# of docs/benchmark.md and docs/data.md (Reproduce), one target each, run from
+# The commands of README.md (Reproduce the benchmark, Reproduce the study), of
+# docs/benchmark.md and docs/data.md (Reproduce) and of docs/supplementary.md
+# (How to reproduce), one target each, run from
 # the repository root. `make -n <target>` prints a target's commands without
 # running them. Freezing a design means committing its frozen file, so the
 # study's steps are run one target at a time, not as one group.
@@ -19,6 +20,7 @@ FROZEN := outputs/study/frozen/A.json outputs/study/frozen/B.json outputs/study/
 	b-check-sampler b-train b-validate b-unseen-farm b-freeze b-predict \
 	c-train c-validate c-unseen-farm c-freeze c-predict \
 	validation-scores scorer-check score tables check test paper \
+	supplementary supplementary-tables \
 	benchmark benchmark-hourly-tables benchmark-hill-of-towie benchmark-seed1 \
 	benchmark-kelmarsh benchmark-penmanshiel benchmark-pooled benchmark-farm-data
 
@@ -121,6 +123,17 @@ score:
 
 tables:  # the tables of docs/study.md
 	$(PYTHON) scripts/study_tables.py
+
+# --- Supplementary experiments (post hoc; docs/supplementary.md) ---
+
+# Resumable: a model whose record exists is not trained again, and existing
+# score files are not scored again. --threads 4 is what the server's model
+# records state; B needs a CUDA GPU.
+supplementary:  # train, compare with the frozen models, score and tabulate the 12 server models
+	$(PYTHON) scripts/supplementary_server.py --device cuda --threads 4
+
+supplementary-tables:  # the results section of docs/supplementary.md, from the stored score files
+	$(PYTHON) scripts/supplementary_server.py --steps tables
 
 # --- Checks ---
 
