@@ -806,3 +806,19 @@ any of them was trained), the deviations from it and every result are in
 [supplementary.md](supplementary.md); the records are under
 `outputs/study/supplementary/`. They are post hoc and outside this protocol:
 they do not replace the frozen designs, the one scoring or its verdicts.
+
+### 7 December 2026: commit identifiers after the history was rewritten for publication
+
+Made after the one scoring. It changes no rule, design, prediction or score
+of this protocol.
+
+The repository's history was rewritten once before publication: a third-party
+PDF was taken out of every commit, the five commits of the web application
+made on 12 March 2026 were combined into one, and the author's e-mail address
+was made the same in every commit. Apart from the absence of that PDF, no
+commit from 4 December 2026 on changed in content, message or date, but every
+commit's identifier changed. The identifiers in this file, in the other
+documents and in the result records are the original ones.
+[commit_map.md](commit_map.md) lists the published identifier of each, and a
+tag `original/<identifier>` marks every commit that a document or a record
+names: `git show original/dfefcc6` shows the commit this file calls `dfefcc6`.
