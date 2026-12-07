@@ -1238,6 +1238,40 @@ other than those listed.
   `sampler_check.json`, a `model_<name>.json` record per model, prediction
   run and sampled point forecast, `tables.md` and the logs.
 
+### How to run round 2
+
+Written after the plan above, with the code. From the repository root, on
+the machine of round 1, after round 1 (its models, records and predictions
+in place):
+
+```bash
+make supplementary2         # python scripts/supplementary_server.py --set server2 --device cuda --threads 4 --cpu_jobs 8
+make supplementary2-tables  # python scripts/supplementary_server.py --set server2 --steps tables
+```
+
+The first checks every input and stops with the full list of what is
+missing; builds the random-hour index; runs the 21 trainings, the 12
+prediction runs of round 1's models, the sampler check and the 6 sampling
+runs (B, the check and the sampling one after another on the GPU, A and C
+on the CPU alongside, 8 processes of 4 threads); scores; and writes the
+tables below. It is resumable: after an interruption the same command skips
+every job whose records exist and runs the others from the start. The
+second rewrites only the round 2 results from the stored files; round 1's
+results section is left as it is. `python scripts/supplementary_server.py
+--set server2 --smoke --device cuda --threads 4 --cpu_jobs 2` runs the whole
+chain on tiny models and a handful of windows (set `smoke2`, which first
+trains round 1's smoke models).
+
+**Inputs** beyond round 1's: the 2023 validation predictions of `A2`, `B2`,
+`C1`, `nwp_fitted` and `published_windfm`, and `published_windfm`'s `test`
+and `confirmation` predictions (`data/study/processed/predictions/<method>/<split>.parquet`
+and `.json`), and `models/study/B/B2.pt`.
+
+**Details not fixed by the plan.** The random-hour index leaves the `aeroup`
+column empty (no design reads it). The sampler check reads the histories
+from the study's hourly tables, as the sampling runs do. In the smoke run the
+sampler check passes with all but one of its three windows.
+
 ### Results of round 2
 
 <!-- results of round 2: begin (written by scripts/supplementary_r2_tables.py --write) -->

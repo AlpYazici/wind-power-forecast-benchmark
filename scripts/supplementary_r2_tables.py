@@ -181,7 +181,8 @@ class Tables:
         rows = self.header("Method", *(f"day {d}" for d in DAYS))
         for m in methods:
             if what == "mae_q95":
-                cells = [f"{r['by_lead_day'][m]['farm_average'][d]['mae']:.2f} / "
+                day = r["by_lead_day"][m]["farm_average"]
+                cells = [f"{day[d]['mae']:.2f} / {et.signed(day[d]['mean_error'], 2)} / {day[d]['band_5_95']:.1f} / "
                          f"{100 * r['calibration'][m]['farm_average'][d][Q95]:.0f}%" for d in DAYS]
             else:
                 cells = [f"{r['by_lead_day'][m]['farm_average'][d]['mae']:.2f}" for d in DAYS]
@@ -343,7 +344,8 @@ class Tables:
             methods = self.plan[name]["methods"]
             out += [f"### F: errors, {self.windows(name)} (MAE / probabilistic score by horizon)",
                     self.error_table(name),
-                    f"### F: by lead day, {self.windows(name)} (MAE / share of hours at or below the 95% quantile)",
+                    f"### F: by lead day, {self.windows(name)} (MAE / mean error / 5–95% band width / share of "
+                    "hours at or below the 95% quantile)",
                     self.lead_day_table(name, methods, "mae_q95")]
         out += ["### F: against the fitted curve", self.skill_table(self.f_names(), self.f_curve_pairs),
                 "### F: against the random-hour model of the same design (seed 0)",
