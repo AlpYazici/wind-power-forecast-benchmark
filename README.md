@@ -268,8 +268,8 @@ make test    # the test suite on synthetic data and fakes
 make check   # every number of the checked passages traced to a stored result
 ```
 
-Both finish in well under a minute and need no data, no weights and no
-network. `make test` shows that the loaders, window rules, leakage guards,
+`make check` takes seconds and `make test` a minute or two; neither needs
+data, weights or a network connection. `make test` shows that the loaders, window rules, leakage guards,
 baselines, scorer and prediction store behave as the documents say;
 `make check` shows that the numbers quoted in this README, docs/benchmark.md,
 docs/study.md and the result tables of docs/supplementary.md are those of
@@ -778,7 +778,7 @@ stored forecasts, models and inputs is described in
 
 | Dataset | Turbines | Location | Source | Used here |
 |---------|----------|----------|--------|-----------|
-| Hill of Towie | 21 × Siemens SWT-2.3-VS-82 | Scotland | Zenodo record 22662930 (CC-BY-4.0) | Benchmark (2020), baselines and power-curve fit (2019); study 2017–2025 |
+| Hill of Towie | 21 × Siemens SWT-2.3-VS-82 | Scotland | Zenodo record 22662930, version 2.1.0 (CC-BY-4.0) | Benchmark (2020), baselines and power-curve fit (2019); study 2017–2025 |
 | Kelmarsh | 6 × Senvion MM92 | England | Zenodo record 16807551 (CC-BY-4.0) | Benchmark of WindFM on measured history (2024), baselines (2023); study 2017–2024 |
 | Penmanshiel | 14 × Senvion MM82 | Scotland | Zenodo record 16807304 (CC-BY-4.0) | As Kelmarsh, turbines T11–T15 only (the only ones with 2024 data); study 2017–2024, T01–T10 in training only |
 | La Haute Borne | 4 × Senvion MM82 | France | Mendeley Data vmyg4yp3s8 v2 (CC-BY-4.0) | Loader only: the published files are filtered and lack direction and temperature, so no benchmark window qualifies |
