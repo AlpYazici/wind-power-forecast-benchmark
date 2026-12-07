@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Score one set of post hoc supplementary models of docs/supplementary.md, once.
 
-The models scored are the server's (--set server; docs/supplementary.md, Runs
-moved to a Linux server): A2, B2, C1 and A2 without the turbine input
+The models scored are the server's (--set server; docs/supplementary.md, What
+was run, and where): A2, B2, C1 and A2 without the turbine input
 (S_srv_..._seed<k>), seeds 0, 1 and 2, all trained on one machine; or the
 smoke run's (--set smoke), the same tiny, seeds 0 and 1, on its handful of
 windows per farm. The laptop's runs are not scored. One run per set of windows

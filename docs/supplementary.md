@@ -1,7 +1,7 @@
 # Supplementary experiments (post hoc)
 
-**Everything on this page is post hoc.** The three experiments below were
-designed after the 2024 and 2025 windows had been scored once (the twelve
+**Everything on this page is post hoc.** The experiments below were designed
+after the 2024 and 2025 windows had been scored once (the twelve
 `outputs/study/scores_<run>.json`, run at commit `1a8075e`) and after those
 scores had been read. They are not part of [the protocol](study_protocol.md)
 and do not change any of its verdicts: the success criterion, the method the
@@ -10,9 +10,31 @@ protocol's question picks and the confirmation rule stand as
 file of A, B, C or the baselines is changed, retrained, overwritten or
 deleted.
 
-## Plan (6 December 2026)
+## Purpose
 
-Written and committed before any supplementary model was trained.
+The study trained each design once, with one seed, and only A reads the
+turbine's identity. The experiments ask, descriptively:
+
+- **Seeds.** How far does a design's error move when it is trained again
+  with another seed, next to the gaps between the designs? Would any pairing
+  of seeds have changed the success criterion's outcome?
+- **Equal inputs.** How much of A's lead comes from the turbine's identity,
+  an input B and C do not read?
+- **Issued forecasts.** Does training on issued forecasts instead of the
+  analysis close the gap between validation and test at long lead times?
+  (Planned, not run.)
+
+The paper reports the results in its post hoc section *Seed variation and
+equal inputs (post hoc)* and the appendix of the same name; every table is
+in [Results of the server run](#results-of-the-server-run) below.
+
+## Design, as fixed before running
+
+The plan below was committed at `eb3d9b6` (6 December 2026, 11:53 UTC),
+before any supplementary model was trained, and is reproduced as committed.
+What was then run differs from it; see [What was run, and
+where](#what-was-run-and-where) and [Deviations from the
+plan](#deviations-from-the-plan).
 
 ### Common rules
 
@@ -180,143 +202,152 @@ and the MD5 of every input in each:
 all under `outputs/study/supplementary/`, with `seed0_check.json` for the
 check above.
 
-## Scope reduced (6 December 2026)
+## What was run, and where
 
-Written after part of the plan above had run and before any supplementary
-model was scored. The plan above is kept as committed; this note says what
-of it is carried out.
+**Models.** Twelve, all trained on one Linux server, each by its frozen
+design's own code and chosen configuration on the 65,036 training windows of
+2017–2022, with seeds 0, 1 and 2:
 
-**What had run.** The prediction-path check (the frozen A2, B2 and C1 files
-through the supplementary prediction code); the seed 0 reruns `S_A2_seed0`,
-`S_B2_seed0` and `S_C1_seed0`; and `S_C1_seed1` and `S_C1_seed2`. Each of these
-predicted its windows and has its record. Their weights and test predictions
-have been compared with the frozen models' (forecasts against forecasts); none
-has been scored against measured power.
-
-**Interrupted.** Three runs were stopped during training, at the owner's
-request, before any of them saved a model or a prediction: `S_B2_seed1`
-(at about step 2,800 of 4,068), `S_C1_turbine` and `S_A2_seed1`. They are not
-restarted and left no files.
-
-**The owner reduced the scope.** The only further training is
-`S_A2_no_turbine` (A2 without the turbine input, seed 0), as one process on
-the CPU with at most 4 threads (the plan said 8) and nothing else running.
-Not run, from the plan above:
-
-- S1: A seeds 1 and 2 (`S_A2_seed1`, `S_A2_seed2`) and B seeds 1 and 2
-  (`S_B2_seed1`, `S_B2_seed2`). Only C has three seeds (0, 1, 2).
-- S2: C with a turbine embedding (`S_C1_turbine`). The code for it stays in
-  `src/study/supplementary.py` unused.
-- S3: all four models (`S_A2_issued`, `S_A2_mixed`, `S_C1_issued`,
-  `S_C1_mixed`). The leakage guard's code stays unused.
-
-**Scoring, revised.** Every trained supplementary model is scored, once, by
-one run of `scripts/supplementary_score.py`, with `score()` and the block
-bootstrap of `scripts/study_score.py` as planned. One file per set of
-windows, `outputs/study/supplementary/scores_<split>.json` for the 253 primary
-test windows (`test`), the 194 Hill of Towie 2025 windows (`confirmation`) and
-the two dense grids (`test_dense`, `confirmation_dense`), replaces the S1, S2
-and S3 files of the plan. Each holds frozen A, B, C and the forecast through
-the fitted curve, `S_A2_no_turbine`, the seed 0 reruns that predicted those
-windows (B's rerun: `test` and `confirmation` only) and C seeds 1 and 2;
-frozen B is included on the dense grids too (its frozen dense predictions
-exist). Reported on each set of windows:
-
-- Equal inputs: B and C against `S_A2_no_turbine`, MAE and probabilistic
-  score at 24, 48, 72 and 168 h, with the success criterion's intervals
-  (97.5% for the 24 h MAE, 95% elsewhere) and its three conditions
-  (descriptive); `S_A2_no_turbine` against frozen A and against the forecast
-  through the fitted curve (the last comparison is added here); the order of
-  the farm-averaged 24 h MAE of (A without turbine, C, B).
-- Seeds: C seeds 1 and 2 against frozen A, frozen C and `S_A2_no_turbine`,
-  with the success criterion against frozen A and against `S_A2_no_turbine`;
-  C's three-seed values and spread of the farm-averaged MAE and probabilistic
-  score at 24 h and 168 h, next to the gaps from A, A without turbine and B.
-  With one seed for A and B, the spread of A and B is not measured.
-- Reruns: each seed 0 rerun against its frozen model.
-
-## S1 restored (6 December 2026)
-
-Written while `S_A2_no_turbine` was training, before any supplementary model
-was scored. The two notes above are kept as committed.
-
-**The owner restored S1.** A2 seeds 1 and 2 (`S_A2_seed1`, `S_A2_seed2`) and
-B2 seeds 1 and 2 (`S_B2_seed1`, `S_B2_seed2`) are trained as the plan says;
-C1 seeds 1 and 2 were already trained. `S_A2_seed1` and `S_B2_seed1` start
-again from the beginning (the interrupted runs left no files). Still not run:
-C with a turbine embedding (`S_C1_turbine`, the second model of S2) and all
-of S3.
-
-**Runs.** At most two processes at any time, one on MPS and one on the CPU:
-B on MPS, `S_B2_seed1` then `S_B2_seed2` (primary test and Hill of Towie 2025
-windows only, as planned); A on the CPU with 4 threads, `S_A2_no_turbine`,
-then `S_A2_seed1`, then `S_A2_seed2` (all four sets of windows).
-
-**Scoring.** As in the note above, one file per set of windows, with A's and
-B's seeds added:
-
-- each seed 1 and 2 against its design's frozen model;
-- the success criterion for B and for C, seed s, against A, seed s', for
-  each of the nine pairings of s and s' in {0, 1, 2} (s = s' = 0 is the
-  frozen result), and against `S_A2_no_turbine`;
-- per design, the three seeds' farm-averaged MAE and probabilistic score at
-  24 h and 168 h, their spread, and the gaps between designs' seed ranges.
-
-On the two dense grids only A and C have seeds 1 and 2.
-
-## Runs moved to a Linux server (6 December 2026)
-
-Written after the laptop runs were stopped, before any supplementary model
-was scored. The notes above are kept as committed.
-
-**No more training on the laptop.** The owner stopped all training on the
-laptop (Apple silicon, MPS) for good; `S_A2_seed1` and `S_B2_seed2` were
-stopped during training and left no files. The supplementary models are
-trained on a Linux server with an NVIDIA GPU (32 CPU cores, 52 GB RAM, 96 GB
-GPU memory), which the owner runs by hand from one entry point,
-`scripts/supplementary_server.py`.
-
-**Retrained on the server**, each by its frozen design's own code and chosen
-configuration, with seeds 0, 1 and 2 (12 trainings):
-
-- S1: A2, B2 and C1 (`S_srv_A2_seed<k>`, `S_srv_B2_seed<k>`,
-  `S_srv_C1_seed<k>`); B on the GPU (CUDA), A and C on the CPU.
-- S2a: A2 without the turbine input (`S_srv_A2_no_turbine_seed<k>`).
+- S1, seed variation: A2, B2 and C1 (`S_srv_A2_seed<k>`, `S_srv_B2_seed<k>`,
+  `S_srv_C1_seed<k>`);
+- S2, equal inputs, its first model only: A2 without the turbine input
+  (`S_srv_A2_no_turbine_seed<k>`), the other 18 inputs unchanged.
 
 Seed 0 is retrained so that all seeds of a design come from one machine. The
-frozen models were trained on the laptop; the server's seed 0 is reported
-next to its frozen model as a comparison of hardware, not as another seed.
-Not run: C with a turbine embedding and all of S3 (their code stays, outside
-the default run).
+frozen models were trained on a laptop (Apple silicon; B on MPS, A and C on
+the CPU), so the server's seed 0 is reported next to its frozen model as a
+comparison of hardware, not as another seed.
 
-**Laptop runs kept, not mixed.** The laptop's completed supplementary models
-(`S_A2_seed0`, `S_B2_seed0`, `S_C1_seed0`, `S_C1_seed1`, `S_C1_seed2`,
-`S_A2_no_turbine`, `S_B2_seed1`) keep their records in
-`outputs/study/supplementary/`, labelled as laptop runs, with the seed 0
-check (`seed0_check.json`). They are not scored and do not enter the server's
-tables. The server's models have their own names (`S_srv_`), model directory
+**Machine.** Linux x86_64 with 32 CPU cores, 52 GB RAM and an NVIDIA RTX PRO
+6000 Blackwell Workstation Edition GPU (96 GB memory). B on the GPU (CUDA),
+one model after another; A, A without turbine and C on the CPU, alongside,
+with 4 threads per process. Each model's record states its device, threads,
+machine, GPU and torch version (Runs table below).
+
+**Windows predicted.** Every model: the 253 primary test windows and the 194
+Hill of Towie 2025 windows. A, A without turbine and C also: the dense grids
+of 2024 (7,633) and of Hill of Towie 2025 (5,804). B is not run on the dense
+grids.
+
+**Scoring.** One run of `scripts/supplementary_score.py --set server`, at
+commit `fc5af6a`, after every model record had been checked against its
+model and prediction files (MD5). One file per set of windows,
+`outputs/study/supplementary/server/scores_<split>.json` (`test`,
+`confirmation`, `test_dense`, `confirmation_dense`), each with frozen A, B, C
+and the forecast through the fitted curve next to the server's models.
+Reported on each set:
+
+- per design, the three seeds' farm-averaged MAE and probabilistic score at
+  24 h and 168 h, their spread, and the gaps between designs' seed ranges,
+  with the frozen model's value beside them;
+- seeds 1 and 2 against seed 0 of their design; the server's seed 0 against
+  the frozen model (skills, and weights and predictions in
+  `seed0_check.json`);
+- B and C, each seed, against A, each seed, and against A without turbine,
+  each seed: MAE and probabilistic score at 24, 48, 72 and 168 h, with the
+  success criterion's intervals (97.5% for the 24 h MAE, 95% elsewhere) and
+  its three conditions, for each of the nine pairings of seeds (descriptive);
+- A without turbine against A and against the forecast through the fitted
+  curve;
+- the order of all methods by farm-averaged 24 h MAE, for the frozen models
+  and for each seed.
+
+**Laptop runs, kept and not mixed.** Before the move, seven supplementary
+models had been completed on the laptop: `S_A2_seed0`, `S_B2_seed0`,
+`S_C1_seed0` (the seed 0 reruns), `S_C1_seed1`, `S_C1_seed2`,
+`S_A2_no_turbine` and `S_B2_seed1`. Their records are in
+`outputs/study/supplementary/`, with the seed 0 check of the prediction and
+training paths (`seed0_check.json`): their weights and test predictions were
+compared with the frozen models' (forecasts against forecasts). None was
+scored against measured power, and none enters the server's tables except the
+laptop's seed 0 check, which the paper reports beside the server's. The
+server's models have their own names (`S_srv_`), model directory
 (`models/study/supplementary/server/`) and record directory
 (`outputs/study/supplementary/server/`), so neither set overwrites the other.
 
-**Scoring** as in the notes above, on the server's models only: B and C, each
-seed, against A, each seed, and against A without turbine, each seed, under
-the success criterion (97.5% interval for the 24 h MAE, 95% elsewhere); each
-design's seed spread next to the gaps between designs; the server's seed 0
-against the frozen model. Every model on the primary test and Hill of Towie
-2025 windows, A and C also on the two dense grids. Before scoring, every
-record is checked against its model and prediction files (MD5). Records
-cannot be committed between training and scoring on the server; they come
-back with the score files, which list each record's MD5, and are committed
-here together.
+## Deviations from the plan
 
-## The server run: inputs, commands, outputs (6 December 2026)
+Dated notes, committed before any supplementary model was scored, recorded
+each change as it was made (`e52e1a7`, `60fe7f4`, `7e9efa0`, `fc5af6a`, all on
+6 December 2026). In short:
 
-Written with the code, before the server run.
+1. **Not run.** C with a learned turbine embedding (`S_C1_turbine`, the second
+   model of S2) and all of S3 (`S_A2_issued`, `S_A2_mixed`, `S_C1_issued`,
+   `S_C1_mixed`). Their code stays in `src/study/supplementary.py`, outside the
+   default run; the leakage guard is unused.
+2. **Partial laptop runs, interrupted and never scored.** The scope was first
+   reduced to A without turbine only (`e52e1a7`) and then restored to the
+   whole of S1 (`60fe7f4`). Stopped during training, leaving no files:
+   `S_B2_seed1` once (at about step 2,800 of 4,068; it was later completed),
+   `S_C1_turbine`, `S_A2_seed1` twice and `S_B2_seed2`. The seven completed
+   laptop models keep their records (see above).
+3. **Two laptop model files lost.** A unit test that trains tiny C models saved
+   them in `models/study/supplementary/` instead of a temporary directory (its
+   redirection no longer applied after a change) and overwrote the laptop's
+   `S_C1_seed0.pt` and `S_C1_seed1.pt`. Both files were deleted, so these two
+   records can no longer be checked against their model files; their
+   predictions are unchanged. `S_C1_seed0`'s weights had equalled the frozen
+   C1's (`seed0_check.json`, written before); `S_C1_seed1`'s weights are lost.
+   Neither model enters any table. The tests now redirect every set's model
+   directory, and the training script refuses to overwrite a supplementary
+   model file.
+4. **One Linux machine for all seeds** (`7e9efa0`). All training on the
+   laptop was stopped; every model was retrained on the server, seed 0
+   included, so that a design's seeds share hardware. Consequences:
+   - B on CUDA, not MPS; A and C with 4 threads per process, not 8 (the
+     laptop's `S_A2_no_turbine` and `S_B2_seed1` also used 4);
+   - the seed spread is over the server's seeds 0, 1 and 2, with the frozen
+     model shown beside them, not counted as seed 0;
+   - A without turbine was trained with three seeds, not one;
+   - the seeds are compared with the server's A seeds (the nine pairings,
+     under the success criterion) and with their design's server seed 0, not
+     with frozen A and their frozen design; only seed 0 is compared with the
+     frozen model;
+   - the score files are one per set of windows (`scores_<split>.json` under
+     `outputs/study/supplementary/server/`), not the plan's S1, S2 and S3
+     files; A without turbine against the fitted curve was added to what is
+     reported.
+5. **Records committed with the scores.** Records could not be committed
+   between training and scoring on the server. The scorer checked every
+   record against its model and prediction files (MD5) before scoring, the
+   score files list each record's MD5, and the records were committed together
+   with the score files.
+6. **Thread count of the command.** The server command written before the run
+   (`fc5af6a`) passed `--threads 8 --cpu_jobs 3`; the models' records state 4
+   threads. The number of CPU processes run at once is not recorded.
 
-**Inputs.** A git clone of branch `study-supplementary` (the study's freeze
-guard and every record's provenance read git) with the files of the `WindFM`
-submodule, and these git-ignored files at the same paths from the
-repository root:
+## How to reproduce
+
+From the repository root, on a machine with a CUDA GPU, with the inputs
+below in place:
+
+```bash
+make supplementary         # python scripts/supplementary_server.py --device cuda --threads 4
+make supplementary-tables  # python scripts/supplementary_server.py --steps tables
+```
+
+`make supplementary` checks its inputs and the installed packages against
+`requirements-lock.txt` (Python 3.12; a difference is listed, not refused),
+trains the 12 models (B on the GPU one after another; A, A without turbine
+and C on the CPU, `--cpu_jobs` at a time, 3 by default), compares seed 0 with
+the frozen models, scores, and writes the tables into the results section
+below. It is resumable: after an interruption the same command skips every
+model whose record exists, and the scoring step is skipped once its files
+exist. `make supplementary-tables` rewrites only the results section, from
+the stored score files, and reproduces it byte for byte.
+`python scripts/supplementary_server.py --smoke --device cuda --threads 4
+--cpu_jobs 2` runs the whole chain on tiny models and a handful of windows
+in a few minutes.
+
+Training again does not give the same models: the server's seed 0 differs
+from the frozen models (*Seed 0 on this machine against the frozen model*
+below), and B's fine-tuning differed from the frozen B even on the laptop
+that trained it, while A's and C's laptop reruns matched exactly
+(`outputs/study/supplementary/seed0_check.json`).
+
+**Inputs.** A git checkout (the study's freeze guard and every record's
+provenance read git) with the files of the `WindFM` submodule, and these
+git-ignored files at the same paths from the repository root:
 
 - `data/study/processed/windows.parquet`;
 - `data/<farm>/processed/study_hourly.parquet` for `hill_of_towie`,
@@ -333,38 +364,10 @@ repository root:
   `models/study/C/C1.pt`: seed 0's weights are then compared with the frozen
   models' (without them, only the predictions are).
 
-Packages: `requirements-lock.txt` (Python 3.12). The first step lists any
-installed version that differs.
-
-**Commands**, from the repository root:
-
-```bash
-# a few minutes: the whole chain on tiny models and a handful of windows
-python scripts/supplementary_server.py --smoke --device cuda --threads 4 --cpu_jobs 2
-# the run; repeated as it is after an interruption
-python scripts/supplementary_server.py --device cuda --threads 8 --cpu_jobs 3
-```
-
-The run checks its inputs, trains the 12 models (B on the GPU one after
-another; A, A without turbine and C on the CPU three at a time, alongside;
-8 threads each), compares seed 0 with the frozen models, scores, and writes
-the tables into the results section below. A model whose record exists is
-not trained again.
-
 **Outputs.** Models in `models/study/supplementary/server/`; predictions in
 the store under `S_srv_*`; records, `seed0_check.json`, the score files
 `scores_<split>.json`, `tables.md` and the logs in
 `outputs/study/supplementary/server/`.
-
-**A test overwrote two laptop models.** While this code was written, a unit
-test that trains tiny C models saved them in `models/study/supplementary/`
-instead of a temporary directory (its redirection no longer applied after a
-change) and overwrote the laptop's `S_C1_seed0.pt` and `S_C1_seed1.pt`. Both
-files were deleted; their records and predictions are unchanged.
-`S_C1_seed0`'s weights equalled the frozen C1's (`seed0_check.json`, written
-before); `S_C1_seed1`'s weights are lost. Neither model enters any table. The
-tests now redirect every set's model directory, and the training script
-refuses to overwrite a supplementary model file.
 
 ## Results of the server run
 

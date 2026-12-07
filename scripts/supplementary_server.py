@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run the supplementary experiments of docs/supplementary.md on one machine,
-end to end and resumably: the server's run (Runs moved to a Linux server).
+end to end and resumably: the server's run (What was run, and where).
 
 Steps (--steps, all by default, in this order):
 

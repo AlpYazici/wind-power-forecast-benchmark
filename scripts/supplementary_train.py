@@ -24,8 +24,8 @@ one thing changed from outside:
                          2024 dense windows (the leakage guard of
                          supplementary.s3_training_windows)
 
-Those are the laptop's names. The server's run (docs/supplementary.md, Runs
-moved to a Linux server) has its own: S_srv_<A2|B2|C1>_seed<k> and
+Those are the laptop's names. The server's run (docs/supplementary.md, What
+was run, and where) has its own: S_srv_<A2|B2|C1>_seed<k> and
 S_srv_A2_no_turbine_seed<k>, k = 0, 1, 2; the smoke run the same with S_smoke_
 and k = 0, 1, tiny (SMOKE: A2 with 5 trees per quantile, B2 and C1 one
 epoch, B 8 samples per window) and on supplementary.SMOKE_WINDOWS windows per
