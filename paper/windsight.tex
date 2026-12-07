@@ -55,18 +55,22 @@ power up to 168 hours ahead from an issued ECMWF weather forecast and recent mea
 at three wind farms in Great Britain: quantile gradient boosting that also reads the
 turbine's identity (A), the published WindFM foundation model fine-tuned with a forecast
 input (B), and a small transformer trained from scratch (C). All three were trained on
-analysed weather, each with one seed and at most three configurations. A protocol
-committed to the project's version history before training fixed the splits, metrics and
-success criterion, and the frozen designs were scored once. On the \R{n.t.all} primary
+analysed weather, with at most three configurations each. A protocol committed to the
+project's version history before training fixed the splits, metrics and success criterion,
+and the frozen designs, one trained model each, were scored once. On the \R{n.t.all} primary
 test windows of 2024 the farm-averaged day-ahead mean absolute error was \R{t.mae24.A.avg}
 of rated power for A, \R{t.mae24.C.avg} for C, \R{t.mae24.B.avg} for B and
 \R{t.mae24.fit.avg} for the forecast through a fitted power curve. The skills of B and C
 against A, \R{t.mae24.B-A.avg@2} and \R{t.mae24.C-A.avg@2}, had 97.5\% intervals below zero,
 so neither met the criterion. A also came first on denser 2024 windows and at one farm in
 2025, but the size of C's deficit differed between the primary and the dense windows by
-more than their intervals allow. By lead day, the fitted curve and B had lower errors than
-A on days 5 to 7. The quantile forecasts were too narrow at long lead times, and the one
-recalibration rule tried made them worse.
+more than their intervals allow. In post hoc experiments after scoring, each design was
+retrained with three seeds on another machine, and A also without the turbine's identity:
+no pairing of a B or C seed with an A seed met the criterion, A without the identity
+(\R{s.nt.t.mae24}) still came before B and C in every seed, and the frozen B had a lower
+primary error than each retrained B. By lead day, the fitted curve and B had lower errors
+than A on days 5 to 7. The quantile forecasts were too narrow at long lead times, and the
+one recalibration rule tried made them worse.
 \end{abstract}
 
 \section{Introduction}\label{sec:intro}
@@ -108,7 +112,10 @@ Neither transformer met the success criterion. On the primary test windows of 20
 the lowest day-ahead mean absolute error (MAE), and both transformers lost to it over every
 horizon from 24 to 168~h, the error taken over hours 1 to $h$ (Section~\ref{sec:primary});
 taken one forecast day at a time, the forecast through a fitted power curve and B had lower
-MAEs than A on days 5 to 7. Appendix~\ref{app:windfm} reports that the released
+MAEs than A on days 5 to 7. Post hoc (Section~\ref{sec:seeds}), no pairing of three
+retrained seeds per design met the criterion, A without the turbine's identity still had
+a lower error than B and C, and the frozen B's primary error was lower than each
+retrained B's. Appendix~\ref{app:windfm} reports that the released
 WindFM code computes the head for its second, finer token differently in its
 full-sequence forward pass and in its sampling path, and measures the difference.
 
@@ -298,7 +305,7 @@ Weather read & each hour's forecast weather, and the fitted-curve forecast $\pm 
 seven forecast values of the next hour & A's weather inputs of each hour \\
 Measured history & three summaries & 240~h of six variables, as tokens & 240~h of six
 variables, in patches \\
-Turbine identity & read & not read & not read \\
+Turbine identity & read (post hoc also without) & not read & not read \\
 Target & power quantiles & next hour's coarse and fine tokens & quantiles of the residual
 of the fitted curve \\
 Loss & pinball & cross-entropy of tokens & pinball \\
@@ -309,7 +316,8 @@ Size & \R{a.iter} iterations per quantile, up to \R{a.leaves} leaves per tree & 
 Training & \R{a.rows} sampled rows & \R{b.epochs} epochs, \R{b.steps} steps of 64 windows &
 10 epochs, \R{c.steps} steps of 64 windows \\
 Tuning & 3 configurations & 3 configurations & 3 configurations \\
-Seeds & one & one & one \\
+Seeds & \multicolumn{3}{l}{one each; three each post hoc, on another machine
+(Section~\ref{sec:seeds})} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -701,26 +709,75 @@ the true fine token of the first forecast hour a mean negative log-likelihood
 \R{fh.diff} nats higher than the full-sequence forward pass (95\% interval
 \R{fh.diff:ci}), \R{fh.rel} of its value (Appendix~\ref{app:windfm}).
 
+\subsection{Seed variation and equal inputs (post hoc)}\label{sec:seeds}
+
+After the scoring, with its results known, A2, B2 and C1 were retrained with seeds 0, 1
+and 2, and A2 also without the turbine input (\emph{A without turbine}): \R{s.models}
+models, trained on one Linux server with their designs' code and data and scored once
+(Appendix~\ref{app:seeds}). They describe; they do not replace the pre-specified result.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Post hoc: farm-averaged MAE, \% of rated power, of each design's frozen model and
+of its models retrained on the server with seeds 0, 1 and 2; spread: largest minus
+smallest seed.}\label{tab:seeds}
+\input{generated/tab_seeds.tex}
+\end{table}
+
+\paragraph{Seeds.} On the primary windows the day-ahead MAE of a design's seeds spread
+over \R{s.t.spread.A} points for A, \R{s.t.spread.Ant} for A without turbine,
+\R{s.t.spread.B} for B and \R{s.t.spread.C} for C, while the seed ranges of A and A without
+turbine lay \R{s.t.gap.min} to \R{s.t.gap.max} points below those of B and C
+(Table~\ref{tab:seeds}). None of the \R{s.pairs} pairings of a B or C seed with an A seed,
+or with one of A without turbine, met the success criterion on any set of windows
+(Table~\ref{tab:seedpairs}); on the primary windows their 24~h MAE skills against A,
+\R{s.t.BA} for B and \R{s.t.CA} for C, were below the frozen designs'
+(\R{t.mae24.B-A.avg@2}, \R{t.mae24.C-A.avg@2}). C came before B on the primary windows and
+B before C in 2025, in every seed as in the frozen designs.
+
+\paragraph{The turbine's identity.} Without it, A's day-ahead MAE rose by \R{s.t.cost}
+points on the primary windows and \R{s.c.cost} in 2025, seed for seed, and A without
+turbine still came before B and C in every seed on every set. Against A on the primary
+windows (Table~\ref{tab:seednt}) its day-ahead MAE skill, \R{s.nt.t.skill}, had a 95\%
+interval below zero but a 97.5\% interval reaching \R{s.nt.t.ub}; it lost on the
+probabilistic score up to 72~h, tied at 168~h, and in 2025 lost at every horizon. On
+these two sets the identity thus accounts for \R{s.share} of A's day-ahead lead over B and
+C, a part, not most; like B and C, A without turbine can still infer the origin hour,
+which is aliased with the turbine in training.
+
+\paragraph{Hardware.} The frozen designs were trained on a laptop, and seed~0 retrained on
+the server did not reproduce them (Table~\ref{tab:seedhw}); A's and C's errors lay within
+\R{s.hw.AC} points of the frozen models'. B moved more: on the primary windows the frozen
+B's day-ahead MAE, \R{s.hw.B.t.frozen}, was below that of each server B
+(\R{s.hw.B.t.seeds}), and the server's seed~0 lost to it (skill \R{s.hw.B0}, 97.5\%
+interval \R{s.hw.B0:ci975}); in 2025 the frozen B, \R{s.hw.B.c.frozen}, was no better than
+any (\R{s.hw.B.c.seeds}). The pre-specified result thus reports B at the favourable end of
+what its training gives on the primary windows; B's fine-tuning did not repeat bit for bit
+even on the laptop (Appendix~\ref{app:seeds}).
+
 \section{Discussion}\label{sec:discussion}
 
 Fine-tuning with the forecast made WindFM far better than the published model, which reads
 no weather, but not better than a transformer of \R{c.params.C1} parameters trained from
 scratch, and neither transformer reached gradient boosting. The designs differ in inputs,
-target, loss, size and training length (Table~\ref{tab:designs}), and each was trained
-once. Nothing in the study separates these factors, so it shows neither that pretraining
-does not help here nor that a transformer cannot match gradient boosting on this task;
-nor does it test whether the reasons found on tabular data (Section~\ref{sec:related})
-apply.
+target, loss, size and training length (Table~\ref{tab:designs}). The post hoc models
+bear on two of these differences only: the gap to A was far wider than the spread between
+seeds, and A kept most of its lead without the turbine's identity
+(Section~\ref{sec:seeds}). Nothing in the study separates the other factors, so it shows
+neither that pretraining does not help here nor that a transformer cannot match gradient
+boosting on this task; nor does it test whether the reasons found on tabular data
+(Section~\ref{sec:related}) apply.
 
 At long lead times the gap between analysed and issued weather mattered more than the
 choice of design: every weather-driven method lost far more between validation and test
 at 168~h than at 24~h, the bands were too narrow, and the prescribed rule did not correct
 this. Training on issued forecasts, as MOS does \citep{glahn1972mos,marzban2006mos}, is the
 step this suggests. Open-Meteo holds issued runs only from 14 March 2024, but training on
-the 2024 runs and testing on Hill of Towie in 2025, labelled post hoc, was feasible and was
-not done. The plain forecast through a fitted power curve remained competitive at long
-lead times; A's advantage over it lay in the first three lead days and, since A without
-history was nearly as good, does not come mainly from the measured history.
+the 2024 runs and testing on Hill of Towie in 2025, labelled post hoc, was feasible; it was
+planned with the post hoc models and not run. The plain forecast through a fitted power
+curve remained competitive at long lead times; A's advantage over it lay in the first three
+lead days and, since A without history was nearly as good, does not come mainly from the
+measured history.
 
 \paragraph{What was not compared.} Several standard approaches were not tried, and the
 results say nothing about them: MOS or ensemble MOS fitted on issued forecasts
@@ -749,7 +806,12 @@ grid point per farm, primary windows from mid-March only. A window is kept only 
 rule for every method. Part~1 mixes Hill of Towie in 2020 with the other farms in 2024.
 \item \emph{Training.} Analysed weather only, while the issued weather in test is
 interpolated from coarser steps beyond about lead time 80~h; at most three configurations
-per design and one seed; origin hour and turbine identity aliased in training.
+per design; origin hour and turbine identity aliased in training.
+\item \emph{One trained model per design.} The seeds and the variant without the
+turbine's identity were trained after the scoring, on another machine, and only describe;
+the frozen B's primary error lies below each retrained B's. The other limits here stand; C
+with a turbine embedding and training on issued forecasts were planned post hoc and not
+run.
 \item \emph{Biases, recalibration, lead days.} The cause of the Hill of Towie bias is
 unknown; only one recalibration rule was tried; lead-day results carry no intervals, so
 the late advantage of the curve and B over A may be noise.
@@ -761,10 +823,13 @@ Under a protocol fixed before training, with the designs scored once, neither a
 fine-tuned WindFM nor a small transformer trained from scratch, as implemented here, beat
 quantile gradient boosting at forecasting hourly turbine power from an issued weather
 forecast at three wind farms in Great Britain. The sign of that result held on denser
-windows and in a second year; its size did not. Gradient boosting beat the forecast
-through a fitted power curve over every horizon, but by lead day mainly on the first three
-days. All three designs were trained on analysed weather, and their long-range forecasts
-were too confident. Training on issued forecasts is the step this study did not take.
+windows and in a second year; its size did not. Post hoc, it held for every pairing of
+three retrained seeds per design and without the turbine's identity, which carried part of
+gradient boosting's lead, not most; the frozen B's primary error was below each retrained
+B's. Gradient boosting beat the forecast through a fitted power curve over every horizon,
+but by lead day mainly on the first three days. All three designs were trained on analysed
+weather, and their long-range forecasts were too confident. Training on issued forecasts is
+the step this study did not take.
 
 \section*{Reproducibility and data availability}
 
@@ -782,6 +847,14 @@ a test fails if a generated file in git differs from what the scripts produce. N
 from the results is typed into the text by hand. The post hoc scripts are
 \texttt{scripts/posthoc\_*.py}, with their outputs under \texttt{outputs/study/posthoc/}.
 
+The frozen designs were trained on a laptop with Apple silicon (B on its MPS device, A and
+C on its CPU; torch \R{f.torch}, scikit-learn \R{f.sklearn}), whose records name the
+software, not the machine. The \R{s.models} post hoc models were trained on a \R{s.mach}
+server with \R{s.cpus} CPU cores and an \R{s.gpu} GPU (B on the GPU, A and C on the CPU
+with \R{s.threads} threads each; torch \R{s.torch}), as their records state;
+\texttt{scripts/supplementary\_server.py} (\texttt{make supplementary}) trains, compares,
+scores and tabulates them (\texttt{docs/supplementary.md}).
+
 The SCADA data are the Zenodo records of Hill of Towie, Kelmarsh and Penmanshiel, under
 CC~BY~4.0 \citep{clerc2026hilloftowie,plumley2025kelmarsh,plumley2025penmanshiel}; the
 weather is Open-Meteo's, under CC~BY~4.0 \citep{zippenfenig2023openmeteo}; the published
@@ -797,7 +870,8 @@ Python 3.12, of the packages the code imports, but not of their dependencies. Op
 may revise its archive, so newly downloaded
 weather can differ from the cached answers the study used; the checksums show whether it
 does. The trained models and stored predictions are not archived anywhere yet, so scoring
-again needs training again. The WindFM weights are read from local copies; no Hugging Face
+again needs training again, which does not reproduce them exactly (Section~\ref{sec:seeds}).
+The WindFM weights are read from local copies; no Hugging Face
 revision is pinned and the one used was not recorded, but the records hold the checksum
 of every weight file, and \texttt{hf download -{}-revision} fetches a given revision. The
 scripts that run WindFM and design B take a \texttt{-{}-device} option (the Makefile passes
@@ -1062,6 +1136,78 @@ library curve. Per farm: skill and verdict; farm average with its 95\% interval.
 the \R{n.at.all} primary windows from 24 March 2024; dense: the \R{n.atd.all} dense windows
 from the same time.}\label{tab:unseen}
 \input{generated/tab_unseen_skill.tex}
+\end{table}
+
+\section{Seed variation and equal inputs: details (post hoc)}\label{app:seeds}
+
+\paragraph{Plan.} The plan of the post hoc models was committed on 6 December 2026 at
+\texttt{eb3d9b6}, after the one scoring and before any of them was trained; it is kept,
+with dated notes on what changed, in \texttt{docs/supplementary.md}, which also gives every
+table of these models. It named three experiments: seed variation; equal inputs, by A2
+without the turbine input and by C1 with a learned turbine embedding; and A and C trained
+with the issued forecasts of 2024 and tested at Hill of Towie in 2025. C with a turbine
+embedding and the training on issued forecasts were not run. Seed $k$ sets everything the
+protocol puts under the seed: for A the draw of the training rows and the boosting's random
+state; for B torch's seed during fine-tuning, the order of the training windows and the
+sampling seed; for C torch's seed (initialisation and dropout) and the order of the
+training windows.
+
+\paragraph{What was run.} An earlier, partial set of runs on the laptop was stopped before
+it was complete. Its \R{s.lap.models} finished models were never scored; their records are
+kept, but two of their model files were later overwritten by a unit test and deleted. The
+\R{s.models} reported models were then all trained on the server, so that a design's seeds
+share hardware, A and C with \R{s.threads} threads per process where the plan had named
+eight. Their records were committed together with the score files, not before scoring as
+the plan asked; the scoring run (commit \texttt{\R{s.commit}}) checked every model and
+prediction file against its record's checksum first. Before the move, seed~0 of each
+design had been rerun on the laptop itself and compared with the frozen models: A's and
+C's reruns were identical to them, B's was not (Table~\ref{tab:seedhw}), so B's
+fine-tuning does not repeat bit for bit even on one machine. The success criterion is
+applied to the seed pairings as a description; it decides nothing here.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Post hoc: the success criterion for every pairing of a B or C seed with a seed of
+A or of A without turbine. Frozen designs: the frozen design's 24~h MAE skill against the
+frozen A with its 97.5\% interval, the pre-specified result on the primary windows. Seed
+pairings: the range of the nine pairings' 24~h MAE skills. Upper end: the highest upper end
+of their 97.5\% intervals. Meeting: how many met all three conditions of the
+criterion.}\label{tab:seedpairs}
+\input{generated/tab_seeds_pairs.tex}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Post hoc: A without turbine against A of the same seed, farm average (Hill of
+Towie only in 2025). At 24~h the skill with its 95\% interval and the 97.5\% interval; at
+48, 72 and 168~h the skill and its verdict with the 95\% interval.}\label{tab:seednt}
+\input{generated/tab_seeds_noturbine.tex}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Post hoc: seed~0 retrained against the frozen model of its design. Identical:
+trees (A) or weight tensors (B, C) equal to the frozen model's. Weights: the largest
+absolute weight difference. Predictions: the largest absolute difference of a primary test
+prediction from the frozen model's, MW. 2024 primary and 2025: 24~h MAE skill against the
+frozen model with its 97.5\% interval. The laptop's rerun was compared with the frozen
+models before the runs moved to the server.}\label{tab:seedhw}
+\input{generated/tab_seeds_hardware.tex}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Post hoc: primary and 2025 windows (Hill of Towie only in 2025), farm average,
+MAE / probabilistic score, \% of rated power, over hours 1 to $h$.}\label{tab:seederrors}
+\input{generated/tab_seeds_errors.tex}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Post hoc: dense windows of 2024 and of Hill of Towie in 2025, farm average, MAE /
+probabilistic score, \% of rated power, over hours 1 to $h$. The retrained B models did
+not predict these windows.}\label{tab:seeddense}
+\input{generated/tab_seeds_dense.tex}
 \end{table}
 
 \section{Further tables}\label{app:tables}
