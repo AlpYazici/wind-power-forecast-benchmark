@@ -443,8 +443,11 @@ Cached answers are the study's record. Each answer is saved as Open-Meteo
 sent it, including how long Open-Meteo took to compute it
 (`generationtime_ms`), which differs on every request. A re-fetched answer
 therefore never has the MD5 that `outputs/study/weather.json` records, even
-when every weather value is the same; no checksum of the values alone is
-recorded, so a re-fetch is checked by comparing the hourly values. Open-Meteo
+when every weather value is the same. A checksum of the hourly values alone
+was recorded after scoring (post hoc,
+`outputs/study/posthoc/weather_values.json`), and
+`python scripts/posthoc_weather_values.py --compare DIR` compares a re-fetch
+with it. Open-Meteo
 may also revise its archives.
 
 ### Weather: issued forecast against the analysis
@@ -583,8 +586,9 @@ outputs/                        in git
   inputs. A rebuilt or downloaded wind-farm file, hourly table, window index
   or prediction file can be checked by its MD5 against the one the study
   used. A re-fetched weather answer or a retrained model file cannot: its
-  bytes differ even when its content is the same
-  ([README, Did my rerun match?](../README.md#did-my-rerun-match)). The
+  bytes differ even when its content is the same; a weather answer is
+  checked by the checksum of its hourly values instead (see above and
+  [README, Did my rerun match?](../README.md#did-my-rerun-match)). The
   archive described in [archive.md](archive.md) holds the study's own
   copies. `scripts/benchmark_measured_history.py` writes to `outputs/benchmark/latest/`
   unless given `--output_dir`; that directory is ignored too.

@@ -467,8 +467,9 @@ direction, density, temperature, pressure and the hour of day). Each of the
 weather inputs: the fitted power curve, hub-height wind,
 direction, shear and density, plus the hour of day and the time of year);
 the queries attend to
-each other and to the encoded history. Like B, C does not know which
-turbine it is. It forecasts a correction to the fitted power curve: 19 quantiles of measured power minus the curve, added to the curve,
+each other and to the encoded history. Like B, C is not told which turbine
+it is, but in training it could infer it from the start hour, and did (post
+hoc, [Start hours](#start-hours)). It forecasts a correction to the fitted power curve: 19 quantiles of measured power minus the curve, added to the curve,
 sorted where they cross and clipped to [0, rated power]. It is trained with
 the pinball loss for a fixed number of epochs from a random start, in three
 sizes. Three more models use C's chosen configuration:
@@ -549,8 +550,11 @@ In the protocol's words ([Success criterion](study_protocol.md#success-criterion
   −0.163, with a 97.5% interval of −0.226 to −0.112, entirely below 0. It
   too loses to A at every horizon on both scores.
 
-Neither result is a tie: on these windows A was better than either
-transformer, not merely as good.
+Neither result is a tie: on these windows gradient boosting was better than
+either transformer, not merely as good. For the small transformer the size of
+the loss is partly an artefact of the start hours (post hoc, [Start
+hours](#start-hours)), and on the daily 2024 set its loss was smaller ([The
+daily test sets](#the-daily-test-sets)).
 
 **The method the protocol's question picks is A.** Its rule
 ([Question](study_protocol.md#question), with "beats" fixed in the plan of the
@@ -782,8 +786,11 @@ The main comparisons per farm:
   beats the library curve too, +0.278 (+0.182 to +0.363) at 24 h. Per farm it
   ties with the fitted curve at Penmanshiel at 168 h and beats it on the MAE
   everywhere else.
-- **What history adds to A.** A beats A without history at every horizon, by
-  a small margin: +0.016 (+0.004 to +0.034) at 24 h.
+- **What history adds to A.** A beats A without history at every horizon, by a small margin: +0.016 (+0.004 to +0.034) at 24 h.
+  At 72 h the interval's lower end is +0.000, so that verdict depends on the
+  random draw of the resampling: with 100 other bootstrap seeds it held in
+  only 22, and with 200,000 resamples it is a tie (post hoc, [Other
+  checks](#other-checks)).
 - **B and C against the fitted curve.** On the MAE, B ties with the curve at
   24 h (+0.012) and so does C (+0.043); B loses to it at 72 h. On the
   probabilistic score both beat it at every horizon: the curve gives a single
@@ -894,10 +901,10 @@ lose to A at every horizon on both scores, as in 2024 (B −0.189, C −0.208 at
 24 h). In 2025 the two curves tie at every horizon, C loses to the library
 curve on the MAE at every horizon and B ties with C at 24 h.
 
-### The dense grids
+### The daily test sets
 
-The secondary grid of the protocol's second amendment, one window a day per
-turbine at 00 UTC: 7,633 windows in 2024 (5,397, 1,175, 1,061) and 5,804 at
+The daily test sets, the secondary dense grids of the protocol's second
+amendment, have one window a day per turbine at 00 UTC: 7,633 windows in 2024 (5,397, 1,175, 1,061) and 5,804 at
 Hill of Towie in 2025. They are more windows of the same two years, not
 independent ones, and published WindFM was not run on them. 2024, per farm
 and horizon, MAE / probabilistic score:
@@ -1109,10 +1116,10 @@ The protocol's third amendment corrects every forecast-driven method (the two
 curves, the designs and their variants) per farm and lead day: a
 least-squares fit of measured power on the method's median, and a factor s
 that widens or narrows its band, both fitted on the method's own raw
-forecasts on the dense windows whose target hours all lie in the 42 days
+forecasts on the daily windows whose target hours all lie in the 42 days
 before the origin. A window keeps its raw forecast when those windows have
 too few origins: in 2024 the windows before about mid-April, and more often
-at Kelmarsh, whose dense grid has gaps. Farm-averaged errors, raw →
+at Kelmarsh, whose daily test set has gaps. Farm-averaged errors, raw →
 recalibrated, % of rated power:
 
 | Windows | Method | MAE 24 h | MAE 168 h | Probabilistic score 24 h | Probabilistic score 168 h |
@@ -1198,7 +1205,7 @@ them. On the 2024 primary windows:
 | small transformer (C) | slope b | 0.82 | 0.80 | 0.73 | 0.63 | 0.51 | 0.43 | 0.35 |
 | small transformer (C) | spread factor s | 1.62 | 1.85 | 2.32 | 2.80 | 2.99 | 3.00 | 3.00 |
 
-On the 2025 windows, fitted on the 2024 and 2025 dense windows:
+On the 2025 windows, fitted on the 2024 and 2025 daily windows:
 
 | Method | Fit | day 1 | day 2 | day 3 | day 4 | day 5 | day 6 | day 7 |
 |---|---|---|---|---|---|---|---|---|
@@ -1287,7 +1294,7 @@ its file). 2024 primary windows:
 | fitted power curve vs library power curve | MAE | −0.008 [−0.030, +0.010] tie | −0.000 [−0.019, +0.016] tie | −0.001 [−0.015, +0.012] tie | +0.004 [−0.001, +0.010] tie |
 | fitted power curve vs library power curve | probabilistic score | −0.008 [−0.030, +0.010] tie | −0.000 [−0.019, +0.016] tie | −0.001 [−0.015, +0.012] tie | +0.004 [−0.001, +0.010] tie |
 
-2024 dense windows:
+2024 daily windows:
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
@@ -1310,7 +1317,7 @@ its file). 2024 primary windows:
 | fitted power curve vs library power curve | MAE | +0.160 [+0.122, +0.195] beats | +0.148 [+0.114, +0.179] beats | +0.133 [+0.105, +0.160] beats | +0.085 [+0.065, +0.107] beats |
 | fitted power curve vs library power curve | probabilistic score | +0.160 [+0.122, +0.195] beats | +0.148 [+0.114, +0.179] beats | +0.133 [+0.105, +0.160] beats | +0.085 [+0.065, +0.107] beats |
 
-2025 dense windows:
+2025 daily windows:
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
@@ -1342,7 +1349,7 @@ The fourth amendment's variants for an unseen farm read no turbine identity and 
 measured power, and use the library curve where the designs use the fitted
 one; each farm's variant was trained on the other two farms. They are scored
 on the primary windows from 24 March 2024 12:00 UTC on: 244 windows (172, 38,
-34), and 7,355 dense windows. A, B and C, which read the farm's measurements,
+34), and 7,355 daily windows. A, B and C, which read the farm's measurements,
 are shown for reference. Day-ahead MAE, % of rated power:
 
 | Method | Hill of Towie | Kelmarsh | Penmanshiel | Farm average |
@@ -1427,12 +1434,14 @@ library curve on the 24 h MAE by +0.131 (+0.091 to +0.170); C's ties with it
 (−0.039, −0.102 to +0.016) and B's ties with it (−0.073, −0.175 to +0.016).
 Only A's qualifies; with the web app removed, no decision follows. By farm, A's
 variant ties with the library curve at 24 h at Hill of Towie, where that curve
-was itself fitted on the farm's SCADA (the amendment's caveat), and beats it
-at Kelmarsh (+0.182) and Penmanshiel (+0.197). C's variant loses to the
+was itself fitted on the farm's SCADA (the amendment's caveat), and beats it at Kelmarsh (+0.182) and Penmanshiel (+0.197). At Penmanshiel
+the library curve is a generic cubic placeholder, not a manufacturer's curve,
+so beating it says little; only Kelmarsh, with a published curve, is a clean
+test of a farm without measurements (post hoc, [Other checks](#other-checks)). C's variant loses to the
 library curve at Hill of Towie on the MAE at every horizon. B's and C's variants lose to
 A's at every horizon on both scores.
 
-On the dense windows:
+On the daily windows:
 
 | Method | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|
@@ -1460,13 +1469,13 @@ On the dense windows:
 | fine-tuned WindFM, unseen farm vs small transformer, unseen farm | MAE | −0.062 [−0.107, −0.022] loses | −0.066 [−0.110, −0.024] loses | −0.053 [−0.095, −0.013] loses | −0.003 [−0.028, +0.023] tie |
 | fine-tuned WindFM, unseen farm vs small transformer, unseen farm | probabilistic score | −0.148 [−0.199, −0.099] loses | −0.144 [−0.198, −0.095] loses | −0.124 [−0.175, −0.078] loses | −0.059 [−0.089, −0.028] loses |
 
-On the dense windows A's variant beats the library curve at every horizon
+On the daily windows A's variant beats the library curve at every horizon
 (+0.150 at 24 h), C's ties with it at every horizon, and B's loses to it at
 24, 48 and 72 h.
 
 Recalibrated, for completeness: fitted on the farm's measured power, a
 recalibrated variant is no longer a forecast without site measurements.
-Primary, then dense windows:
+Primary, then daily windows:
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
 |---|---|---|---|---|---|
@@ -1506,7 +1515,7 @@ Read from the same files, as the plan of the one scoring lists them; the
 ### Per farm and per horizon
 
 The tables of [The primary test in full](#the-primary-test-in-full),
-[The dense grids](#the-dense-grids) and
+[The daily test sets](#the-daily-test-sets) and
 [Transfer to a farm without measurements](#transfer-to-a-farm-without-measurements)
 give every method's MAE and probabilistic score per farm and horizon. At 24 h
 Hill of Towie was the hardest farm for A, B, C and the fitted curve: A's
@@ -1594,7 +1603,7 @@ Width of the 5–95% band, % of rated power:
 | published WindFM | 60.1 | 69.7 | 68.9 | 69.3 | 70.8 | 71.8 | 72.5 |
 | climatological distribution | 93.3 | 93.3 | 93.3 | 93.3 | 93.3 | 93.3 | 93.3 |
 
-MAE on the 2024 dense windows:
+MAE on the 2024 daily windows:
 
 | Method | day 1 | day 2 | day 3 | day 4 | day 5 | day 6 | day 7 |
 |---|---|---|---|---|---|---|---|
@@ -1613,7 +1622,7 @@ MAE on the 2024 dense windows:
   was 8.9% against the fitted curve's 10.9%; on day 4 they were level (15.4%
   and 15.5%), and on days 5 to 7 the curve's was lower (17.2%, 18.7% and
   20.6% against 17.5%, 19.2% and 21.2%). B's MAE was also below A's on days 5
-  to 7 (17.4%, 18.7% and 20.5%). On the dense windows the curve's MAE was also
+  to 7 (17.4%, 18.7% and 20.5%). On the daily windows the curve's MAE was also
   lower than A's on days 5 to 7 (18.0%, 19.7% and 21.0% against 18.0%, 20.1%
   and 21.4%), and B's was 18.0%, 20.0% and 21.3% on days 5 to 7 against A's 18.0%, 20.1%
   and 21.4%. These lead-day figures have no intervals in the planned results;
@@ -1634,7 +1643,7 @@ MAE on the 2024 dense windows:
   days 6 and 7 (15.0% and 17.1% against 15.1% and 17.3%); on the other days
   A's was the lowest or equal lowest.
 - **Band width.** A's 5–95% band was 42.8% of rated power wide on day 1 and
-  36.9% on day 7, and on the dense windows 43.9% and 40.7%: it did not widen
+  36.9% on day 7, and on the daily windows 43.9% and 40.7%: it did not widen
   while its error more than doubled. B's and C's were narrower, 31.0% and
   31.1% on day 1, and published WindFM's widened from 60.1% to 72.5%. By
   farm (post hoc), A's band narrowed most at Kelmarsh, from 36.6% on day 1 to
@@ -1708,10 +1717,16 @@ C are A2, B2 and C1.
 
 At 24 h the gap was small for every method but C, whose day-ahead MAE rose
 from 9.1% to 10.4%: A's went from 8.8% to 8.9%, B's from 11.0% to 10.7% and
-the fitted curve's from 10.8% to 10.9%. At 168 h every method that reads the
+the fitted curve's from 10.8% to 10.9%. Most of the growth of the small
+transformer's gap to gradient boosting comes from the changed start hours, not
+from forecast error: 63% to 83% of it, if the effect measured on 2023 carries
+over (post hoc, [Start hours](#start-hours)). At 168 h every method that reads the
 weather lost far more: A from 8.9% to 15.0%, B from 12.0% to 15.8%, C from
 9.2% to 15.7% and the fitted curve from 10.8% to 15.5%. With the analysis,
 error hardly grows with the horizon; with an issued forecast it does. The
+fitted power curve learns nothing, so its rise is the weather forecast's own
+error: its 168 h MAE rose by 4.7 points, 76% of gradient boosting's rise of
+6.2 points (post hoc, [Other checks](#other-checks)). The
 library curve's day-ahead MAE fell from 14.9% to 12.4%.
 
 ### The size of difference the primary test could detect
@@ -1739,7 +1754,7 @@ On the primary windows the farm-average interval of B against A was 0.240
 wide and that of C against A 0.099; a true skill of about half that width,
 0.12 for B and 0.05 for C, could still have ended as a tie. Per farm the
 intervals are wider: at Penmanshiel the interval of B against A was 0.610
-wide. On the dense windows the widths were 0.079 and 0.041.
+wide. On the daily windows the widths were 0.079 and 0.041.
 
 <!-- check_doc_numbers: end -->
 
@@ -2391,7 +2406,7 @@ C's band width and calibration are the same on every lead day above, and
 B's band widens only a little. In the test they
 are likely to be too confident, most at long leads. The protocol answers
 this before any test score: every result is reported raw and also
-recalibrated, with a rolling correction fitted on the dense windows that
+recalibrated, with a rolling correction fitted on the daily windows that
 ended before each origin (the protocol's third amendment). What happened in
 the test is under [What this does and does not
 show](#what-this-does-and-does-not-show).
@@ -2406,22 +2421,22 @@ show](#what-this-does-and-does-not-show).
   variant for an unseen farm with their MD5s, the training command and commit, and
   the MD5 of every training input. The prediction store accepts 2024 and 2025
   predictions of A only from those files. Its predictions for the test,
-  confirmation and dense windows are stored and were scored once.
+  confirmation and daily windows are stored and were scored once.
 - **Design B is frozen** in
   [`outputs/study/frozen/B.json`](../outputs/study/frozen/B.json): the chosen
   configuration B2, the model files of B and of the variant for an unseen farm
   with their MD5s, the training commands and commit, and the MD5 of every
   training input. Its predictions for the test, confirmation and dense
   windows are stored and were scored once; the unseen-farm variant's
-  for the 2024 test and dense windows from 24 March 2024 12:00 UTC on, the
+  for the 2024 test and daily windows from 24 March 2024 12:00 UTC on, the
   first whose 240 h of history the held runs cover.
 - **Design C is frozen** in
   [`outputs/study/frozen/C.json`](../outputs/study/frozen/C.json), the same
   way: the chosen configuration C1, the model files of C and of the
   variant for an unseen farm with their MD5s, the training commands and commit,
   and the MD5 of every training input. Its predictions for the test,
-  confirmation and dense windows are stored and were scored once; the
-  unseen-farm variant's, like B's, for the 2024 test and dense windows from
+  confirmation and daily windows are stored and were scored once; the
+  unseen-farm variant's, like B's, for the 2024 test and daily windows from
   24 March 2024 12:00 UTC on.
 - **Published WindFM** has been run on the 2024 test and 2025 confirmation
   windows (seed 0, 50 samples) and its forecasts stored as quantiles; on
@@ -2429,7 +2444,7 @@ show](#what-this-does-and-does-not-show).
   scoring scored them with the rest; their Kelmarsh and Penmanshiel
   windows of 2024 had been scored before, by the benchmark. For B's reference
   point it was also run on the 2023 validation windows, with B's sampler.
-- **The dense grids** are built: one window a day per turbine at 00 UTC, each
+- **The daily test sets (the dense grids)** are built: one window a day per turbine at 00 UTC, each
   with the issued run of 12 UTC the day before
   ([study_protocol.md, Changes](study_protocol.md#changes)).
 - **Scored once**: one execution of `scripts/study_score_once.py` scored every

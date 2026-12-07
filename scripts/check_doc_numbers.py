@@ -1140,7 +1140,7 @@ def test_claims() -> list[tuple[str, str]]:
         f"{fit_mean('test_recalibrated', 'A', 'b', 7):.2f} on day 7",
         f"its band factor s reaches the top of its range, {fit_mean('test_recalibrated', 'A', 's', 6):.1f}, by day 6",
         f"from 24 March 2024 12:00 UTC on: {n(app)} windows ("
-        + ", ".join(str(app["n_windows"][f]) for f in app["farms"]) + f"), and {n(app_dense):,} dense windows",
+        + ", ".join(str(app["n_windows"][f]) for f in app["farms"]) + f"), and {n(app_dense):,} daily windows",
         f"A's variant beats the library curve on the 24 h MAE by {ci(sk(app, 'A_app vs nwp_library'))}; C's "
         f"{verb(app, 'C_app vs nwp_library')} it ({tie(sk(app, 'C_app vs nwp_library'))}) and B's "
         f"{verb(app, 'B_app vs nwp_library')} it ({tie(sk(app, 'B_app vs nwp_library'))})",
@@ -1149,7 +1149,7 @@ def test_claims() -> list[tuple[str, str]]:
         f"{verb(app, 'A_app vs nwp_library', farm='kelmarsh')} it at Kelmarsh "
         f"({et.signed(sk(app, 'A_app vs nwp_library', farm='kelmarsh')['skill'])}) and Penmanshiel "
         f"({et.signed(sk(app, 'A_app vs nwp_library', farm='penmanshiel')['skill'])})",
-        f"On the dense windows A's variant beats the library curve {every(app_dense, 'A_app vs nwp_library', 'beats')} "
+        f"On the daily windows A's variant beats the library curve {every(app_dense, 'A_app vs nwp_library', 'beats')} "
         f"({et.signed(sk(app_dense, 'A_app vs nwp_library')['skill'])} at 24 h), C's ties with it "
         f"{every(app_dense, 'C_app vs nwp_library', 'tie')}, and B's loses to it at "
         f"{where(app_dense, 'B_app vs nwp_library', 'loses')}",
@@ -1162,7 +1162,7 @@ def test_claims() -> list[tuple[str, str]]:
         f"were level ({day(t, 'A', 4)}% and {day(t, 'nwp_fitted', 4)}%), and on days {run_of(curve_days)} the curve's "
         f"was lower ({pcts(t, 'nwp_fitted', curve_days)} against {pcts(t, 'A', curve_days)})",
         f"B's MAE was also below A's on days {run_of(b_days)} ({pcts(t, 'B', b_days)})",
-        f"On the dense windows the curve's MAE was also lower than A's on days {run_of(dense_curve_days)} "
+        f"On the daily windows the curve's MAE was also lower than A's on days {run_of(dense_curve_days)} "
         f"({pcts(dense, 'nwp_fitted', dense_curve_days)} against {pcts(dense, 'A', dense_curve_days)})",
         f"and B's was {pcts(dense, 'B', b_days)} on days {run_of(b_days)} against A's {pcts(dense, 'A', b_days)}",
         f"On days 1 to 6 the mean errors of A and C lay between {et.signed(lo[0], 2)} points ({lo[1]} on day {lo[2]}, "
@@ -1176,7 +1176,7 @@ def test_claims() -> list[tuple[str, str]]:
         f"B's probabilistic score was slightly below A's on days 6 and 7 ({day(t, 'B', 6, 'prob')}% and "
         f"{day(t, 'B', 7, 'prob')}% against {day(t, 'A', 6, 'prob')}% and {day(t, 'A', 7, 'prob')}%)",
         f"A's 5–95% band was {day(t, 'A', 1, 'band_5_95')}% of rated power wide on day 1 and "
-        f"{day(t, 'A', 7, 'band_5_95')}% on day 7, and on the dense windows {day(dense, 'A', 1, 'band_5_95')}% and "
+        f"{day(t, 'A', 7, 'band_5_95')}% on day 7, and on the daily windows {day(dense, 'A', 1, 'band_5_95')}% and "
         f"{day(dense, 'A', 7, 'band_5_95')}%: {kept}",
         f"A's band narrowed most at {FARMS[most]}, from {day(t, 'A', 1, 'band_5_95', most)}% on day 1 to "
         f"{day(t, 'A', 7, 'band_5_95', most)}% on day 7; on day 7 the issued forecast's hub-height wind there "
@@ -1203,7 +1203,7 @@ def test_claims() -> list[tuple[str, str]]:
         f"a true skill of about half that width, {width(t, 'B vs A') / 2:.2f} for B and {width(t, 'C vs A') / 2:.2f} "
         f"for C",
         f"at Penmanshiel the interval of B against A was {width(t, 'B vs A', 'penmanshiel'):.3f} wide",
-        f"On the dense windows the widths were {width(dense, 'B vs A'):.3f} and {width(dense, 'C vs A'):.3f}",
+        f"On the daily windows the widths were {width(dense, 'B vs A'):.3f} and {width(dense, 'C vs A'):.3f}",
         "in " + ", ".join(str(t["n_blocks"][f]) for f in t["farms"][:-1]) + f" and {t['n_blocks'][t['farms'][-1]]} "
                                                                              f"blocks of 14 days",
         f"A's MAE rose from {day(t, 'A', 1)}% of rated power on day 1 to {day(t, 'A', 7)}% on day 7",
@@ -1401,6 +1401,9 @@ def posthoc_claims() -> list[tuple[str, str]]:
         f"primary set), and {P('sh.share.growth.primary')} to {P('sh.share.growth.zero')} of its growth from "
         f"validation, where the gap was {P('sh.gap.v')} points",
         f"skills against it were {P('sh.Cnt.td')} on the daily 2024 set",
+        f"At 72 h the interval's lower end is {P('t.mae72.A-Anh.avg:lo')}, so that verdict depends on the random "
+        f"draw of the resampling: with {a72['other_seeds']['n']} other bootstrap seeds it held in only "
+        f"{P('is.Anh72.same')}, and with {big:,} resamples it is a {a72['resamples_200000']['verdict']}",
         f"forecast days 5 to 7 together, gradient boosting's MAE was higher than the fitted power curve's by "
         f"{P('ld.t.Afit.567')} points on the primary test set (95% interval {P('ld.t.Afit.567:ci')}) and by "
         f"{P('ld.td.Afit.567')} ({P('ld.td.Afit.567:ci')}) on the daily 2024 set, "

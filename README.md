@@ -156,7 +156,13 @@ forecast origin (the hour the forecast is made), with 240 h of history and
 every 24 h. The primary test set is the 2024 windows of all three farms that
 have an issued run (253 windows); the second-year test set (the protocol's
 confirmation set) is Hill of Towie in 2025 (194 windows). The daily test sets
-(the protocol's dense grids), one window a day per turbine, are secondary.
+(the protocol's dense grids), one window a day per turbine starting at
+00 UTC, are secondary; they hold every Kelmarsh and
+Penmanshiel primary window and some of Hill of Towie's, so they are not
+independent of the primary set. Each turbine's training and validation
+windows start at a fixed hour of the day, which differs between the turbines
+of a farm; in the test most turbines start at other hours (post hoc finding,
+[above](#results)).
 The window counts and rules are in
 [docs/data.md](docs/data.md#window-index) and the protocol.
 
@@ -164,9 +170,9 @@ The window counts and rules are in
 
 | Method | Reads | Output |
 |---|---|---|
-| gradient boosting (A) | the forecast's hub-height wind, direction, shear and density; the forecast through the fitted curve from 3 h before to 3 h after the hour; lead time, hour, month; recent power and recent forecast bias; the turbine | 19 quantiles |
+| gradient boosting (A) | the forecast's hub-height wind, direction, shear and density; the forecast through the fitted curve from 3 h before to 3 h after the hour; lead time, hour, month; recent power and recent forecast bias; the turbine's identity (only gradient boosting is told it) | 19 quantiles |
 | fine-tuned WindFM (B): published WindFM with a forecast input | 240 h of SCADA; the forecast added at each of the 168 forecast positions through a zero-initialised linear layer | 50 samples |
-| small transformer (C), trained from scratch | an encoder of the 240 h of history and one query per forecast hour carrying that hour's forecast | 19 quantiles of the error left by the forecast through the fitted curve |
+| small transformer (C), trained from scratch | an encoder of the 240 h of history and one query per forecast hour carrying that hour's forecast; not told the turbine, but in training it could infer it from the start hour, and did (post hoc finding) | 19 quantiles of the error left by the forecast through the fitted curve |
 | Baselines | persistence (the last measured power, repeated); the turbine's mean power over the year before (climatology) and its distribution; the persistence-to-climatology blend; the forecast's hub-height wind through the turbine model's catalogue curve (the library power curve forecast) and through a curve fitted per farm on 2017–2022 (the fitted power curve forecast); published WindFM on measured history | |
 
 Each design has at most three configurations, listed in its script before
@@ -230,7 +236,8 @@ the dated amendments are in the protocol.
   wind-farm file, hourly table, window index or prediction file can be
   checked against the one the study used by its MD5; a weather answer or a
   trained model file cannot, because its bytes differ even when its content
-  is the same ([Did my rerun match?](#did-my-rerun-match)). Each result file
+  is the same; for the weather, a checksum of the hourly values alone is
+  recorded (post hoc; [Did my rerun match?](#did-my-rerun-match)). Each result file
   of the benchmark records the command that produced it.
 - **Names in the result files and in the protocol are those of their date.**
   A result file records its command and, for the study, its commit, with the
@@ -411,14 +418,16 @@ models' records under
 - Weather answers (`data/open_meteo/raw/`). Each answer states how long
   Open-Meteo took to compute it (`generationtime_ms`), which differs on every
   request, so a fresh download never has the MD5 recorded in `weather.json`,
-  even when every weather value is the same. Compare the hourly values; the
-  archive holds the answers the study used. Open-Meteo may also have revised
-  its archive since.
+  even when every weather value is the same. A checksum of the hourly values
+  alone is recorded instead (post hoc,
+  `outputs/study/posthoc/weather_values.json`), and
+  `python scripts/posthoc_weather_values.py --compare DIR` compares a fresh
+  download with it; the archive holds the answers the study used. Open-Meteo
+  may also have revised its archive since.
 - Trained model files. A pickled gradient-boosting file differs in its bytes
   even when its model is the same: A retrained with seed 0 on the laptop had
-  all 11,400 trees identical to the frozen model and a different MD5. Saved
-  transformer files differ in the same way (C). Compare their prediction
-  files.
+  all 11,400 trees identical to the frozen model and a different MD5. The small transformer's saved files differ in the same way. Compare their
+  prediction files.
 
 **Matches only approximately: models trained again.** Training again does
 not give the same models. When the three frozen models, trained on the
@@ -815,7 +824,8 @@ directories:
 The files in git under `outputs/` record the MD5 of the git-ignored files
 they were made from or describe, so a rebuilt wind-farm file, table or
 prediction file can be checked against the one used; weather answers and
-trained model files are compared by their content instead
+trained model files are compared by their content instead, the weather
+answers through the recorded checksum of their hourly values
 ([Did my rerun match?](#did-my-rerun-match)). The cached weather answers are
 the study's record of the weather: Open-Meteo may revise its archives, and a
 re-fetch can differ. The full layout, with what each file holds, is in
@@ -854,10 +864,15 @@ hour (wind speed in m/s, wind direction in degrees, power in MW, air density
 in kg/m³, temperature in K, pressure in Pa), normalises each input window by
 its own mean and spread, accepts up to 512 hours of context and generates the
 future token by token. The benchmark and the study sample it with
-temperature 1 and top-p 1. Its code is the `WindFM/` git submodule; the
+temperature 1 and top-p 1 and take the median of the samples as the point
+forecast, as WindFM's example script does. The WindFM paper takes its point
+forecasts as the mean of 20 samples at temperature 0.6 and top-p 0.9 for the
+MAE (at temperature 0.9 for the RMSE), tests up to 72 hourly steps ahead and
+uses no persistence or weather-forecast baseline; how the study's two WindFMs
+would score with those settings was not measured. Its code is the `WindFM/` git submodule; the
 weights are downloaded from Hugging Face (`NeoQuasar/WindFM`,
-`NeoQuasar/WindFM-Tokenizer`) and used as published, except where design B
-fine-tunes them.
+`NeoQuasar/WindFM-Tokenizer`) and used as published, except where the fine-tuned WindFM (design B)
+trains them further.
 
 Hang Fan, Yu Shi, Zongliang Fu, Shuo Chen, Wei Wei, Wei Xu and Jian Li
 (2025). WindFM: An Open-Source Foundation Model for Zero-Shot Wind Power
