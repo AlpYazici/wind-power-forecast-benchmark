@@ -831,3 +831,21 @@ of this protocol.
 The first sentence of [Question](#question) named the project by its former
 name, the name of the web app the repository started as; that word was
 replaced by "The project". Nothing else in the original text changed.
+
+### 7 December 2026: the paper quotes the primary question word for word
+
+Made after the one scoring. It changes no rule, design, prediction or score
+of this protocol.
+
+After the scoring, the paper (`paper/paper.tex`) reworded the primary
+question of [Question](#question) and left out "given the same information".
+The paper now quotes the question word for word and says plainly that the
+designs as built did not receive the same information: only design A is
+given the turbine's identity, as the design table above already lists; A
+reads three summaries of the measured history where B and C read 240 h of
+it; only A reads weather from before the origin (the hours since the run was
+initialised); and in training every turbine's windows start at its own hour
+of day, a different hour for each turbine of a farm, so a design that reads
+the hour of day can infer the turbine from it, which C did
+([`posthoc/start_hour.json`](../outputs/study/posthoc/start_hour.json)). The
+question answered is therefore narrower than the one written above.
