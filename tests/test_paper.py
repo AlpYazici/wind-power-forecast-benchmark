@@ -159,12 +159,6 @@ def test_a_start_hour_record_against_the_text_is_refused(monkeypatch):
         make_numbers.posthoc_checks()
 
 
-def test_the_bar_chart_lists_every_method_of_the_primary_table_lowest_first():
-    lines = make_figures.primary().splitlines()[2:]
-    values = [float(x.split(";")[2] if x.split(";")[2] != "nan" else x.split(";")[3]) for x in lines]
-    assert len(values) == len(make_numbers.run("t")["errors_pct_rated"]["mae"]["24"]) and values == sorted(values)
-
-
 def test_the_example_week_has_168_hours_where_the_data_are_present():
     week = make_figures.week()
     if week is None:

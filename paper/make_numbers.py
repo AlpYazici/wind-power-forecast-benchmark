@@ -318,8 +318,6 @@ def special() -> dict[str, str]:
         "b.steps": count(b["train"]["fits"][chosen()["B"]]["steps"]),
         "b.epochs": count(b["train"]["configs"][chosen()["B"]]["epochs"]),
         "c.steps": count(c["train"]["fits"][chosen()["C"]]["steps"]),
-        # Lead days 5-7 on the dense grid: B against A
-        "ld.td.BA.max567": f"{max(abs(lead_day('td', d, 'mae', 'B') - lead_day('td', d, 'mae', 'A')) for d in '567'):.2f}",
         # Part 1's issued-forecast skill in words, the recalibration pairs that gained, the curve's gap to A
         "bm.issued.mae24.windfm-lib.avg:pct": pct(100 * abs(is_skill["nwp_library"]["mae"]["24"]["farm_average"]["skill"]),
                                                   0),
@@ -337,13 +335,24 @@ def special() -> dict[str, str]:
         raise ValueError("the text says every lead day is too high at Hill of Towie and too low at Kelmarsh")
     if max(wx["kelmarsh"]) >= 0:
         raise ValueError("the text says the issued wind was below the analysis at Kelmarsh on every lead day")
-    if not all(lead_day("t", d, "mae", m) < lead_day("t", d, "mae", "A") for d in "567" for m in ("B", "fit")):
-        raise ValueError("the text says B and the fitted curve were below A on lead days 5 to 7")
-    if skill("t", "mae", "24", "C", "A", "avg")["ci95"][1] >= skill("td", "mae", "24", "C", "A", "avg")["ci95"][0]:
-        raise ValueError("the text says C's primary and dense intervals against A do not overlap")
+    if lead_day("t", "7", "band", "A") > lead_day("t", "1", "band", "A"):
+        raise ValueError("the text says A's 5-95% band did not widen from day 1 to day 7")
+    if not all(lead_day("t", d, "mae", "fit") < lead_day("t", d, "mae", "A") for d in "567"):
+        raise ValueError("the text says the fitted curve was below A on lead days 5 to 7 in 2024")
+    if not (all(lead_day("t", d, "mae", "A") < lead_day("t", d, "mae", "fit") for d in "123")
+            and all(lead_day("c", d, "mae", "A", "hot") < lead_day("c", d, "mae", "fit", "hot") for d in "12345")):
+        raise ValueError("the text says A's lead over the curve lay in days 1-3 in 2024 and 1-5 in 2025")
+    c567 = [(lead_day("c", d, "mae", "A", "hot"), lead_day("c", d, "mae", "fit", "hot")) for d in "567"]
+    if not (c567[0][0] < c567[0][1] and pct(c567[1][0]) == pct(c567[1][1]) and c567[2][0] > c567[2][1]):
+        raise ValueError("the text says in 2025 A was below the curve on day 5, level on day 6 and above on day 7")
+    primary, dense = skill("t", "mae", "24", "C", "A", "avg"), skill("td", "mae", "24", "C", "A", "avg")
+    if not (dense["skill"] > primary["ci95"][1] and primary["skill"] < dense["ci95"][0]):
+        raise ValueError("the text says C's primary and dense skills against A each lie outside the other's interval")
     if not (error("c", "mae", "24", "A", "hot") < error("c", "mae", "24", "fit", "hot")
             < error("c", "mae", "24", "B", "hot") < error("c", "mae", "24", "C", "hot")):
         raise ValueError("the text gives the 2025 order A, fitted curve, B, C")
+    if not error("cd", "mae", "24", "C", "hot") < min(error("cd", "mae", "24", m, "hot") for m in ("fit", "B")):
+        raise ValueError("the text says C came before the curve and B on the dense 2025 windows")
     return out
 
 
