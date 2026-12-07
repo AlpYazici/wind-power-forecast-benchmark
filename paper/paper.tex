@@ -147,17 +147,18 @@ transformers or pretraining cannot match gradient boosting.
 \paragraph{Background.} Reviews describe the chain from NWP to statistical correction and probabilistic
 forecasts \citep{foley2012current,sweeney2020future,vannitsem2021statistical}; the reference forecasts and
 quantile evaluation here follow \citet{madsen2005standardizing}, \citet{nielsen1998reference} and
-\citet{pinson2007nonparametric}. Quantile gradient boosting won the wind track of GEFCom2014
-\citep{landry2016gbm,hong2016gefcom2014}, and trees often stay ahead of deep models on tabular data
-\citep{grinsztajn2022tree,shwartzziv2022tabular,januschowski2022trees,mcelfresh2023neural,zeng2023transformers}.
-Model output statistics (MOS) learn from past forecasts \citep{glahn1972mos,gneiting2005emos}; models
-trained on observed weather and applied to forecasts, as here, are expected to do worse
-\citep{marzban2006mos}. Chronos, TimesFM, Moirai and Lag-Llama report strong zero-shot accuracy
-\citep{ansari2024chronos,das2024decoder,woo2024unified,rasul2023lagllama}; Chronos-2 adds covariates
-\citep{ansari2025chronos2}, such models beat XGBoost in aggregate on 54 energy data sets
-\citep{obermeier2026fets} and matched transformers trained from scratch for household load
-\citep{meyer2025benchmarking}, and weather inputs helped nearly all models in wind forecasting
-\citep{zater2026empirical}.
+\citet{pinson2007nonparametric}. Quantile gradient boosting won the wind track of GEFCom2014 \citep{landry2016gbm,hong2016gefcom2014}.
+Trees often stay ahead of deep models on tabular data
+\citep{grinsztajn2022tree,shwartzziv2022tabular,januschowski2022trees}, though not on every data set
+\citep{mcelfresh2023neural}, and one-layer linear models beat a line of long-range transformers
+\citep{zeng2023transformers}. Model output statistics (MOS) learn from past forecasts
+\citep{glahn1972mos,gneiting2005emos}; models trained on observed weather and applied to forecasts, as
+here, are expected to do worse than MOS \citep{marzban2006mos}. Chronos, TimesFM, Moirai and Lag-Llama
+report strong zero-shot accuracy \citep{ansari2024chronos,das2024decoder,woo2024unified,rasul2023lagllama}
+and Chronos-2 adds covariates \citep{ansari2025chronos2}; covariate-informed foundation models beat
+XGBoost in aggregate on 54 energy data sets \citep{obermeier2026fets}, foundation models matched
+transformers trained from scratch for household load \citep{meyer2025benchmarking}, and weather inputs
+helped nearly all models compared in wind forecasting \citep{zater2026empirical}.
 
 \paragraph{Studies closest to this one.} Two 2026 preprints run the released WindFM, without fine-tuning,
 on measured wind-farm output, both day-ahead. \citet{xu2026uniwind} compare it at Penmanshiel, one of the
@@ -332,8 +333,8 @@ the horizon, and has no persistence or weather-forecast baseline \citep{fan2025w
 
 \subsection{The three methods}\label{sec:designs}
 
-\paragraph{Gradient boosting (A).} Scikit-learn's \texttt{HistGradientBoostingRegressor} (version 1.9.1)
-\citep{friedman2001greedy}, one model per quantile, trained with the pinball loss, for which a quantile is
+\paragraph{Gradient boosting (A).} A gradient boosting machine \citep{friedman2001greedy}, scikit-learn's
+\texttt{HistGradientBoostingRegressor} (version 1.9.1), with one model per quantile, trained with the pinball loss, for which a quantile is
 the optimal point forecast \citep{gneiting2011quantiles}. For each forecast hour it reads that hour's
 forecast hub-height wind, direction, shear exponent and air density; the fitted power curve's forecast
 from 3~h before to 3~h after the hour; the lead time, hour of day and month; three summaries of the
@@ -670,10 +671,9 @@ the fitted power curve's by \R{ld.t.Afit.567} points on the primary test set (95
 Hill of Towie in 2025 (\R{ld.c.Afit.567}; \R{ld.c.Afit.567:ci}) or on the daily 2025 set
 (\R{ld.cd.Afit.567}; \R{ld.cd.Afit.567:ci}). In 2025 its MAE was below the curve's on day 5
 (\R{c.day5.mae.A.hot} against \R{c.day5.mae.fit.hot}), level on day 6 (\R{c.day6.mae.A.hot} and
-\R{c.day6.mae.fit.hot}) and above it on day 7 (\R{c.day7.mae.A.hot} against \R{c.day7.mae.fit.hot}). The
-fine-tuned WindFM differed from gradient boosting over days 5 to 7 by \R{ld.t.AB.567} points
-(\R{ld.t.AB.567:ci}) on the primary test set, and its interval contained zero on every set: on those days
-the two cannot be told apart.
+\R{c.day6.mae.fit.hot}) and above it on day 7 (\R{c.day7.mae.A.hot} against \R{c.day7.mae.fit.hot}). Gradient boosting's MAE over days 5 to 7 minus the fine-tuned WindFM's was
+\R{ld.t.AB.567} points (\R{ld.t.AB.567:ci}) on the primary test set, and its interval contained zero on
+every set: on those days the two cannot be told apart.
 
 \paragraph{The protocol's second point score, RMSE.}\label{sec:rmse} The scoring stored the RMSE, but the
 planned write-up reported only the MAE. On the RMSE (Table~\ref{tab:rmse}) gradient boosting's lead over
@@ -712,8 +712,8 @@ transformer, while the worst seed of gradient boosting, with or without the turb
 (Table~\ref{tab:seeds}). Each retrained transformer was paired with
 each retrained gradient boosting, \R{s.pairs} pairings per transformer, and again with each one without the
 turbine; no pairing met the success criterion on any test set (Table~\ref{tab:seedpairs}). On the primary windows the
-retrained transformers did slightly worse against gradient boosting than the original ones (skills
-\R{s.t.BA} and \R{s.t.CA}, against \R{t.mae24.B-A.avg@2} and \R{t.mae24.C-A.avg@2}). In every seed, as originally, the small transformer came before
+retrained transformers did slightly worse against gradient boosting than the original ones (skills \R{s.t.BA} for the fine-tuned WindFM and \R{s.t.CA} for the small transformer, against
+\R{t.mae24.B-A.avg@2} and \R{t.mae24.C-A.avg@2} for the originals). In every seed, as originally, the small transformer came before
 the fine-tuned WindFM on the primary windows and after it in 2025, an order the start hours may explain. The original fine-tuned WindFM's day-ahead MAE
 on the primary windows, \R{s.hw.B.t.frozen}, was below that of each retrained one (\R{s.hw.B.t.seeds}),
 though not in 2025, so the planned result shows it at the favourable end of what its training gives.
@@ -772,9 +772,10 @@ trained models lost when issued forecasts replaced the analysis, the bands were 
 prescribed rule did not correct this. Training on issued forecasts, as MOS does
 \citep{glahn1972mos,marzban2006mos}, is the obvious next test; it cannot remove the forecast's own error but
 could make the ranges more honest. On the MAE, gradient boosting's advantage over the fitted curve lay in the first three forecast
-days in 2024 and the first five at Hill of Towie in 2025. Not compared, and not covered: MOS fitted on
-issued forecasts \citep{gneiting2005emos}, ensemble weather forecasts, quantile regression on the fitted
-curve's output, covariate-taking foundation models such as Chronos-2 \citep{ansari2025chronos2,obermeier2026fets},
+days in 2024 and the first five at Hill of Towie in 2025. Not compared, and not covered: MOS or ensemble MOS fitted on
+issued forecasts \citep{glahn1972mos,gneiting2005emos}, ensemble weather forecasts, quantile regression on
+the fitted curve's output, foundation models that take covariates such as Chronos-2
+\citep{ansari2025chronos2}, which were ahead of gradient boosting on energy data \citep{obermeier2026fets},
 and weather from more than one grid point per farm.
 
 \section{Limitations}\label{sec:limitations}
@@ -852,7 +853,8 @@ and the published WindFM weights), \texttt{dense} (the forecasts of the daily te
 \texttt{validation} (the forecasts of the 2023 validation windows) and \texttt{posthoc} (the forecasts of
 the models retrained after scoring).
 % TODO(author): add the archive's identifier (DOI) here once it is assigned.
-The archive is under CC~BY~4.0; its inputs keep their own terms.
+The archive is under CC~BY~4.0; its inputs keep their own terms, and the published WindFM weights and the
+fine-tuned WindFM models keep WindFM's MIT notice.
 
 The frozen models were trained on a laptop with Apple silicon (the fine-tuned WindFM on its MPS device,
 the others on its CPU; torch \R{f.torch}, scikit-learn \R{f.sklearn}), whose records name the software,
@@ -874,7 +876,7 @@ gradient-boosting model files differ in checksum even when every tree is the sam
 checksum of the hourly values alone is recorded (\texttt{outputs/study/posthoc/weather\_values.json}), and
 \texttt{scripts/posthoc\_weather\_values.py -{}-compare} compares a fresh download with it.
 
-A rerun can differ in five ways. \texttt{requirements-lock.txt} pins the versions, under Python 3.12, of
+A rerun can differ in six ways. \texttt{requirements-lock.txt} pins the versions, under Python 3.12, of
 the packages the code imports, but not of their dependencies. Open-Meteo may revise its archive, so newly
 downloaded weather can differ from the answers the study read; the values checksum shows whether it does.
 Training again does not reproduce the models exactly (Section~\ref{sec:seeds}). The WindFM weights are
