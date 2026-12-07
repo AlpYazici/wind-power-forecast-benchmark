@@ -22,10 +22,13 @@ FARMS, <h> a horizon of HORIZONS, <d> a lead day 1-7:
                                       width), le5 ... le95 (share of measured hours at or
                                       below the quantile)
   n.<run>.<farm>, blocks.<run>.<farm> windows and 14-day blocks (<farm> all: the sum)
-and the keys of special() and posthoc(). A skill key ending in @2 is written with two
-decimals instead of three (running text, where the intervals are wide). The post hoc
-keys read outputs/study/posthoc/. tests/test_paper.py fails if a generated file
-differs from what this script writes.
+and the keys of special(), posthoc() and supplementary(). A skill key ending in @2 is
+written with two decimals instead of three (running text, where the intervals are wide).
+The post hoc keys read outputs/study/posthoc/; the supplementary keys and tab_seeds*.tex
+read the records and score files of the post hoc supplementary models trained on the
+server (outputs/study/supplementary/server/, docs/supplementary.md) and the laptop's
+seed 0 check (outputs/study/supplementary/seed0_check.json). tests/test_paper.py fails
+if a generated file differs from what this script writes.
 
 Usage (from the repository root):
     python paper/make_numbers.py
@@ -86,6 +89,33 @@ def pooled() -> dict:
 
 def posthoc_record(name: str) -> dict:
     return study(f"posthoc/{name}")
+
+
+SUPPLEMENTARY = "supplementary/server"
+SUPP_RUNS = {"t": "test", "c": "confirmation", "td": "test_dense", "cd": "confirmation_dense"}
+SEED_GROUPS = {"A": "A", "A_nt": "A without turbine", "B": "B", "C": "C"}
+SEED_MODELS = {"A": "S_srv_A2_seed{}", "A_nt": "S_srv_A2_no_turbine_seed{}", "B": "S_srv_B2_seed{}",
+               "C": "S_srv_C1_seed{}"}
+SEEDS = (0, 1, 2)
+
+
+def supp_run(key: str) -> dict:
+    """The supplementary score file of one set of windows (t, c, td, cd)."""
+    return study(f"{SUPPLEMENTARY}/scores_{SUPP_RUNS[key]}.json")
+
+
+def supp_models() -> list[dict]:
+    """The records of the supplementary models trained on the server, by file name."""
+    return [study(f"{SUPPLEMENTARY}/{p.name}") for p in sorted((ROOT / "outputs/study" / SUPPLEMENTARY).glob("model_*.json"))]
+
+
+def seed_values(key: str, group: str, metric: str = "mae_24") -> dict:
+    """Farm-averaged error of a group's seeds (seed0 ... spread, min, max, frozen), % of rated."""
+    return supp_run(key)["seeds"]["groups"][group][metric]
+
+
+def seed_model(group: str, k: int) -> str:
+    return SEED_MODELS[group].format(k)
 
 
 # --- Formats ---------------------------------------------------------------
@@ -383,6 +413,134 @@ def posthoc() -> dict[str, str]:
     return out
 
 
+def one(values):
+    """The value that all *values* share."""
+    (value,) = set(values)
+    return value
+
+
+def span(lo: str, hi: str) -> str:
+    """'lo to hi', or a single value when both are written alike."""
+    return lo if lo == hi else f"{lo} to {hi}"
+
+
+def sci(x: float) -> str:
+    """A small number as $7.1\\times10^{-2}$."""
+    mantissa, exponent = f"{x:.1e}".split("e")
+    return f"${mantissa}\\times10^{{{int(exponent)}}}$"
+
+
+def supplementary() -> dict[str, str]:
+    """Keys of the post hoc supplementary models: A, A without turbine, B and C retrained with seeds 0-2
+    on the server (docs/supplementary.md); labelled post hoc in the text."""
+    models, out = supp_models(), {}
+    hw = [m["hardware"] for m in models]
+    devices = {d: one(m["device"] for m in models if m["design"] == d) for d in "ABC"}
+    if devices != {"A": "cpu", "B": "cuda", "C": "cpu"}:
+        raise ValueError("the text says B was trained on the GPU and A and C on the CPU")
+    a, b, c = study("design_a.json"), study("design_b.json"), study("design_c.json")
+    out.update({"s.models": count(len(models)),
+                "s.lap.models": count(len(list((ROOT / "outputs/study/supplementary").glob("model_*.json")))),
+                "s.commit": one(supp_run(k)["git_commit"][:7] for k in SUPP_RUNS),
+                "s.mach": f"{one(h['system'] for h in hw)} {one(h['machine'] for h in hw)}".replace("_", "\\_"),
+                "s.cpus": str(one(h["cpu_count"] for h in hw)),
+                "s.gpu": one(h["gpu"] for h in hw if h.get("gpu")),
+                "s.torch": one(h["torch"] for h in hw),
+                "s.threads": str(one(m["threads"] for m in models)),
+                "f.torch": one([b["train"]["torch"], c["train"]["torch"]]),
+                "f.sklearn": a["sklearn"]})
+
+    # Seeds: spread on the primary windows and the gaps between the designs' seed ranges (24 h MAE)
+    for g, short in (("A", "A"), ("A_nt", "Ant"), ("B", "B"), ("C", "C")):
+        out[f"s.t.spread.{short}"] = f"{seed_values('t', g)['spread']:.2f}"
+    gaps = supp_run("t")["seeds"]["gaps"]
+    cross = [gaps[f"{x} vs {y}"]["mae_24"] for x in ("A", "A_nt") for y in ("B", "C")]
+    if any(g["overlap"] or g["lower"] not in ("A", "A_nt") for g in cross):
+        raise ValueError("the text says the seed ranges of A and A without turbine lie below those of B and C")
+    out.update({"s.t.gap.min": f"{min(g['gap_between_ranges'] for g in cross):.2f}",
+                "s.t.gap.max": f"{max(g['gap_between_ranges'] for g in cross):.2f}"})
+
+    # Seed pairings under the success criterion, every set of windows
+    verdicts = [v for k in SUPP_RUNS for per in supp_run(k)["seed_verdicts"].values() for v in per.values()]
+    if any(v["n_pairings_met"] for v in verdicts):
+        raise ValueError("the text says no seed pairing met the success criterion")
+    out["s.pairs"] = count(one(len(v["pairings"]) for v in verdicts))
+    t = supp_run("t")
+
+    def first(pair: str) -> dict:
+        return t["success_criterion"][pair]["conditions"]["1_mae_24h_ci975_above_0"]
+
+    for d in "BC":
+        skills = [first(p)["skill"] for p in t["seed_verdicts"][d]["A"]["pairings"]]
+        if max(skills) >= skill("t", "mae", "24", d, "A", "avg")["skill"]:
+            raise ValueError("the text says every pairing's skill lies below the frozen design's")
+        out[f"s.t.{d}A"] = f"{signed(min(skills), 2)} to {signed(max(skills), 2)}"
+
+    # Order of the designs in every seed
+    for key in SUPP_RUNS:
+        for label, r in supp_run(key)["ranking"].items():
+            order = r["lowest_first"]
+            if label != "frozen":
+                k = int(label.split()[1])
+                if order[:2] != [seed_model("A", k), seed_model("A_nt", k)]:
+                    raise ValueError("the text says A, then A without turbine, came first in every seed")
+            if key in ("t", "c"):
+                names = ({"B": "B", "C": "C"} if label == "frozen"
+                         else {d: seed_model(d, int(label.split()[1])) for d in "BC"})
+                if (order.index(names["C"]) < order.index(names["B"])) != (key == "t"):
+                    raise ValueError("the text says C came before B in 2024 and B before C in 2025, in every seed")
+
+    # The turbine feature: same-seed cost to A, and its share of A's 24 h lead over B and C
+    def at(key: str, g: str, k: int) -> float:
+        return seed_values(key, g)[f"seed{k}"]
+
+    shares = []
+    for key in ("t", "c"):
+        cost = [at(key, "A_nt", k) - at(key, "A", k) for k in SEEDS]
+        out[f"s.{key}.cost"] = span(f"{min(cost):.2f}", f"{max(cost):.2f}")
+        shares += [(at(key, "A_nt", k) - at(key, "A", k)) / (at(key, d, k) - at(key, "A", k)) for d in "BC" for k in SEEDS]
+    if max(shares) >= 0.5:
+        raise ValueError("the text says the turbine feature accounts for part of A's lead, not most")
+    out["s.share"] = span(pct(100 * min(shares), 0), pct(100 * max(shares), 0))
+    nt = [seed_values("t", "A_nt")[f"seed{k}"] for k in SEEDS]
+    out["s.nt.t.mae24"] = span(pct(min(nt)), pct(max(nt)))
+    sk = {key: [supp_run(key)["skill"][f"{seed_model('A_nt', k)} vs {seed_model('A', k)}"] for k in SEEDS]
+          for key in SUPP_RUNS}
+    m24 = [s["mae"]["24"]["farm_average"] for s in sk["t"]]
+    if any(s["verdict"] != "loses" or s["verdict_975"] != "tie" for s in m24):
+        raise ValueError("the text says A without turbine's 24 h MAE loses at 95% and ties at 97.5%")
+    if not all(s["prob"][h]["farm_average"]["verdict"] == "loses" for s in sk["t"] for h in ("24", "48", "72")):
+        raise ValueError("the text says A without turbine loses on the probabilistic score at 24, 48 and 72 h")
+    if not all(s[m]["168"]["farm_average"]["verdict"] == "tie" for s in sk["t"] for m in ("mae", "prob")):
+        raise ValueError("the text says A without turbine ties at 168 h on both scores")
+    if not all(s[m][h]["farm_average"][v] == "loses" for s in sk["c"] for m in ("mae", "prob") for h in HORIZONS
+               for v in ("verdict", "verdict_975")):
+        raise ValueError("the text says A without turbine loses at every horizon in 2025")
+    out.update({"s.nt.t.skill": span(signed(min(s["skill"] for s in m24), 2), signed(max(s["skill"] for s in m24), 2)),
+                "s.nt.t.ub": span(signed(min(s["ci975"][1] for s in m24)), signed(max(s["ci975"][1] for s in m24)))})
+
+    # Seed 0 on the server against the frozen models (trained on the laptop), and the laptop's own rerun
+    lap = study("supplementary/seed0_check.json")["training_path"]["designs"]
+    if (lap["A"]["weights"]["trees_with_identical_nodes"] != lap["A"]["weights"]["trees"]
+            or lap["C"]["weights"]["tensors_identical"] != lap["C"]["weights"]["tensors"]
+            or lap["B"]["weights"]["tensors_identical"] == lap["B"]["weights"]["tensors"]):
+        raise ValueError("the text says the laptop's rerun reproduced A's and C's weights but not B's")
+    dev = {d: max(abs(v["seed0"] - v["frozen"]) for key in SUPP_RUNS
+                  for g, per in supp_run(key)["seeds"]["groups"].items() if g == d for v in per.values()) for d in "AC"}
+    bt, bcf = seed_values("t", "B"), seed_values("c", "B")
+    if not (bt["frozen"] < bt["min"] and bcf["frozen"] >= bcf["max"]):
+        raise ValueError("the text says the frozen B was below every server seed in 2024 and not below any in 2025")
+    b0 = t["skill"][f"{seed_model('B', 0)} vs B"]["mae"]["24"]["farm_average"]
+    if b0["verdict_975"] != "loses":
+        raise ValueError("the text says the server's B seed 0 loses to the frozen B on the 24 h MAE")
+    out.update({"s.hw.AC": f"{max(dev.values()):.2f}",
+                "s.hw.B.t.frozen": pct(bt["frozen"], 2), "s.hw.B.t.seeds": f"{pct(bt['min'], 2)} to {pct(bt['max'], 2)}",
+                "s.hw.B.c.frozen": pct(bcf["frozen"], 2),
+                "s.hw.B.c.seeds": f"{pct(bcf['min'], 2)} to {pct(bcf['max'], 2)}",
+                "s.hw.B0": signed(b0["skill"]), "s.hw.B0:ci975": interval(b0["ci975"])})
+    return out
+
+
 def resolve(key: str, specials: dict[str, str]) -> str:
     """The value of one key of the text."""
     if key in specials:
@@ -424,7 +582,7 @@ def keys_used(text: str) -> list[str]:
 
 
 def numbers_tex(text: str) -> str:
-    specials = {**special(), **posthoc()}
+    specials = {**special(), **posthoc(), **supplementary()}
     lines = [HEADER,
              "\\newcommand{\\R}[1]{\\ifcsname R@#1\\endcsname\\csname R@#1\\endcsname\\else"
              "\\PackageError{numbers}{No number for key #1 in generated/numbers.tex}"
@@ -630,8 +788,128 @@ def table_origin_hour() -> str:
     return tabular("llrrrrr", ["Year", "Origin (UTC)", "$n$", "A", "B", "C", "fitted curve"], rows)
 
 
+SUPP_NAMES = {"t": "2024 primary", "c": "2025", "td": "2024 dense", "cd": "2025 dense"}
+
+
+def supp_windows(key: str) -> str:
+    return count(sum(supp_run(key)["n_windows"].values()))
+
+
+def panel(columns: int, text: str) -> str:
+    return f"\\multicolumn{{{columns}}}{{@{{}}l}}{{\\emph{{{text}}}}} \\\\"
+
+
+def table_seeds() -> str:
+    """Post hoc: farm-averaged MAE at 24 and 168 h of each design's frozen model and of its seeds on the
+    server, primary and 2025 windows."""
+    cols = ["Frozen", *(f"Seed {k}" if k == SEEDS[0] else str(k) for k in SEEDS), "Spread"]
+    sets = [("t", "Primary test, 2024"), ("c", "Hill of Towie, 2025")]
+    n = len(cols)
+    head = (" & " + " & ".join(f"\\multicolumn{{{n}}}{{c}}{{{name} ({supp_windows(k)} windows)}}" for k, name in sets)
+            + f" \\\\\n\\cmidrule(lr){{2-{n + 1}}}\\cmidrule(l){{{n + 2}-{2 * n + 1}}}\nDesign & " + " & ".join(cols * 2))
+    rows = []
+    for metric, label in (("mae_24", "MAE, hours 1--24"), ("mae_168", "MAE, hours 1--168")):
+        if rows:
+            rows.append("\\addlinespace")
+        rows.append(panel(2 * n + 1, label))
+        for g, name in SEED_GROUPS.items():
+            cells = []
+            for k, _ in sets:
+                v = seed_values(k, g, metric)
+                cells += ["--" if v["frozen"] is None else num(v["frozen"], 2),
+                          *(num(v[f"seed{s}"], 2) for s in SEEDS), num(v["spread"], 2)]
+            rows.append([name] + cells)
+    return tabular("@{}l" + "r" * 2 * n + "@{}", [head], rows)
+
+
+def table_seed_errors(keys: list[str]) -> str:
+    """Post hoc: farm-averaged MAE / probabilistic score by horizon of the frozen models, the fitted curve
+    and every server model, on the supplementary score files' windows."""
+    frozen = {"A": "frozen A", "B": "frozen B", "C": "frozen C", "nwp_fitted": NAMES["nwp_fitted"]}
+    rows = []
+    for key in keys:
+        r = supp_run(key)
+        e = r["errors_pct_rated"]
+        if rows:
+            rows.append("\\midrule")
+        rows.append(panel(5, f"{SUPP_NAMES[key]} ({supp_windows(key)} windows)"))
+        methods = [(m, label) for m, label in frozen.items() if m in e["mae"]["24"]]
+        methods += [(seed_model(g, k), f"{name}, seed {k}") for g, name in SEED_GROUPS.items()
+                    if g in r["seeds"]["groups"] for k in SEEDS]
+        for m, label in methods:
+            rows.append([label] + [f"{num(e['mae'][h][m]['farm_average'], 2)} / {num(e['prob'][h][m]['farm_average'], 2)}"
+                                   for h in HORIZONS])
+    return tabular("@{}lrrrr@{}", ["Model"] + [f"{h} h" for h in HORIZONS], rows)
+
+
+def table_seed_pairs() -> str:
+    """Post hoc: the success criterion for every pairing of a B or C seed with an A (or A without turbine)
+    seed, every set of windows."""
+    rows = []
+    for key in SUPP_RUNS:
+        r = supp_run(key)
+        for d, per in r["seed_verdicts"].items():
+            for ref, v in per.items():
+                firsts = [r["success_criterion"][p]["conditions"]["1_mae_24h_ci975_above_0"] for p in v["pairings"]]
+                frozen = (skill_cell(r["success_criterion"][v["reference"]]["conditions"]["1_mae_24h_ci975_above_0"],
+                                     "ci975", False) if ref == "A" else "--")
+                rows.append([SUPP_NAMES[key], d, SEED_GROUPS[ref], frozen,
+                             f"{signed(min(s['skill'] for s in firsts))} to {signed(max(s['skill'] for s in firsts))}",
+                             signed(max(s["ci975"][1] for s in firsts)), f"{v['n_pairings_met']} of {len(v['pairings'])}"])
+    head = ["Windows", "Design", "Against", "Frozen designs", "Seed pairings", "Upper end", "Meeting"]
+    return tabular("@{}lllllrr@{}", head, rows)
+
+
+def table_seed_noturbine() -> str:
+    """Post hoc: A without turbine against A of the same seed, farm average, by horizon."""
+    rows = []
+    for key in SUPP_RUNS:
+        sk = supp_run(key)["skill"]
+        if rows:
+            rows.append("\\midrule")
+        rows.append(panel(7, f"{SUPP_NAMES[key]} ({supp_windows(key)} windows)"))
+        for metric in ("mae", "prob"):
+            for k in SEEDS:
+                s = {h: c["farm_average"] for h, c in sk[f"{seed_model('A_nt', k)} vs {seed_model('A', k)}"][metric].items()}
+                rows.append([{"mae": "MAE", "prob": "prob."}[metric] if k == SEEDS[0] else "", str(k),
+                             f"{signed(s['24']['skill'])} {bracket(s['24']['ci95'])}", bracket(s["24"]["ci975"]),
+                             *(f"{signed(s[h]['skill'])} {s[h]['verdict']}" for h in HORIZONS[1:])])
+    head = ["Score", "Seed", "24 h, 95\\%", "24 h, 97.5\\%", "48 h", "72 h", "168 h"]
+    return tabular("@{}lrlllll@{}", head, rows)
+
+
+def table_seed_hardware() -> str:
+    """Post hoc: seed 0 retrained on the server, and on the laptop, against the frozen models (trained on
+    the laptop): weights, primary test predictions and, for the server's, the 24 h MAE skill."""
+    checks = [("Server: seed 0 of the scored models", study(f"{SUPPLEMENTARY}/seed0_check.json"), True),
+              ("Laptop: a seed 0 rerun, not scored", study("supplementary/seed0_check.json"), False)]
+    rows = []
+    for label, chk, scored in checks:
+        if rows:
+            rows.append("\\midrule")
+        rows.append(panel(6, label))
+        for d in "ABC":
+            c = chk["training_path"]["designs"][d]
+            w, p = c["weights"], c["test_predictions"]
+            same = (f"{count(w['trees_with_identical_nodes'])} of {count(w['trees'])}" if d == "A"
+                    else f"{w['tensors_identical']} of {w['tensors']}")
+            largest = "--" if d == "A" else ("0" if w["max_abs_weight_diff"] == 0 else sci(w["max_abs_weight_diff"]))
+            preds = "identical" if p["identical"] else num(p["max_abs_diff_mw"], 2)
+            skills = ([skill_cell(supp_run(k)["skill"][f"{seed_model(d, 0)} vs {d}"]["mae"]["24"]["farm_average"],
+                                  "ci975", False) for k in ("t", "c")] if scored else ["--", "--"])
+            rows.append([d, same, largest, preds, *skills])
+    head = ["Design", "Identical", "Weights", "Predictions", "2024 primary", "2025"]
+    return tabular("@{}llllll@{}", head, rows)
+
+
 def tables() -> dict[str, str]:
     return {
+        "tab_seeds.tex": table_seeds(),
+        "tab_seeds_errors.tex": table_seed_errors(["t", "c"]),
+        "tab_seeds_dense.tex": table_seed_errors(["td", "cd"]),
+        "tab_seeds_pairs.tex": table_seed_pairs(),
+        "tab_seeds_noturbine.tex": table_seed_noturbine(),
+        "tab_seeds_hardware.tex": table_seed_hardware(),
         "tab_timeline.tex": table_timeline(),
         "tab_originhour.tex": table_origin_hour(),
         "tab_windows.tex": table_windows(),
