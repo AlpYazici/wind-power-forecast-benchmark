@@ -1196,7 +1196,59 @@ def test_claims() -> list[tuple[str, str]]:
         f"{et.signed(cr['ci95'][0])} to {et.signed(cr['ci95'][1])})",
         f"only A's variant beats the library curve on a farm it was not trained on "
         f"({tie(sk(app, 'A_app vs nwp_library'))})",
-    )] + [(S, headline)]
+    )] + [(S, headline)] + supplementary_claims()
+
+
+def supplementary_claims() -> list[tuple[str, str]]:
+    """(file, passage) pairs of docs/study.md's and the README's summary of the post hoc models of
+    docs/supplementary.md, rendered from the server's score files
+    (outputs/study/supplementary/server/scores_<split>.json). A passage no longer matches the page if
+    the fact it states changes."""
+    S, R = "docs/study.md", "README.md"
+    runs = [stt.load(f"supplementary/server/scores_{s}.json")
+            for s in ("test", "confirmation", "test_dense", "confirmation_dense")]
+    t, c = runs[0], runs[1]
+    seeds = (0, 1, 2)
+
+    def mae24(r, group):
+        return r["seeds"]["groups"][group]["mae_24"]
+
+    def at(r, group, k):
+        return mae24(r, group)[f"seed{k}"]
+
+    cross = [t["seeds"]["gaps"][f"{x} vs {y}"]["mae_24"] for x in ("A", "A_nt") for y in ("B", "C")]
+    below = "below" if all(not g["overlap"] and g["lower"] in ("A", "A_nt") for g in cross) else "NOT below"
+    verdicts = [v for r in runs for per in r["seed_verdicts"].values() for v in per.values()]
+    none = "NOT none" if any(v["n_pairings_met"] for v in verdicts) else "None"
+    first = all(r["ranking"][f"seed {k}"]["lowest_first"][:2] == [f"S_srv_A2_seed{k}", f"S_srv_A2_no_turbine_seed{k}"]
+                for r in runs for k in seeds)
+    nt = sorted({f"{at(t, 'A_nt', k):.1f}%" for k in seeds})
+    nt = nt[0] if len(nt) == 1 else f"{nt[0]} to {nt[-1]}"
+    shares = [(at(r, "A_nt", k) - at(r, "A", k)) / (at(r, d, k) - at(r, "A", k))
+              for r in (t, c) for d in "BC" for k in seeds]
+    bt, bc = mae24(t, "B"), mae24(c, "B")
+    frozen_b = (f"the frozen B's day-ahead MAE, {bt['frozen']:.1f}%, was "
+                f"{'below' if bt['frozen'] < bt['min'] else 'NOT below'} that of each retrained B "
+                f"({bt['min']:.1f}% to {bt['max']:.1f}%)")
+    pairings = (f"{none} of the {one(len(v['pairings']) for v in verdicts)} pairings of a B or C seed with an A seed "
+                f"met the success criterion")
+    return [(S, p) for p in (
+        f"the day-ahead MAE of a design's seeds spread by {mae24(t, 'A')['spread']:.2f} points for A, "
+        f"{mae24(t, 'B')['spread']:.2f} for B and {mae24(t, 'C')['spread']:.2f} for C, while the seed ranges of A "
+        f"and of A without turbine lay {min(g['gap_between_ranges'] for g in cross):.2f} to "
+        f"{max(g['gap_between_ranges'] for g in cross):.2f} points {below} those of B and C",
+        pairings,
+        f"Without the turbine's identity A's day-ahead MAE was {nt} on the primary windows, "
+        f"{'still below' if first else 'NOT below'} B's and C's in every seed; the identity accounts for "
+        f"{100 * min(shares):.0f}% to {100 * max(shares):.0f}% of A's day-ahead lead over B and C on the primary "
+        f"and 2025 windows",
+        f"{frozen_b}, {'though not' if bc['frozen'] >= bc['min'] else 'and also'} in 2025",
+    )] + [(R, p) for p in (
+        pairings,
+        f"A without the turbine's identity (day-ahead MAE {nt}) {'still came' if first else 'NOT'} before B and C "
+        f"in every seed",
+        f"{frozen_b} on the primary windows",
+    )]
 
 
 def pd_day_month(stamp: str) -> str:

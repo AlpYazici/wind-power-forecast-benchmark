@@ -226,6 +226,15 @@ variant beats the library curve on a farm it was not trained on (+0.131,
 +0.091 to +0.170). The pre-specified rolling recalibration made the
 forecasts worse. Every table, the verdicts with their intervals, and what the
 results do and do not show are in [docs/study.md](docs/study.md).
+
+**Post hoc: seeds and the turbine's identity.** After the scoring, each
+design was retrained on another machine with three seeds, and A also without
+the turbine's identity ([docs/supplementary.md](docs/supplementary.md);
+descriptive, not part of the protocol). None of the 9 pairings of a B or C
+seed with an A seed met the success criterion; A without the turbine's
+identity (day-ahead MAE 9.3%) still came before B and C in every seed; and
+the frozen B's day-ahead MAE, 10.7%, was below that of each retrained B
+(10.8% to 11.0%) on the primary windows.
 <!-- check_doc_numbers: end -->
 
 The benchmark is complete and reported in
@@ -494,11 +503,31 @@ revision is pinned, and the one used was not recorded. `hf download` takes
 `--revision <commit>` to fetch a given revision, and
 [`outputs/study/published_windfm.json`](outputs/study/published_windfm.json)
 records the MD5 of every weight file the study used. The trained models and
-stored predictions are not archived anywhere yet. `make score` also refuses
-to run while any of the twelve score files exists, so scoring again means
-deleting them (and, for a retrained design, committing a new frozen file).
-Open-Meteo may revise its archive, so a re-fetch of the weather can differ
-from the cached answers the study used.
+stored predictions are not archived anywhere yet, and training again does
+not reproduce them exactly: retrained on another machine, all three designs
+differed from their frozen models, and B's fine-tuning differed even on the
+machine that trained it ([docs/supplementary.md](docs/supplementary.md)).
+`make score` also refuses to run while any of the twelve score files exists,
+so scoring again means deleting them (and, for a retrained design,
+committing a new frozen file). Open-Meteo may revise its archive, so a
+re-fetch of the weather can differ from the cached answers the study used.
+
+### Supplementary experiments (post hoc)
+
+The post hoc models of [docs/supplementary.md](docs/supplementary.md) (each
+design retrained with three seeds, and A without the turbine's identity) come
+from one resumable command, run on a Linux machine with a CUDA GPU with the
+study's data, predictions and WindFM weights in place:
+
+```bash
+make supplementary          # train, compare seed 0 with the frozen models, score, tabulate
+make supplementary-tables   # the results section of docs/supplementary.md, from the stored score files
+```
+
+Records, score files and tables go to
+[`outputs/study/supplementary/server/`](outputs/study/supplementary/server/);
+the inputs, the deviations from the plan and every table are in
+[docs/supplementary.md](docs/supplementary.md).
 
 ## Repository map
 
@@ -507,8 +536,9 @@ Two pieces of work share one data pipeline: the benchmark of published WindFM
 designs A, B and C ([docs/study_protocol.md](docs/study_protocol.md),
 [docs/study.md](docs/study.md)). The [`Makefile`](Makefile) has the commands
 of [Reproduce the benchmark](#reproduce-the-benchmark) and
-[Reproduce the study](#reproduce-the-study) as targets; `make -n <target>`
-prints a target's commands without running them.
+[Reproduce the study](#reproduce-the-study), with the supplementary
+experiments, as targets; `make -n <target>` prints a target's commands
+without running them.
 
 ### Benchmark of published WindFM
 
@@ -532,7 +562,8 @@ windsight/
 windsight/
 ├── docs/
 │   ├── study_protocol.md         # Pre-specified protocol, with its dated amendments and changes
-│   └── study.md                  # The study's results: test, breakdowns, what they show, validation
+│   ├── study.md                  # The study's results: test, breakdowns, what they show, validation
+│   └── supplementary.md          # Post hoc: plan, runs, deviations and tables of the retrained seeds and A without turbine
 ├── scripts/
 │   ├── study_baselines.py        # The study's baselines into the prediction store
 │   ├── study_design_a.py         # Design A: training, choice, freeze, predictions
@@ -541,9 +572,10 @@ windsight/
 │   ├── study_published_windfm.py # Published WindFM on the study's test and confirmation windows
 │   ├── study_score.py            # The study's scorer: errors, skill, block bootstrap, calibration, recalibration
 │   ├── study_score_once.py       # The one scoring of the 2024 and 2025 windows, its plan and the protocol's rules
-│   └── study_tables.py           # Tables of docs/study.md from outputs/study/
-├── src/study/                    # Study inputs with leakage guards, baselines, prediction store and score-once guard, recalibration, design B's model and cached sampler (windfm_b.py), design C's transformer (transformer_c.py)
-├── outputs/study/                # Reports and provenance of the study's steps; frozen/<design>.json; scores_<run>.json
+│   ├── study_tables.py           # Tables of docs/study.md from outputs/study/
+│   └── supplementary_*.py        # Post hoc models: train, score, tables; supplementary_server.py runs them end to end
+├── src/study/                    # Study inputs with leakage guards, baselines, prediction store and score-once guard, recalibration, design B's model and cached sampler (windfm_b.py), design C's transformer (transformer_c.py), the post hoc models' shared code (supplementary.py)
+├── outputs/study/                # Reports and provenance of the study's steps; frozen/<design>.json; scores_<run>.json; supplementary/ (post hoc: laptop records, server/ records, scores and tables)
 └── paper/                        # The paper (windsight.tex, windsight.pdf); make_numbers.py and make_figures.py write its numbers, tables and figure data to generated/ from outputs/ (make paper)
 ```
 

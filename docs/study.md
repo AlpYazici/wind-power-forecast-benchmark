@@ -27,6 +27,13 @@ cannot show how a model copes with forecast error ([The analysis is not a
 forecast](#the-analysis-is-not-a-forecast)), and served only to choose each
 design's configuration.
 
+After that scoring, with its results known, each design was retrained on
+another machine with three seeds, and A also without the turbine's identity.
+Those post hoc models are reported in [supplementary.md](supplementary.md),
+summarised under [What this does and does not
+show](#what-this-does-and-does-not-show), and change none of the verdicts on
+this page.
+
 ## What is compared
 
 Each forecast is for one turbine, from an origin O, for the 168 hours after
@@ -1453,6 +1460,26 @@ wide. On the dense windows the widths were 0.079 and 0.041.
   forecasts worse; no other rule was tried.
 - Whether the lead-day pattern (A ahead early, the curve and B ahead on the
   last days) is more than noise: the lead-day figures carry no intervals.
+- How much the result owes to the one trained model of each design and to
+  A's reading the turbine's identity, from the pre-specified models alone:
+  each design was trained once, with one seed, and only A reads the turbine.
+  The post hoc models below bear on both, descriptively.
+
+**Post hoc: seeds and the turbine's identity.** After the scoring, A2, B2 and
+C1 were retrained on another machine with three seeds each, and A2 also
+without the turbine input ([supplementary.md](supplementary.md); descriptive,
+outside the protocol). On the primary windows the day-ahead MAE of a design's
+seeds spread by 0.02 points for A, 0.19 for B and 0.15 for C, while the seed
+ranges of A and of A without turbine lay 1.10 to 1.88 points below those of B
+and C. None of the 9 pairings of a B or C seed with an A seed met the success
+criterion, on any set of windows. Without the turbine's identity A's
+day-ahead MAE was 9.3% on the primary windows, still below B's and C's in
+every seed; the identity accounts for 18% to 33% of A's day-ahead lead over B
+and C on the primary and 2025 windows. Retraining did not reproduce the
+frozen models: on the primary windows the frozen B's day-ahead MAE, 10.7%,
+was below that of each retrained B (10.8% to 11.0%), though not in 2025. C
+with a turbine embedding and training on issued forecasts were planned with
+these models and not run.
 
 **Sample sizes and the detectable difference.** The primary test set is the
 253 windows of 2024 that have an issued run (179 at Hill of Towie, 39 at
@@ -1504,7 +1531,8 @@ on the primary windows and a smaller lead on the dense ones.
 **Post hoc material on this page**: the explanation offered for the
 recalibration's effect, the mean error by farm and lead day and its reading
 under the third threat, A's band width at Kelmarsh with the forecast wind
-there, and the check of published WindFM against the stored benchmark.
+there, the check of published WindFM against the stored benchmark, and the
+summary of the retrained seeds and of A without the turbine's identity.
 Everything else is on the plan of the one scoring.
 <!-- check_doc_numbers: end -->
 

@@ -45,3 +45,18 @@ def test_a_changed_number_in_a_table_is_reported():
 def test_a_new_number_without_a_source_is_reported():
     problems = _check_with("### Caveats for the new farms\n", "### Caveats for the new farms\n\nAbout 12 more.\n")
     assert len(problems) == 1 and "12 not traced: About 12 more." in problems[0]
+
+
+def test_a_supplementary_record_that_contradicts_a_sentence_is_reported(monkeypatch):
+    """A seed pairing that met the success criterion no longer matches 'None of the 9 pairings'."""
+    real = cdn.stt.load
+
+    def load(name):
+        record = real(name)
+        if name == "supplementary/server/scores_confirmation_dense.json":
+            record["seed_verdicts"]["C"]["A"]["n_pairings_met"] = 1
+        return record
+
+    monkeypatch.setattr(cdn.stt, "load", load)
+    problems = [p for p in cdn.check() if "claim not found: NOT none of the 9 pairings" in p]
+    assert sorted(p.split(":")[0] for p in problems) == ["README.md", "docs/study.md"]
