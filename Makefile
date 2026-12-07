@@ -7,7 +7,8 @@
 # PYTHON=<interpreter> chooses the Python (default: python).
 
 PYTHON ?= python
-DEVICE ?= mps  # torch device of the WindFM steps: mps, cuda or cpu
+# Torch device of the WindFM steps: mps, cuda or cpu
+DEVICE ?= mps
 PAPER_BUILD ?= paper/build
 SPLITS := test confirmation test_dense confirmation_dense
 FROZEN := outputs/study/frozen/A.json outputs/study/frozen/B.json outputs/study/frozen/C.json
