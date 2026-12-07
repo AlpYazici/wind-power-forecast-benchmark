@@ -439,9 +439,13 @@ The Kelmarsh and Penmanshiel windows and runs are exactly those of the
 issued-forecast baseline in [benchmark.md](benchmark.md); `build_windows.py`
 checks this.
 
-Cached answers are the study's record. Open-Meteo stamps each answer with its
-generation time, so a re-fetch gives files with other MD5s even when the
-values are the same, and Open-Meteo may revise its archives.
+Cached answers are the study's record. Each answer is saved as Open-Meteo
+sent it, including how long Open-Meteo took to compute it
+(`generationtime_ms`), which differs on every request. A re-fetched answer
+therefore never has the MD5 that `outputs/study/weather.json` records, even
+when every weather value is the same; no checksum of the values alone is
+recorded, so a re-fetch is checked by comparing the hourly values. Open-Meteo
+may also revise its archives.
 
 ### Weather: issued forecast against the analysis
 
@@ -566,7 +570,7 @@ outputs/                        in git
   and `scripts/benchmark_issued_forecast.py` save each answer there and read it back
   instead of asking again. The cached answers are the study's record of the
   weather: Open-Meteo may revise its archives, and a re-fetch gives files
-  with other MD5s ([Weather: sources and
+  with other MD5s even when the values are the same ([Weather: sources and
   variables](#weather-sources-and-variables)).
 - **Prediction store.** One file per method and split, 19 quantiles per
   window and forecast hour, with a metadata file beside it
@@ -576,8 +580,13 @@ outputs/                        in git
 - **What links git to the ignored files.** The reports under
   `outputs/study/` record the MD5 of every file their step read and wrote,
   and each frozen configuration the MD5 of its model files and training
-  inputs, so a rebuilt or downloaded file can be checked against the one the
-  study used. `scripts/benchmark_measured_history.py` writes to `outputs/benchmark/latest/`
+  inputs. A rebuilt or downloaded wind-farm file, hourly table, window index
+  or prediction file can be checked by its MD5 against the one the study
+  used. A re-fetched weather answer or a retrained model file cannot: its
+  bytes differ even when its content is the same
+  ([README, Did my rerun match?](../README.md#did-my-rerun-match)). The
+  archive described in [archive.md](archive.md) holds the study's own
+  copies. `scripts/benchmark_measured_history.py` writes to `outputs/benchmark/latest/`
   unless given `--output_dir`; that directory is ignored too.
 
 ## Reproduce

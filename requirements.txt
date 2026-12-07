@@ -8,6 +8,8 @@ huggingface_hub>=0.33
 pandas>=2.2
 numpy>=1.26
 scikit-learn>=1.1
+scipy                # imported by scripts/posthoc_timestep.py (also a scikit-learn dependency)
+threadpoolctl        # imported by scripts/supplementary_train.py (also a scikit-learn dependency)
 pyarrow>=15.0
 
 # Weather and data downloads

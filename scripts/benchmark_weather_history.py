@@ -6,7 +6,7 @@ scripts/benchmark_measured_history.py gives WindFM the turbine's measured SCADA
 history. Here WindFM never sees measured power: src/benchmark/weather_history.py
 builds the history from Open-Meteo weather, turns hub-height wind into power
 with the turbine's power curve and lets WindFM continue that series (the
-forecast of WindSight's removed web app). This script runs those steps
+forecast of the removed web app this repository started as). This script runs those steps
 (weather._hourly_to_windfm, weather_history.prepare_model_inputs,
 weather_history.sample_power, weather_history.constrain_samples) for past
 forecast origins on the windows of benchmark_measured_history.py for one

@@ -9,7 +9,7 @@ a 2024 or 2025 result. The data it refers to are built by the commands under
 
 ## Question
 
-WindSight forecasts one turbine's hourly power for the next 168 h. On measured
+The project forecasts one turbine's hourly power for the next 168 h. On measured
 history alone, WindFM did not beat a persistence-to-climatology blend at any
 horizon, and at the two farms with an archived weather forecast the forecast
 through a power curve beat it at every horizon
@@ -822,3 +822,12 @@ documents and in the result records are the original ones.
 [commit_map.md](commit_map.md) lists the published identifier of each, and a
 tag `original/<identifier>` marks every commit that a document or a record
 names: `git show original/dfefcc6` shows the commit this file calls `dfefcc6`.
+
+### 7 December 2026: the project's former name removed from the opening
+
+Made after the one scoring. It changes no rule, design, prediction or score
+of this protocol.
+
+The first sentence of [Question](#question) named the project by its former
+name, the name of the web app the repository started as; that word was
+replaced by "The project". Nothing else in the original text changed.

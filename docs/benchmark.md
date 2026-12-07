@@ -13,8 +13,8 @@ and RMSE at every horizon
 [All farms pooled](#all-farms-pooled) combines the three farms; a fourth,
 La Haute Borne, could not be scored.
 
-*WindFM on a history built from weather* is the forecast of WindSight's
-former web app, which charted a turbine's power at any location from
+*WindFM on a history built from weather* is the forecast of the web app this
+repository started as, which charted a turbine's power at any location from
 Open-Meteo weather. The app has been removed from the repository; the
 forecast's steps stay in `src/benchmark/weather_history.py`, so
 [its benchmark](#windfm-on-a-history-built-from-weather) can be rerun. The

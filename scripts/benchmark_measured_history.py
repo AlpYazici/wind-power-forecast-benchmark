@@ -152,7 +152,7 @@ def load_model_and_tokenizer(
     else:
         raise FileNotFoundError(
             f"Model path {model_path} is not a directory. "
-            "Download the weights to models/windfm (README, Quick start, step 2) or pass "
+            "Download the weights to models/windfm (README, Quick start, step 4) or pass "
             "--model_path with a weights directory."
         )
 
@@ -758,7 +758,7 @@ def main():
             continue
         datasets.append(d)
 
-    print("WindSight Evaluation Runner")
+    print("Benchmark of WindFM on measured history against naive baselines")
     print(f"  Model       : {model_path}")
     print(f"  Tokenizer   : {tokenizer_path}")
     print(f"  Datasets    : {datasets}")
