@@ -1,0 +1,8 @@
+test: 4 s
+confirmation: 2 s
+test_dense: 13 s
+confirmation_dense: 10 s
+saved outputs/study/supplementary/server/scores_test.json
+saved outputs/study/supplementary/server/scores_confirmation.json
+saved outputs/study/supplementary/server/scores_test_dense.json
+saved outputs/study/supplementary/server/scores_confirmation_dense.json
