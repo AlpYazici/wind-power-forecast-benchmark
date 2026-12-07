@@ -4,7 +4,7 @@ scripts/benchmark_weather_history.py.
 The history of a turbine is Open-Meteo weather with power from the turbine's
 power curve at the hub-height wind; WindFM samples continuations of it, and
 each sample is clipped to the turbine's limits. This was the forecast of
-WindSight's web app, since removed. The benchmark scores it
+the web app this repository started as, since removed. The benchmark scores it
 (docs/benchmark.md, "WindFM on a history built from weather"), and the
 study's protocol builds the history of its variants without site
 measurements as prepare_model_inputs does.
