@@ -361,7 +361,9 @@ day per turbine in 2024 and at Hill of Towie in 2025 (the protocol's dense
 grids, `test_dense` and `confirmation_dense`). The variants for an unseen farm
 are scored on the windows of the primary and the 2024 daily test sets
 (`app_test`, `app_test_dense`). Tables and some passages below keep the
-protocol's names.
+protocol's names, and the detailed sections use the design letters: A for
+gradient boosting, B for the fine-tuned WindFM, C for the small transformer,
+with A2, B2 and C1 the configurations each chose on 2023.
 
 
 - **MAE** is the mean absolute error of the point forecast, which for a
@@ -1078,7 +1080,12 @@ and horizon, MAE / probabilistic score:
 
 The ranking is the same, with intervals two to three times narrower: B loses
 to A by −0.202 (−0.243 to −0.163) and C by −0.095 (−0.116 to −0.075) at 24 h
-in 2024. Comparisons that tie on the primary windows separate here: C beats
+in 2024. The small transformer's skill against gradient boosting on these
+windows and on the primary windows each lie outside the other's 95% interval,
+although the windows cover the same months; whether the intervals overlap
+depends on the random draw of the resampling, and part of the difference is
+the start-hour effect (post hoc, [Start hours](#start-hours) and [Other
+checks](#other-checks)). Comparisons that tie on the primary windows separate here: C beats
 the fitted curve at 24 h (+0.059, +0.029 to +0.089) and B loses to it
 (−0.033, −0.061 to −0.005); B loses to C at 24, 48 and 72 h. In 2025 C ties
 with the fitted curve at 24 h and the fitted curve loses to the library curve

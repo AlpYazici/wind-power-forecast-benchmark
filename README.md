@@ -173,7 +173,7 @@ The window counts and rules are in
 | gradient boosting (A) | the forecast's hub-height wind, direction, shear and density; the forecast through the fitted curve from 3 h before to 3 h after the hour; lead time, hour, month; recent power and recent forecast bias; the turbine's identity (only gradient boosting is told it) | 19 quantiles |
 | fine-tuned WindFM (B): published WindFM with a forecast input | 240 h of SCADA; the forecast added at each of the 168 forecast positions through a zero-initialised linear layer | 50 samples |
 | small transformer (C), trained from scratch | an encoder of the 240 h of history and one query per forecast hour carrying that hour's forecast; not told the turbine, but in training it could infer it from the start hour, and did (post hoc finding) | 19 quantiles of the error left by the forecast through the fitted curve |
-| Baselines | persistence (the last measured power, repeated); the turbine's mean power over the year before (climatology) and its distribution; the persistence-to-climatology blend; the forecast's hub-height wind through the turbine model's catalogue curve (the library power curve forecast) and through a curve fitted per farm on 2017–2022 (the fitted power curve forecast); published WindFM on measured history | |
+| Baselines | persistence (the last measured power, repeated); the turbine's mean power over the year before (climatology) and its distribution; the persistence-to-climatology blend; the issued forecast's hub-height wind through the turbine model's catalogue curve (the library power curve) and through a curve fitted per farm on 2017–2022 (the fitted power curve); published WindFM on measured history | |
 
 Each design has at most three configurations, listed in its script before
 the first is validated and chosen on the 2023 validation windows. Each also
@@ -252,8 +252,10 @@ the dated amendments are in the protocol.
   the numbers in the checked parts of this README, docs/benchmark.md and
   docs/study.md from the stored result files, or matches them to a setting of
   the protocol, and checks that the result tables of docs/supplementary.md
-  are those rebuilt from the post hoc score files. It exits with status 1 if
-  a number cannot be traced.
+  are those rebuilt from the post hoc score files. The numbers of the post hoc
+  checks are computed by the paper's own script (`paper/make_numbers.py`)
+  from the same records, so the documents and the paper quote the same
+  values. It exits with status 1 if a number cannot be traced.
 - **Tests.** `make test` (`python -m pytest`) runs the test suite on
   synthetic data and fakes: no network, no model weights and no downloaded
   data are needed. It covers the loaders, the window rules and leakage
