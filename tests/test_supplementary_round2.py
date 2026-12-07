@@ -7,6 +7,7 @@ import dataclasses
 import importlib.util
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -491,3 +492,182 @@ def test_published_windfm_waits_for_the_check_and_follows_its_sampler(sampling, 
     assert record["sampling"]["sampler"] == "released" and record["predictions"]["validation"]["n_windows"] == 2
     _, values, _ = R.predictions.read("S_r2_T_pub_mae", "test", root=store)
     assert values.min() < 0  # published WindFM is not clipped
+
+
+# ---------------------------------------------------------------------------
+# Scoring and tables
+# ---------------------------------------------------------------------------
+
+E = load("supplementary_server")
+S2 = load("supplementary_r2_score")
+TB1 = load("supplementary_tables")
+TB2 = load("supplementary_r2_tables")
+
+
+def test_round1s_results_section_is_still_rendered_byte_for_byte_from_its_files():
+    text = TB1.Tables(sp.SETS["server"]).tables()
+    doc = TB1.DOC.read_text()
+    assert doc.split(TB1.BEGIN, 1)[1].split(TB1.END, 1)[0] == "\n\n" + text + "\n"
+    assert TB2.BEGIN in doc and TB2.END in doc and doc.index(TB1.END) < doc.index(TB2.BEGIN)
+
+
+def test_each_round_writes_only_between_its_own_markers(tmp_path):
+    doc = tmp_path / "doc.md"
+    doc.write_text(f"# Doc\n\n{TB1.BEGIN}\n\nround 1\n{TB1.END}\n\n## Round 2\n\n{TB2.BEGIN}\n\nNot run yet.\n\n{TB2.END}\n")
+    TB2.write_section(doc, "round 2 tables\n")
+    TB1.write_section(doc, "round 1 again\n")
+    text = doc.read_text()
+    assert "round 2 tables" in text and "Not run yet" not in text and "round 1 again" in text
+    assert text.count(TB1.BEGIN) == text.count(TB2.BEGIN) == 1 and text.endswith(TB2.END + "\n")
+
+
+def test_h_scores_every_pairing_of_seeds_with_random_and_with_fixed_hours():
+    s = sp.SETS["server2"]
+    run = S2.h_run(s, "test")
+    assert len(run["criteria"]["random_hours"]) == 3 * 3 * 6 and len(run["criteria"]["fixed_hours"]) == 2 * 3 * 6 + 2
+    assert ("S_r2_C1_turbine_seed2", "S_r2_A2_no_turbine_seed0") in run["criteria"]["random_hours"]
+    assert ("S_srv_C1_seed1", "S_srv_A2_seed2") in run["criteria"]["fixed_hours"] and ("C", "A") in run["pairs"]
+    assert {("S_r2_B2_seed1", "S_srv_B2_seed1"), ("S_r2_C1_turbine_seed0", "S_srv_C1_seed0"),
+            ("S_r2_C1_turbine_seed0", "S_r2_C1_seed0"), ("S_r2_A2_seed2", "S_r2_A2_seed0")} <= set(run["pairs"])
+    assert set(run["methods"]) == {m for p in run["pairs"] for m in p}
+    valid = S2.h_run(s, "validation")
+    assert {"A2", "B2", "C1", "S_r2_fixed_C1_seed0", "S_r2_fixed_B2_seed2"} <= set(valid["methods"])
+    assert not any(m.startswith("S_srv_") for m in valid["methods"])
+    dense = S2.h_run(s, "test_dense")
+    assert "S_r2_fixed_B2_seed0" in dense["methods"] and "S_srv_C1_seed0" in dense["methods"]
+    for split in S2.H_SPLITS:  # every method scored is predicted on that split by its run
+        for m in S2.h_run(s, split)["methods"]:
+            if m.startswith(sp.PREFIX):
+                assert split in T.MODELS[m]["splits"], (m, split)
+
+
+def test_f_and_t_compare_what_the_plan_names():
+    s = sp.SETS["server2"]
+    f = S2.f_run(s, "confirmation_dense")
+    assert set(f["models"].values()) == {f"S_r2_{c}_{t}" for c in ("A2", "B2", "C1") for t in ("issued", "mixed")}
+    assert ("S_r2_C1_mixed", "S_r2_C1_seed0") in f["pairs"] and ("S_r2_B2_issued", "nwp_fitted") in f["pairs"]
+    t = S2.t_run(s, "B2", "validation")
+    assert t["stored"] == "B2" and ("S_r2_T_B2_mae", "S_r2_T_B2_median") in t["pairs"]
+    assert ("S_r2_T_B2_rmse", "A2") in t["pairs"] and ("S_r2_T_B2_median", "B2") in t["pairs"]
+    pub = S2.t_run(s, "pub", "test")
+    assert pub["stored"] == "published_windfm" and "A" not in pub["methods"]
+    assert set(S2.runs_of(s)) == {*(f"H_{x}" for x in S2.H_SPLITS), "F_confirmation", "F_confirmation_dense",
+                                  *(f"T_{m}_{x}" for m in ("pub", "B2") for x in S2.T_SPLITS)}
+
+
+def test_published_windfm_sampled_on_a_validation_subset_is_scored_on_that_subset(tmp_path, monkeypatch):
+    in_tmp(monkeypatch, tmp_path)
+    s = sp.SETS["server2"]
+    run = S2.t_run(s, "pub", "validation")
+    full = pd.DataFrame({"farm": ["kelmarsh"] * 5, "turbine": ["KWF1"] * 5,
+                         "origin": pd.date_range("2023-03-01", periods=5, freq="D", tz="UTC")})
+    monkeypatch.setattr(S2.s1, "STUDY_SCORED_WINDOWS", lambda split, index=None: full)
+    record = sp.record_path(run["sampled"]["median"])
+    record.parent.mkdir(parents=True)
+    record.write_text(json.dumps({"sampling": {"sampler": "cached"}}))
+    assert S2.windows_of(run)("validation") is full
+    record.write_text(json.dumps({"sampling": {"sampler": "released"}}))
+    monkeypatch.setattr(S2.predictions, "read", lambda m, split: (full.iloc[[1, 3]], None, None))
+    assert S2.windows_of(run)("validation")["origin"].dt.day.tolist() == [2, 4]
+
+
+# ---------------------------------------------------------------------------
+# The entry point
+# ---------------------------------------------------------------------------
+
+def test_round2_runs_b_and_sampling_in_one_device_queue_and_the_rest_on_the_cpu():
+    s = sp.SETS["server2"]
+    device, cpu = E.round2_jobs(s, E.STEPS2)
+    assert device[0] == E.SAMPLER_CHECK and device[1:7] == list(R.jobs(s))
+    models = T.round2_models(s)
+    assert set(device[7:]) == {n for n, m in models.items() if m["design"] == "B"}
+    assert set(cpu) == {n for n, m in models.items() if m["design"] != "B"}
+    first_fixed = min(i for i, n in enumerate(cpu) if T.MODELS[n]["training"] == "fixed_hours")
+    assert all(T.MODELS[n]["training"] == "fixed_hours" for n in cpu[first_fixed:])  # trainings start first
+    assert E.round2_jobs(s, ["sample"]) == ([E.SAMPLER_CHECK, *R.jobs(s)], [])
+    assert E.round2_jobs(s, ["train"])[0] == device[7:]
+
+
+def test_round2_skips_done_jobs_and_passes_threads_and_jobs_at_once(tmp_path, monkeypatch):
+    in_tmp(monkeypatch, tmp_path)
+    s = sp.SETS["smoke2"]
+    done = {"S_smoke2_A2_seed0", E.SAMPLER_CHECK}
+    monkeypatch.setattr(E, "job_done", lambda n, s: n in done)
+    calls = []
+    monkeypatch.setattr(E, "run_job", lambda n, s, d, t, logs, jobs: calls.append((n, d, t, jobs))
+                        or (n, int(n == "S_smoke2_C1_seed1"), 0.0))
+    assert E.run_round2(s, E.STEPS2, "cuda", 4, 3) == ["S_smoke2_C1_seed1"]
+    device, cpu = E.round2_jobs(s, E.STEPS2)
+    assert [c[0] for c in calls if c[1] == "cuda"] == [n for n in device if n not in done]
+    assert sorted(c[0] for c in calls if c[1] == "cpu") == sorted(n for n in cpu if n not in done)
+    assert {(c[2], tuple(c[3].items())) for c in calls} == {(4, (("cpu_jobs", 3), ("gpu_jobs", 1)))}
+
+
+def test_a_job_is_done_only_when_every_record_is_complete(tmp_path, monkeypatch):
+    in_tmp(monkeypatch, tmp_path)
+    s = sp.SETS["server2"]
+    median, mean = (sp.record_path(m) for m in R.jobs(s)["S_r2_T_B2_t1"]["methods"])
+    median.parent.mkdir(parents=True)
+    assert not E.job_done("S_r2_T_B2_t1", s)
+    median.write_text("{}")
+    assert not E.job_done("S_r2_T_B2_t1", s)  # the mean's record is missing
+    mean.write_text('{"name": ')
+    assert not E.job_done("S_r2_T_B2_t1", s)
+    mean.write_text("{}")
+    assert E.job_done("S_r2_T_B2_t1", s)
+    assert E.job_records(E.SAMPLER_CHECK, s) == [R.check_path(s)]
+
+
+def test_an_interrupted_round2_job_loses_its_partial_files_and_nothing_else(tmp_path, monkeypatch):
+    in_tmp(monkeypatch, tmp_path)
+    store, logs = tmp_path / "store", tmp_path / "logs"
+    monkeypatch.setattr(E.predictions, "PREDICTIONS_DIR", store)
+    s = sp.SETS["server2"]
+    for d in (s.model_dir, s.output_dir, logs, sp.SETS["server"].model_dir):
+        d.mkdir(parents=True, exist_ok=True)
+    keep = [sp.SETS["server"].model_dir / "S_srv_C1_seed1.pt", s.model_dir / "S_r2_C1_seed10.pt",
+            store / "S_srv_C1_seed1" / "validation.parquet", store / "S_r2_T_B2_mae" / "test.parquet"]
+    partial = [s.model_dir / "S_r2_C1_seed1.pt", store / "S_r2_C1_seed1" / "test.parquet",
+               store / "S_r2_T_B2_median" / "test.parquet", sp.record_path("S_r2_T_B2_median")]
+    for p in [*keep, *partial]:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("x")
+    calls = []
+    monkeypatch.setattr(E.subprocess, "run", lambda args, **kw: calls.append(args) or SimpleNamespace(returncode=0))
+    jobs = {"cpu_jobs": 8, "gpu_jobs": 1}
+    assert E.run_job("S_r2_C1_seed1", s, "cpu", 4, logs, jobs)[1] == 0
+    assert E.run_job("S_r2_T_B2_t1", s, "cuda", 4, logs, jobs)[1] == 0
+    assert not any(p.exists() for p in partial) and all(p.exists() for p in keep)
+    assert calls[0][2:] == ["scripts/supplementary_train.py", "--model", "S_r2_C1_seed1", "--device", "cpu",
+                            "--threads", "4", "--cpu_jobs", "8", "--gpu_jobs", "1"]
+    assert calls[1][2:5] == ["scripts/supplementary_r2_sample.py", "--run", "S_r2_T_B2_t1"]
+
+
+def test_the_check_lists_every_missing_input_of_round2(tmp_path, monkeypatch):
+    in_tmp(monkeypatch, tmp_path)
+    missing = [tmp_path / f"missing_{i}" for i in range(60)]
+    monkeypatch.setattr(E, "required_paths", lambda: missing[:30])
+    monkeypatch.setattr(E, "required_paths2", lambda s: missing[30:])
+    monkeypatch.setattr(E, "issued_runs", lambda: [])
+    s = sp.SETS["server2"]
+    with pytest.raises(SystemExit, match="60 input files are missing"):
+        E.check("cpu", s)
+    listing = (s.output_dir / "logs" / "missing_inputs.txt").read_text().splitlines()
+    assert listing == [str(p) for p in missing]
+
+
+def test_round2_needs_round1s_records_models_and_predictions_and_the_frozen_b2(monkeypatch):
+    paths = {str(p.relative_to(sp.study.PROJECT_ROOT)) for p in E.required_paths2(sp.SETS["server2"])}
+    assert "models/study/B/B2.pt" in paths
+    assert "data/study/processed/predictions/published_windfm/validation.parquet" in paths
+    assert "data/study/processed/predictions/C1/validation.json" in paths
+    assert "outputs/study/supplementary/server/model_S_srv_C1_seed2.json" in paths
+    assert "models/study/supplementary/server/S_srv_C1_seed2.pt" in paths
+    assert "data/study/processed/predictions/S_srv_A2_no_turbine_seed1/test_dense.parquet" in paths
+    smoke = {str(p.relative_to(sp.study.PROJECT_ROOT)) for p in E.required_paths2(sp.SETS["smoke2"])}
+    assert not any("S_smoke_" in p for p in smoke)
+
+
+def test_the_round1_entry_point_is_unchanged_by_round2():
+    assert E.STEPS == ["check", "train", "seed0", "score", "tables"]
+    assert E.STEPS2 == ["check", "index", "train", "sample", "score", "tables"]
