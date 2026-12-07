@@ -230,8 +230,9 @@ the dated amendments are in the protocol.
 - Hardware: the study ran on an Apple M5 Pro laptop (18 CPU cores, 48 GB of
   memory), with published WindFM and the fine-tuned WindFM on its graphics
   processor (`--device mps`); peak memory use was not recorded. Those scripts
-  also take `--device cpu` or `--device cuda`, but the Makefile passes `mps`,
-  and samples drawn on another device come from another random stream. The
+  also take `--device cpu` or `--device cuda` (`make DEVICE=cuda ...`; the
+  Makefile's default is `mps`), but samples drawn on another device come from
+  another random stream. The
   post hoc retraining (`make supplementary`) was run on a Linux machine with
   an NVIDIA graphics card (CUDA).
 - `make paper` also needs a LaTeX installation with `latexmk`.
@@ -469,8 +470,8 @@ targets, from `download` to `tables`; `make score` refuses to start unless
 `outputs/study/frozen/A.json`, `B.json` and `C.json` exist.
 
 A rerun can differ from the study's in these respects. Published WindFM and
-the fine-tuned WindFM take any torch device in `--device` (default `mps`,
-which the Makefile uses), such as `cpu` or `cuda`, but samples drawn on
+the fine-tuned WindFM take any torch device in `--device` (default `mps`;
+`make DEVICE=cuda ...` passes another), such as `cpu` or `cuda`, but samples drawn on
 another device come from another random stream. The weights are read from
 the local folders of [step 4](#4-download-the-model-weights), whose revision
 the study did not record. Training again does not reproduce the trained
@@ -487,11 +488,17 @@ from the cached answers the study used.
 
 ### Post hoc analyses
 
-Four scripts, added after the scoring and outside the protocol's plan of the
-one scoring, read files that already existed and each write one report to
-[`outputs/study/posthoc/`](outputs/study/posthoc/); the paper uses them, and
-the protocol lists them under its Changes. How long they took was not
-recorded.
+Thirteen scripts, added after the scoring and outside the protocol's plan of
+the one scoring, read files that already existed and each write one report to
+[`outputs/study/posthoc/`](outputs/study/posthoc/); none trains or scores a
+model again. `make posthoc` reruns all but the timeline (which reads commits
+by their original identifiers, see [docs/commit_map.md](docs/commit_map.md)).
+The four below came first and are listed under the protocol's Changes; the
+other nine each answer one question about the results (the start hour as a
+stand-in for the turbine, errors by lead day, RMSE, bootstrap seeds for
+verdicts near zero, farm-level errors, WindFM's tokenizer alone, checksums of
+the weather values, overlap of the window sets, and which power curve the
+unseen-farm comparison uses). How long they took was not recorded.
 
 ```bash
 python scripts/posthoc_timeline.py          # the study's dated steps, from the git history (a clone with the full history; no data)
@@ -699,7 +706,7 @@ wind-power-forecast-benchmark/
 │   ├── study_score.py            # The study's scorer: errors, skill, block bootstrap, calibration, recalibration
 │   ├── study_score_once.py       # The one scoring of the 2024 and 2025 windows, its plan and the protocol's rules
 │   ├── study_tables.py           # Tables of docs/study.md from outputs/study/
-│   ├── posthoc_*.py              # Post hoc reports added after the scoring: timeline, origin hour, time step, WindFM's fine-token head
+│   ├── posthoc_*.py              # Post hoc reports added after the scoring, one record each under outputs/study/posthoc/
 │   ├── supplementary_*.py        # Post hoc models: train, score, tables; supplementary_server.py runs them end to end
 │   ├── compare_rerun.py          # A rerun's records and score files against the committed ones; scores nothing
 │   └── build_archive.py          # The archive's parts as tar files, checked against the records (docs/archive.md); uploads nothing

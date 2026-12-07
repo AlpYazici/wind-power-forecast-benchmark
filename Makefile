@@ -7,6 +7,7 @@
 # PYTHON=<interpreter> chooses the Python (default: python).
 
 PYTHON ?= python
+DEVICE ?= mps  # torch device of the WindFM steps: mps, cuda or cpu
 PAPER_BUILD ?= paper/build
 SPLITS := test confirmation test_dense confirmation_dense
 FROZEN := outputs/study/frozen/A.json outputs/study/frozen/B.json outputs/study/frozen/C.json
@@ -62,7 +63,7 @@ a-predict:  # the frozen models' predictions (not scored)
 	done
 
 published-windfm:  # published WindFM on the test and confirmation windows
-	$(PYTHON) scripts/study_published_windfm.py --device mps
+	$(PYTHON) scripts/study_published_windfm.py --device $(DEVICE)
 
 b-check-sampler:  # design B's cached sampler against the published one
 	$(PYTHON) scripts/study_design_b.py --check_sampler
@@ -185,15 +186,15 @@ benchmark-hourly-tables:  # 2019/2020 and 2023/2024 tables (docs/data.md, Reprod
 
 benchmark-hill-of-towie:  # WindFM on measured history, then on a history built from weather, 216 windows
 	$(PYTHON) scripts/benchmark_measured_history.py --datasets hill_of_towie --n_samples 50 \
-	    --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device mps \
+	    --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device $(DEVICE) \
 	    --output_dir outputs/benchmark/baselines_hot2020
 	$(PYTHON) scripts/benchmark_weather_history.py --output_dir outputs/benchmark/weather_history_hot2020
 
 benchmark-seed1:  # Hill of Towie's second sampling seed and the seed / block-length summary
 	$(PYTHON) scripts/benchmark_measured_history.py --datasets hill_of_towie --n_samples 50 \
-	    --pred_horizons 24,48,72,168 --origin_stride 720 --seed 1 --device mps \
+	    --pred_horizons 24,48,72,168 --origin_stride 720 --seed 1 --device $(DEVICE) \
 	    --output_dir outputs/benchmark/seed_check/measured_seed1
-	$(PYTHON) scripts/benchmark_weather_history.py --seed 1 --device mps \
+	$(PYTHON) scripts/benchmark_weather_history.py --seed 1 --device $(DEVICE) \
 	    --output_dir outputs/benchmark/seed_check/weather_history_seed1
 	$(PYTHON) scripts/benchmark_robustness.py \
 	    --measured outputs/benchmark/baselines_hot2020/results_windfm.json \
@@ -206,10 +207,10 @@ benchmark-seed1:  # Hill of Towie's second sampling seed and the seed / block-le
 # (seeds 0 and 1), the issued-forecast baseline and the seed summaries.
 define FARM_2024
 	$(PYTHON) scripts/benchmark_measured_history.py --datasets $(1) --n_samples 50 \
-	    --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device mps \
+	    --pred_horizons 24,48,72,168 --origin_stride 720 --seed 0 --device $(DEVICE) \
 	    --output_dir outputs/benchmark/$(1)_2024
 	$(PYTHON) scripts/benchmark_measured_history.py --datasets $(1) --n_samples 50 \
-	    --pred_horizons 24,48,72,168 --origin_stride 720 --seed 1 --device mps \
+	    --pred_horizons 24,48,72,168 --origin_stride 720 --seed 1 --device $(DEVICE) \
 	    --output_dir outputs/benchmark/$(1)_2024/seed1
 	$(PYTHON) scripts/benchmark_robustness.py \
 	    --measured outputs/benchmark/$(1)_2024/results_windfm.json \
@@ -218,10 +219,10 @@ define FARM_2024
 	$(PYTHON) scripts/benchmark_tables.py outputs/benchmark/$(1)_2024/results_windfm.json
 	$(PYTHON) scripts/benchmark_weather_history.py --dataset $(1) \
 	    --measured_results outputs/benchmark/$(1)_2024/results_windfm.json \
-	    --device mps --output_dir outputs/benchmark/$(1)_2024/weather_history
+	    --device $(DEVICE) --output_dir outputs/benchmark/$(1)_2024/weather_history
 	$(PYTHON) scripts/benchmark_weather_history.py --dataset $(1) \
 	    --measured_results outputs/benchmark/$(1)_2024/seed1/results_windfm.json \
-	    --seed 1 --device mps --output_dir outputs/benchmark/$(1)_2024/weather_history/seed1
+	    --seed 1 --device $(DEVICE) --output_dir outputs/benchmark/$(1)_2024/weather_history/seed1
 	$(PYTHON) scripts/benchmark_issued_forecast.py --dataset $(1) \
 	    --measured_results outputs/benchmark/$(1)_2024/results_windfm.json \
 	    --app_results outputs/benchmark/$(1)_2024/weather_history/results_weather_history.json \
