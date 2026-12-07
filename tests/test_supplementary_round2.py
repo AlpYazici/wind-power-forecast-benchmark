@@ -156,3 +156,213 @@ def test_the_shortcut_correlations_separate_own_turbine_from_owner_of_the_start_
     assert out["own"] == pytest.approx(1.0)
     flat = sp.shortcut_correlations(pd.Series(1.0, index=turbines), validation, test_hour, owners)
     assert flat["own"] is None and flat["owner_of_start_hour"] is None
+
+
+# ---------------------------------------------------------------------------
+# The training script's round 2 models
+# ---------------------------------------------------------------------------
+
+import dataclasses  # noqa: E402
+import importlib.util  # noqa: E402
+import json  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from tests.test_study_features import Synthetic, data  # noqa: E402,F401  (fixture)
+from tests.test_study_features import window as feature_window  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+T = load("supplementary_train")
+
+
+def in_tmp(monkeypatch, path):
+    """Every set of runs keeps its model files, records and outputs under *path*."""
+    monkeypatch.setattr(sp, "SETS", {k: dataclasses.replace(v, model_dir=path / k, output_dir=path / k / "outputs")
+                                     for k, v in sp.SETS.items()})
+    monkeypatch.setattr(sp, "record_path", lambda m, root=None: sp.set_of(m).output_dir / f"model_{m}.json")
+
+
+def test_round2_trains_h_with_every_seed_f_with_seed_0_and_reruns_round1_models_on_missing_windows():
+    for name, seeds in (("server2", (0, 1, 2)), ("smoke2", (0, 1))):
+        s = sp.SETS[name]
+        models = T.round2_models(s)
+        assert all(sp.set_of(n) is s and T.MODELS[n] == spec for n, spec in models.items())
+        h = {n: m for n, m in models.items() if m["experiment"] == "H"}
+        assert set(h) == {f"{s.prefix}{c}_seed{k}" for c in ("A2", "A2_no_turbine", "B2", "C1", "C1_turbine")
+                          for k in seeds}
+        assert all(m["training"] == "random_hours" and m["splits"] == ["validation", *T.ALL_SPLITS]
+                   for m in h.values())
+        assert {(m["design"], m["variant"]) for m in h.values()} == {
+            ("A", "full"), ("A", "no_turbine"), ("B", "full"), ("C", "full"), ("C", "turbine")}
+        f = {n: m for n, m in models.items() if m["experiment"] == "F"}
+        assert set(f) == {f"{s.prefix}{c}_{t}" for c in ("A2", "B2", "C1") for t in ("issued", "mixed")}
+        assert all(m["seed"] == 0 and m["splits"] == ["confirmation", "confirmation_dense"] for m in f.values())
+        assert {m["training"] for m in f.values()} == {"issued", "mixed_random_hours"}
+        fixed = {n: m for n, m in models.items() if m["training"] == "fixed_hours"}
+        assert len(fixed) == 4 * len(seeds) and len(models) == len(h) + len(f) + len(fixed)
+        r1 = sp.SETS[sp.ROUND1[name]].prefix
+        for n, m in fixed.items():
+            configuration = n[len(f"{s.prefix}fixed_"):].rsplit("_seed", 1)[0]
+            assert m["trained_model"] == f"{r1}{configuration}_seed{m['seed']}" and m["trained_model"] in T.MODELS
+            done = set(T.MODELS[m["trained_model"]]["splits"])
+            assert set(m["splits"]) == {"validation", *T.ALL_SPLITS} - done and "validation" in m["splits"]
+            assert (m["design"] == "B") == ("test_dense" in m["splits"])
+
+
+def test_no_round2_name_is_a_round1_name_or_lies_in_a_round1_directory():
+    round1 = {n for n in T.MODELS if sp.set_of(n).name in ("laptop", "server", "smoke")}
+    round2 = {n for n in T.MODELS if sp.set_of(n).name in ("server2", "smoke2")}
+    assert round2 and not round1 & round2
+    for n in round2:
+        assert sp.set_of(n).model_dir.name in ("server2", "smoke2")
+        assert not any(n.startswith(p) for p in ("S_srv_", "S_smoke_"))
+
+
+ALL_ORIGINS = sp.random_hour_origins()
+
+
+def origins_subset():
+    o = ALL_ORIGINS
+    return o[o["turbine"].isin(["KWF1", "KWF2"]) & (o["origin"] < pd.Timestamp("2017-03-01", tz="UTC"))]
+
+
+def hourly_with_gap(farm):
+    times = pd.date_range("2017-01-01", "2017-04-01", freq="h", tz="UTC")
+    rows = [pd.DataFrame({"TurbID": t, "time": times}) for t in ("KWF1", "KWF2")]
+    rows[1] = rows[1][rows[1]["time"] != pd.Timestamp("2017-02-01 05:00", tz="UTC")]  # one missing hour of KWF2
+    return pd.concat(rows, ignore_index=True)
+
+
+@pytest.fixture
+def random_index(tmp_path, monkeypatch):
+    in_tmp(monkeypatch, tmp_path)
+    monkeypatch.setattr(sp, "random_hour_origins", origins_subset)
+    monkeypatch.setattr(T.study, "read_hourly", hourly_with_gap)
+    index = pd.DataFrame({"farm": ["kelmarsh"], "turbine": ["KWF1"], "split": ["train"],
+                          "origin": [pd.Timestamp("2017-01-11", tz="UTC")],
+                          "nwp_init": pd.Series([pd.NaT], dtype="datetime64[us, UTC]"), "aeroup": [None]})
+    monkeypatch.setattr(T.study, "read_windows", lambda: index)
+    monkeypatch.setattr(T.study, "provenance", lambda script, inputs, outputs: {"command": script})
+    s = sp.SETS["server2"]
+    T.random_hours_index(s)
+    return s
+
+
+def test_the_random_hour_index_keeps_complete_windows_records_them_and_is_built_once(random_index):
+    s = random_index
+    w = T.read_random_hours(s)
+    record = json.loads(sp.random_hours_record(s).read_text())
+    gap = pd.Timestamp("2017-02-01 05:00", tz="UTC")
+    candidates = origins_subset()
+    reaches_gap = ((candidates["turbine"] == "KWF2") & (candidates["origin"] - 240 * sp.H <= gap)
+                   & (gap < candidates["origin"] + 168 * sp.H))
+    assert len(w) == record["complete_windows"] == int((~reaches_gap).sum()) < len(candidates)
+    assert list(w.columns) == T.INDEX_COLUMNS and (w["split"] == "train").all() and w["nwp_init"].isna().all()
+    assert record["md5"] == sp.study.md5(sp.random_hours_path(s)) and record["seed"] == 0
+    assert 0 <= record["random_hours"]["kelmarsh"]["cramers_v_turbine_start_hour"] <= 1 and "study_index" in record
+    with pytest.raises(FileExistsError, match="built once"):
+        T.random_hours_index(s)
+
+
+def test_a_changed_random_hour_index_is_refused(random_index):
+    s = random_index
+    w = pd.read_parquet(sp.random_hours_path(s))
+    w.iloc[:-1].to_parquet(sp.random_hours_path(s), index=False)
+    with pytest.raises(ValueError, match="is not the index"):
+        T.read_random_hours(s)
+    sp.random_hours_record(s).unlink()
+    with pytest.raises(FileNotFoundError, match="build the index first"):
+        T.read_random_hours(s)
+
+
+def test_mixed_round2_training_reads_the_random_hour_windows_and_the_2024_dense_windows(random_index, monkeypatch):
+    s = random_index
+    index = pd.DataFrame({"farm": ["kelmarsh", "kelmarsh"], "turbine": ["KWF1", "KWF1"], "split": ["train", "test_dense"],
+                          "origin": pd.to_datetime(["2017-01-11", "2024-03-01"], utc=True),
+                          "nwp_init": pd.to_datetime([None, "2024-02-29 12:00"], utc=True), "aeroup": [None, None]})
+    windows, guard = T.training_windows("mixed_random_hours", index, s)
+    random = T.read_random_hours(s)
+    assert len(windows) == len(random) + 1 and guard["issued_windows_dropped"] == 0
+    assert (windows["split"] == "train").sum() == len(random) and "2017-01-11" not in set(
+        windows.loc[windows["split"] == "train", "origin"].astype(str))
+    pd.testing.assert_frame_equal(T.training_windows("random_hours", index, s)[0], random)
+
+
+def test_b_trained_on_issued_windows_reads_their_targets_through_s3s_guard(data, tmp_path, monkeypatch):
+    B, seen = T.design_b, {}
+    issued = feature_window("test_dense", "2024-06-02 00:00", pd.Timestamp("2024-06-01 12:00", tz="UTC"))
+
+    def training_data(w, variant, device):
+        seen["targets"] = B.target_series(w, variant)
+        return {}
+
+    monkeypatch.setattr(B, "training_data", training_data)
+    monkeypatch.setattr(B, "fine_tune", lambda d, c, dev: (T.torch.nn.Linear(1, 1), {}))
+    in_tmp(monkeypatch, tmp_path)
+    T.train_b("S_r2_B2_issued", T.MODELS["S_r2_B2_issued"], issued, "cpu")
+    target = T.features.window_scada(issued, "target", B.wb.FEATURES)
+    np.testing.assert_array_equal(seen["targets"][..., B.wb.POWER], target["power"])
+    assert B.target_series is not T.s3_target_series
+    with pytest.raises(ValueError, match="training windows only"):  # B's own reader, outside F
+        T.train_b("S_r2_B2_seed0", T.MODELS["S_r2_B2_seed0"], issued, "cpu")
+    late = feature_window("test_dense", "2024-12-26 00:00", pd.Timestamp("2024-12-25 12:00", tz="UTC"))
+    with pytest.raises(ValueError, match="on or after"):
+        T.train_b("S_r2_B2_mixed", T.MODELS["S_r2_B2_mixed"], late, "cpu")
+
+
+@pytest.fixture
+def round1_model(tmp_path, monkeypatch):
+    """Round 1's smoke model S_smoke_C1_seed1: a model file and its record, under *tmp_path*."""
+    in_tmp(monkeypatch, tmp_path)
+    monkeypatch.setattr(T, "PROJECT_ROOT", tmp_path)
+    model = tmp_path / "smoke" / "S_smoke_C1_seed1.pt"
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"round 1 model")
+    record = sp.record_path("S_smoke_C1_seed1")
+    record.parent.mkdir(parents=True)
+    record.write_text(json.dumps({"model_files_md5": {"smoke/S_smoke_C1_seed1.pt": sp.study.md5(model)}}))
+    store = tmp_path / "store"
+    write = sp.write_predictions
+    monkeypatch.setattr(sp, "write_predictions", lambda *a, **k: write(*a, **k, root=store))
+    scored = pd.DataFrame({"farm": ["kelmarsh"] * 4, "turbine": ["KWF1"] * 4,
+                           "origin": pd.date_range("2023-03-01", periods=4, freq="D", tz="UTC"),
+                           "nwp_init": pd.Series([pd.NaT] * 4, dtype="datetime64[us, UTC]")})
+    monkeypatch.setattr(T.study, "read_windows", lambda: scored)
+    monkeypatch.setattr(T.predictions, "scored_windows", lambda split, index: scored)
+    monkeypatch.setattr(T.study, "provenance", lambda script, inputs, outputs: {"inputs": sorted(map(str, inputs))})
+    calls = []
+    monkeypatch.setattr(T, "predict", lambda design, path, w, variant, seed, device: calls.append(
+        (design, path, len(w), variant, seed)) or np.ones((len(w), 168, 19)))
+    return model, store, calls
+
+
+def test_a_fixed_hour_run_predicts_round1s_model_file_on_the_missing_windows_once(round1_model):
+    model, store, calls = round1_model
+    T.run_model("S_smoke2_fixed_C1_seed1", "cpu", 1, {"cpu_jobs": 2, "gpu_jobs": 1})
+    assert calls == [("C", model, 3, "full", 1)]  # smoke: 3 windows per farm, validation only
+    record = json.loads(sp.record_path("S_smoke2_fixed_C1_seed1").read_text())
+    assert list(record["predictions"]) == ["validation"] and record["trained_model"] == "S_smoke_C1_seed1"
+    assert record["model_files_md5"] == {"smoke/S_smoke_C1_seed1.pt": sp.study.md5(model)}
+    assert record["jobs_at_once"] == {"cpu_jobs": 2, "gpu_jobs": 1} and record["threads"] == 1
+    assert record["peak_memory_mb"]["cpu_max_rss_mb"] > 0
+    assert (store / "S_smoke2_fixed_C1_seed1" / "validation.parquet").exists()
+    with pytest.raises(FileExistsError, match="made once"):
+        T.run_model("S_smoke2_fixed_C1_seed1", "cpu", 1)
+
+
+def test_a_fixed_hour_run_refuses_a_round1_model_file_that_is_not_its_records(round1_model):
+    model, store, calls = round1_model
+    model.write_bytes(b"another model")
+    with pytest.raises(ValueError, match="is not the model file"):
+        T.run_model("S_smoke2_fixed_C1_seed1", "cpu", 1)
+    with pytest.raises(FileNotFoundError, match="round 1 must be complete"):
+        T.run_model("S_smoke2_fixed_C1_seed0", "cpu", 1)
+    assert calls == [] and not store.exists()

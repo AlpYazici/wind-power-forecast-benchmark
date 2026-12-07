@@ -31,6 +31,23 @@ and k = 0, 1, tiny (SMOKE: A2 with 5 trees per quantile, B2 and C1 one
 epoch, B 8 samples per window) and on supplementary.SMOKE_WINDOWS windows per
 farm. scripts/supplementary_server.py runs a set end to end.
 
+Round 2 (docs/supplementary.md, Round 2; set server2, names S_r2_..., and its
+smoke run smoke2, S_smoke2_..., tiny as above; round2_models):
+
+  S_r2_<A2|A2_no_turbine|B2|C1|C1_turbine>_seed<k>
+                         H: trained on the random-hour training windows
+                         (--random_hours_index builds them once), predicting
+                         the validation, test, Hill of Towie 2025 and dense
+                         windows
+  S_r2_<A2|C1|B2>_issued F: trained on the 2024 dense windows with their issued
+                         runs (S3's guard; B's targets read through it)
+  S_r2_<A2|C1|B2>_mixed  F: the random-hour windows and the 2024 dense windows
+  S_r2_fixed_<A2|A2_no_turbine|B2|C1>_seed<k>
+                         nothing trained: round 1's S_srv_..._seed<k>, its model
+                         file checked against its record, predicts the windows
+                         round 1 did not predict with it (validation; B also
+                         the dense grids)
+
 --model NAME trains one model, saves it to its set's model directory
 (models/study/supplementary/, .../server/, .../smoke/), predicts the windows
 of its splits into the prediction store (method NAME, which begins with S_)
@@ -48,12 +65,15 @@ Both write seed0_check.json in the set's output directory and read no measured
 power.
 
 A and C run on the CPU with --threads threads (default THREADS; OpenMP, BLAS and
-torch are held to it), B on --device (cpu, cuda or mps).
+torch are held to it), B on --device (cpu, cuda or mps). A record also states
+the processes allowed to run at once (--cpu_jobs, --gpu_jobs, which
+scripts/supplementary_server.py passes) and the process's peak memory.
 
 Usage (from the repository root):
     python scripts/supplementary_train.py --check_prediction_path --device mps
     python scripts/supplementary_train.py --model S_srv_B2_seed1 --device cuda --threads 8
     python scripts/supplementary_train.py --compare_seed0 --set server
+    python scripts/supplementary_train.py --random_hours_index --set server2
 """
 
 import argparse
@@ -62,6 +82,7 @@ import json
 import os
 import pickle
 import platform
+import resource
 import sys
 import time
 from contextlib import ExitStack, contextmanager, nullcontext
@@ -77,6 +98,7 @@ for p in (PROJECT_ROOT / "scripts", PROJECT_ROOT):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+import build_windows  # noqa: E402
 import study_design_a as design_a  # noqa: E402
 import study_design_b as design_b  # noqa: E402
 import study_design_c as design_c  # noqa: E402
@@ -119,10 +141,39 @@ MODELS = {
     **set_models(sp.SETS["server"]),
     **set_models(sp.SETS["smoke"]),
 }
+# Round 2
+R2_SPLITS = ("validation", *ALL_SPLITS)
+R2_CONFIGS = {"A2": ("A", "full"), "A2_no_turbine": ("A", "no_turbine"), "B2": ("B", "full"), "C1": ("C", "full"),
+              "C1_turbine": ("C", "turbine")}
+F_TRAINING = {"issued": "issued", "mixed": "mixed_random_hours"}
+
+
+def round2_models(s: sp.RunSet) -> dict:
+    """Round 2's models of set *s*: H's random-hour models (every seed), F's
+    issued and mixed models (seed 0), and the prediction runs of round 1's
+    fixed-hour models (set sp.ROUND1[s]) on the windows round 1 did not
+    predict with them (training "fixed_hours", trained_model the round 1 name)."""
+    r1 = sp.SETS[sp.ROUND1[s.name]]
+    h = {f"{s.prefix}{c}_seed{k}": _spec("H", d, k, variant=v, training="random_hours", splits=R2_SPLITS)
+         for c, (d, v) in R2_CONFIGS.items() for k in s.seeds}
+    f = {f"{s.prefix}{BASE[d]}_{t}": _spec("F", d, 0, training=training, splits=S3_SPLITS)
+         for d in "ACB" for t, training in F_TRAINING.items()}
+    fixed = {f"{s.prefix}fixed_{c}_seed{k}": {
+        **_spec("H, fixed-hour reference", R2_CONFIGS[c][0], k, variant=R2_CONFIGS[c][1], training="fixed_hours",
+                splits=tuple(x for x in R2_SPLITS if x not in sp.ROUND1_SPLITS[c])),
+        "trained_model": f"{r1.prefix}{c}_seed{k}"} for c in sp.ROUND1_SPLITS for k in s.seeds}
+    return {**h, **f, **fixed}
+
+
+MODELS.update({**round2_models(sp.SETS["server2"]), **round2_models(sp.SETS["smoke2"])})
 SMOKE = {"A2": {"max_iter": 5}, "B2": {"epochs": 1}, "B_samples": 8, "C1": {"epochs": 1}}
 TRAINING_SETS = {"train": "the 2017-2022 training windows (analysis weather)",
                  "issued": "the 2024 dense windows of the three farms with their issued runs",
-                 "mixed": "the 2017-2022 training windows (analysis) and the 2024 dense windows (issued runs)"}
+                 "mixed": "the 2017-2022 training windows (analysis) and the 2024 dense windows (issued runs)",
+                 "random_hours": "the 2017-2022 training windows with random start hours (analysis weather)",
+                 "mixed_random_hours": ("the 2017-2022 training windows with random start hours (analysis) and the "
+                                        "2024 dense windows (issued runs)"),
+                 "fixed_hours": "none: round 1's model, trained on the 2017-2022 training windows of the study"}
 
 
 # ---------------------------------------------------------------------------
@@ -139,11 +190,81 @@ def model_dir(name: str) -> Path:
     return directory
 
 
-def training_windows(training: str, index: pd.DataFrame) -> tuple[pd.DataFrame, dict | None]:
-    """The windows a model of training set *training* is trained on, and the S3 guard's report."""
+def training_windows(training: str, index: pd.DataFrame, s: sp.RunSet | None = None) -> tuple[pd.DataFrame, dict | None]:
+    """The windows a model of training set *training* (of set *s*) is trained on, and the S3 guard's report."""
     if training == "train":
         return index[index["split"] == "train"].sort_values(predictions.KEYS).reset_index(drop=True), None
+    if training == "random_hours":
+        return read_random_hours(s), None
+    if training == "mixed_random_hours":
+        return sp.s3_training_windows(index, with_analysis=True, analysis=read_random_hours(s))
     return sp.s3_training_windows(index, with_analysis=training == "mixed")
+
+
+INDEX_COLUMNS = ["farm", "turbine", "split", "origin", "nwp_init", "aeroup"]
+
+
+def read_random_hours(s: sp.RunSet) -> pd.DataFrame:
+    """Set *s*'s random-hour training windows, sorted; refuses a file that is not its record's."""
+    path, record = sp.random_hours_path(s), sp.random_hours_record(s)
+    if not record.exists():
+        raise FileNotFoundError(f"{record} is missing: build the index first (--random_hours_index --set {s.name})")
+    if study.md5(path) != json.loads(record.read_text())["md5"]:
+        raise ValueError(f"{path} is not the index of {record.name}")
+    windows = pd.read_parquet(path)
+    sp.check_random_hours(windows)
+    return windows.sort_values(predictions.KEYS).reset_index(drop=True)
+
+
+def random_hours_index(s: sp.RunSet) -> None:
+    """Build set *s*'s random-hour training windows once (sp.random_hour_origins,
+    kept if all 408 hours are in the turbine's hourly table, as
+    build_windows.py keeps the study's) and record them."""
+    started = time.time()
+    path, record = sp.random_hours_path(s), sp.random_hours_record(s)
+    if record.exists():
+        raise FileExistsError(f"{record} exists; the random-hour index is built once")
+    index = study.read_windows()
+    origins = sp.random_hour_origins()
+    keep = np.zeros(len(origins), dtype=bool)
+    for farm in study.FARMS:
+        hourly = study.read_hourly(farm)
+        hours = {t: build_windows.hour_numbers(g["time"]) for t, g in hourly.groupby("TurbID")}
+        for turbine, idx in origins[origins["farm"] == farm].groupby("turbine").groups.items():
+            keep[origins.index.get_indexer(idx)] = build_windows.complete(
+                hours[turbine], build_windows.hour_numbers(origins.loc[idx, "origin"]))
+    windows = origins[keep].reset_index(drop=True)
+    windows = windows.assign(split="train", nwp_init=pd.Series(pd.NaT, index=windows.index, dtype=index["nwp_init"].dtype),
+                             aeroup=None)[INDEX_COLUMNS]
+    sp.check_random_hours(windows)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    windows.to_parquet(path, index=False)
+    study_train = index[index["split"] == "train"]
+
+    def ties(w: pd.DataFrame) -> dict:
+        out = {}
+        for farm, g in w.groupby("farm"):
+            per_turbine = g.groupby("turbine")["origin"].agg(lambda o: o.dt.hour.nunique())
+            out[farm] = {"windows": int(len(g)), "cramers_v_turbine_start_hour": sp.cramers_v(g["turbine"], g["origin"].dt.hour),
+                         "start_hours_per_turbine": {"min": int(per_turbine.min()), "max": int(per_turbine.max())}}
+        return out
+
+    days = sp.random_hour_days()
+    body = {"what": ("2017-2022 training windows of the study's training turbines, one per turbine and day, each "
+                     "start hour drawn at random: round 2's experiment H (docs/supplementary.md, Round 2)"),
+            "rule": ("start hour uniform on 0..23 UTC, numpy default_rng(seed), one draw per window in farm, turbine "
+                     "and day order; kept if all 408 hours are in the turbine's hourly table; analysis weather"),
+            "seed": sp.RANDOM_HOURS_SEED, "days": {"first": str(days[0].date()), "last": str(days[-1].date()),
+                                                   "n": len(days)},
+            "candidate_windows": len(origins), "complete_windows": len(windows), "md5": study.md5(path),
+            "random_hours": ties(windows), "study_index": ties(study_train),
+            "windows_per_start_hour": {f: np.bincount(g["origin"].dt.hour, minlength=24).tolist()
+                                       for f, g in windows.groupby("farm")},
+            "aeroup": "not set: no design reads the column", "wall_time_seconds": round(time.time() - started)}
+    study.write_json(record, {**study.provenance("scripts/supplementary_train.py",
+                                                 [study.WINDOWS_PATH, *(study.hourly_path(f) for f in study.FARMS)],
+                                                 [path]), **body})
+    print(f"saved {path.name} ({len(windows)} windows) and {record.name}", flush=True)
 
 
 def runs_digest(windows: pd.DataFrame) -> dict:
@@ -237,8 +358,21 @@ def predict_c(path: Path, windows: pd.DataFrame) -> np.ndarray:
 # Design B
 # ---------------------------------------------------------------------------
 
+def s3_target_series(windows: pd.DataFrame, variant: str) -> np.ndarray:
+    """design_b.target_series for F's training windows, which include 2024
+    dense windows (design_b's refuses every window but training windows):
+    the same channels, after S3's guard."""
+    sp.check_s3_training(windows)
+    if variant != "full":
+        raise ValueError("F trains B on measured SCADA only")
+    s = features.window_scada(windows, "target", design_b.wb.FEATURES)
+    return np.stack([s[c] for c in design_b.wb.FEATURES], axis=2)
+
+
 def train_b(name: str, spec: dict, windows: pd.DataFrame, device: str) -> tuple[list[Path], dict, dict]:
-    data = design_b.training_data(windows, "full", device)
+    issued = spec["training"] in ("issued", "mixed", "mixed_random_hours")
+    with sp.swapped(design_b, "target_series", s3_target_series) if issued else nullcontext():
+        data = design_b.training_data(windows, "full", device)
     with sp.swapped(design_b, "SEED", spec["seed"]):
         model, fit = design_b.fine_tune(data, design_b.CONFIGS[spec["base_configuration"]], device)
     with sp.swapped(design_b, "MODEL_DIR", model_dir(name)):
@@ -304,23 +438,93 @@ def hardware(device: str) -> dict:
     return out
 
 
-def run_model(name: str, device: str, threads: int = THREADS) -> None:
-    smoke = sp.set_of(name).name == "smoke"
+def peak_memory(device: str) -> dict:
+    """The process's peak resident memory (and, on CUDA, the peak GPU memory torch allocated), MB."""
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss  # bytes on macOS, KB on Linux
+    out = {"cpu_max_rss_mb": round(rss / 2 ** 20 if sys.platform == "darwin" else rss / 2 ** 10)}
+    if device.startswith("cuda"):
+        out["gpu_max_allocated_mb"] = round(torch.cuda.max_memory_allocated(torch.device(device)) / 2 ** 20)
+    return out
+
+
+def run_model(name: str, device: str, threads: int = THREADS, jobs: dict | None = None) -> None:
+    smoke = sp.set_of(name).name in sp.SMOKE_SETS
     with smoke_settings() if smoke else nullcontext():
-        _run_model(name, device, threads, smoke)
+        if MODELS[name]["training"] == "fixed_hours":
+            _run_fixed(name, device, threads, smoke, jobs)
+        else:
+            _run_model(name, device, threads, smoke, jobs)
 
 
-def _run_model(name: str, device: str, threads: int, smoke: bool) -> None:
+def predict_splits(name: str, spec: dict, paths: list[Path], index: pd.DataFrame, device: str,
+                   smoke: bool) -> tuple[dict, list[pd.DataFrame]]:
+    """Model *name* (files *paths*) on the scored windows of each of its splits, stored under *name*."""
+    preds, predicted = {}, []
+    for split in spec["splits"]:
+        w = predictions.scored_windows(split, index)
+        if smoke:
+            w = sp.smoke_subset(w, sp.SMOKE_WINDOWS["scored"])
+        t0 = time.time()
+        values = predict(spec["design"], paths[0], w, spec["variant"], spec["seed"], device)
+        out = sp.write_predictions(name, split, w[predictions.KEYS], values,
+                                   {"base_design": spec["design"], "model_files_md5": md5s(paths), "seed": spec["seed"],
+                                    "variant": spec["variant"], "experiment": spec["experiment"]})
+        preds[split] = {"file": str(out.relative_to(PROJECT_ROOT)), "md5": study.md5(out), "n_windows": len(w),
+                        "seconds": round(time.time() - t0)}
+        predicted.append(w)
+        print(f"  {split}: {len(w)} windows ({time.time() - t0:.0f} s)", flush=True)
+    return preds, predicted
+
+
+def _run_fixed(name: str, device: str, threads: int, smoke: bool, jobs: dict | None) -> None:
+    """Round 1's model spec["trained_model"], unchanged and checked against
+    its record, on the windows of *name*'s splits; records the run."""
+    spec, started = MODELS[name], time.time()
+    if sp.record_path(name).exists():
+        raise FileExistsError(f"{sp.record_path(name)} exists; each supplementary run is made once")
+    source = spec["trained_model"]
+    source_record = sp.record_path(source)
+    if not source_record.exists():
+        raise FileNotFoundError(f"{source} has no record ({source_record}); round 1 must be complete")
+    files = json.loads(source_record.read_text())["model_files_md5"]
+    paths = [PROJECT_ROOT / f for f in files]
+    for p, md5 in zip(paths, files.values()):
+        if not p.exists() or study.md5(p) != md5:
+            raise ValueError(f"{p.relative_to(PROJECT_ROOT)} is not the model file of {source_record.name}")
+    print(f"{name}: {source} on its splits {spec['splits']}", flush=True)
+    index = study.read_windows()
+    preds, predicted = predict_splits(name, spec, paths, index, device, smoke)
+    design = spec["design"]
+    record = {
+        **study.provenance("scripts/supplementary_train.py", [source_record, *paths],
+                           [PROJECT_ROOT / p["file"] for p in preds.values()]),
+        "name": name, "set": sp.set_of(name).name, **spec,
+        **({"smoke": {**SMOKE, "windows_per_farm": sp.SMOKE_WINDOWS}} if smoke else {}),
+        "post_hoc": "docs/supplementary.md, Round 2: run after the 2024 and 2025 windows were scored once",
+        "trained_model_record_md5": study.md5(source_record),
+        "issued_runs_read": runs_digest(pd.concat(predicted, ignore_index=True)),
+        "threads": threads, "device": device if design == "B" else "cpu",
+        "hardware": hardware(device if design == "B" else "cpu"), "jobs_at_once": jobs,
+        "peak_memory_mb": peak_memory(device if design == "B" else "cpu"),
+        "model_files_md5": md5s(paths), "predictions": preds,
+        "seconds": {"training": 0, "predictions": round(time.time() - started), "total": round(time.time() - started)},
+    }
+    study.write_json(sp.record_path(name), record)
+    print(f"saved {sp.record_path(name).relative_to(PROJECT_ROOT)}", flush=True)
+
+
+def _run_model(name: str, device: str, threads: int, smoke: bool, jobs: dict | None = None) -> None:
     spec, started = MODELS[name], time.time()
     if sp.record_path(name).exists():
         raise FileExistsError(f"{sp.record_path(name)} exists; each supplementary model is trained once")
     model_dir(name)
     index = study.read_windows()
-    windows, guard = training_windows(spec["training"], index)
-    if spec["training"] != "train":
+    windows, guard = training_windows(spec["training"], index, sp.set_of(name))
+    if spec["training"] not in ("train", "random_hours"):
         sp.check_s3_training(windows)
-    if smoke:
-        windows = sp.smoke_subset(windows, sp.SMOKE_WINDOWS["train"])
+    if smoke:  # the first windows of each farm in each split (F's mixed sets: of both)
+        windows = pd.concat([sp.smoke_subset(g, sp.SMOKE_WINDOWS["train"]) for _, g in windows.groupby("split")],
+                            ignore_index=True)
     print(f"{name}: training on {len(windows)} windows", flush=True)
     design = spec["design"]
     if design == "A":
@@ -330,23 +534,12 @@ def _run_model(name: str, device: str, threads: int, smoke: bool) -> None:
     else:
         paths, fit, extra = train_b(name, spec, windows, device)
     trained = time.time()
-    preds, predicted = {}, []
-    for split in spec["splits"]:
-        w = predictions.scored_windows(split, index)
-        if smoke:
-            w = sp.smoke_subset(w, sp.SMOKE_WINDOWS["scored"])
-        t0 = time.time()
-        values = predict(design, paths[0], w, spec["variant"], spec["seed"], device)
-        out = sp.write_predictions(name, split, w[predictions.KEYS], values,
-                                   {"base_design": design, "model_files_md5": md5s(paths), "seed": spec["seed"],
-                                    "variant": spec["variant"], "experiment": spec["experiment"]})
-        preds[split] = {"file": str(out.relative_to(PROJECT_ROOT)), "md5": study.md5(out), "n_windows": len(w),
-                        "seconds": round(time.time() - t0)}
-        predicted.append(w)
-        print(f"  {split}: {len(w)} windows ({time.time() - t0:.0f} s)", flush=True)
+    preds, predicted = predict_splits(name, spec, paths, index, device, smoke)
     read = pd.concat([windows, *predicted], ignore_index=True)
+    random_index = ([sp.random_hours_path(sp.set_of(name)), sp.random_hours_record(sp.set_of(name))]
+                    if spec["training"] in ("random_hours", "mixed_random_hours") else [])
     record = {
-        **study.provenance("scripts/supplementary_train.py", training_inputs(design),
+        **study.provenance("scripts/supplementary_train.py", [*training_inputs(design), *random_index],
                            [*paths, *(PROJECT_ROOT / p["file"] for p in preds.values())]),
         "name": name, "set": sp.set_of(name).name, **spec,
         **({"smoke": {**SMOKE, "windows_per_farm": sp.SMOKE_WINDOWS}} if smoke else {}),
@@ -358,7 +551,8 @@ def _run_model(name: str, device: str, threads: int, smoke: bool) -> None:
                              "last_target_hour": str(sp.last_hour(windows).max()), "s3_guard": guard},
         "issued_runs_read": runs_digest(read),
         **extra, "fit": fit, "threads": threads, "device": device if design == "B" else "cpu",
-        "hardware": hardware(device if design == "B" else "cpu"),
+        "hardware": hardware(device if design == "B" else "cpu"), "jobs_at_once": jobs,
+        "peak_memory_mb": peak_memory(device if design == "B" else "cpu"),
         "model_files_md5": md5s(paths), "predictions": preds,
         "seconds": {"training": round(trained - started), "predictions": round(time.time() - trained),
                     "total": round(time.time() - started)},
@@ -459,11 +653,14 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--device", default="cpu", help="device of design B: cpu, cuda or mps")
     p.add_argument("--threads", type=int, default=THREADS, help="CPU threads (OpenMP, BLAS, torch)")
-    p.add_argument("--set", default="laptop", choices=list(sp.SETS), help="the set --compare_seed0 checks")
+    p.add_argument("--set", default="laptop", choices=list(sp.SETS), help="the set --compare_seed0 checks or --random_hours_index builds")
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--model", choices=list(MODELS))
     mode.add_argument("--check_prediction_path", action="store_true")
     mode.add_argument("--compare_seed0", action="store_true")
+    mode.add_argument("--random_hours_index", action="store_true", help="build --set's random-hour windows (round 2)")
+    p.add_argument("--cpu_jobs", type=int, help="CPU processes run at once (recorded)")
+    p.add_argument("--gpu_jobs", type=int, help="GPU processes run at once (recorded)")
     args = p.parse_args()
     if args.device.startswith("cuda") and not torch.cuda.is_available():
         raise SystemExit(f"--device {args.device}: torch {torch.__version__} sees no CUDA device")
@@ -471,7 +668,9 @@ def main() -> None:
     torch.set_flush_denormal(True)
     with threadpool_limits(args.threads):
         if args.model:
-            run_model(args.model, args.device, args.threads)
+            run_model(args.model, args.device, args.threads, {"cpu_jobs": args.cpu_jobs, "gpu_jobs": args.gpu_jobs})
+        elif args.random_hours_index:
+            random_hours_index(sp.SETS[args.set])
         elif args.check_prediction_path:
             check_prediction_path(args.device)
         else:

@@ -249,7 +249,7 @@ def test_s3_guard_stops_any_other_window(bad):
 
 def test_run_model_refuses_s3_windows_that_reach_2025(monkeypatch):
     monkeypatch.setattr(T.study, "read_windows", lambda: INDEX)
-    monkeypatch.setattr(T, "training_windows", lambda t, i: (i[i["split"] == "test_dense"], {}))
+    monkeypatch.setattr(T, "training_windows", lambda t, i, s: (i[i["split"] == "test_dense"], {}))
     monkeypatch.setattr(sp, "record_path", lambda name, root=None: Path("/nonexistent/record.json"))
     with pytest.raises(ValueError, match="on or after"):
         T.run_model("S_A2_issued", "cpu")
