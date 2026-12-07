@@ -1,0 +1,58 @@
+S_srv_C1_seed2: training on 65036 windows
+  inputs of 65036 windows (8 s)
+  step 200/10170: loss 0.04410, 51 s
+  step 400/10170: loss 0.03783, 93 s
+  step 600/10170: loss 0.03655, 136 s
+  step 800/10170: loss 0.03602, 177 s
+  step 1000/10170: loss 0.03492, 219 s
+  step 1200/10170: loss 0.03496, 260 s
+  step 1400/10170: loss 0.03482, 302 s
+  step 1600/10170: loss 0.03453, 345 s
+  step 1800/10170: loss 0.03432, 387 s
+  step 2000/10170: loss 0.03407, 429 s
+  step 2200/10170: loss 0.03400, 471 s
+  step 2400/10170: loss 0.03387, 513 s
+  step 2600/10170: loss 0.03361, 555 s
+  step 2800/10170: loss 0.03352, 597 s
+  step 3000/10170: loss 0.03377, 638 s
+  step 3200/10170: loss 0.03328, 680 s
+  step 3400/10170: loss 0.03327, 722 s
+  step 3600/10170: loss 0.03332, 765 s
+  step 3800/10170: loss 0.03320, 807 s
+  step 4000/10170: loss 0.03323, 849 s
+  step 4200/10170: loss 0.03277, 890 s
+  step 4400/10170: loss 0.03302, 932 s
+  step 4600/10170: loss 0.03285, 974 s
+  step 4800/10170: loss 0.03295, 1015 s
+  step 5000/10170: loss 0.03263, 1057 s
+  step 5200/10170: loss 0.03267, 1099 s
+  step 5400/10170: loss 0.03256, 1141 s
+  step 5600/10170: loss 0.03258, 1183 s
+  step 5800/10170: loss 0.03241, 1225 s
+  step 6000/10170: loss 0.03234, 1268 s
+  step 6200/10170: loss 0.03221, 1310 s
+  step 6400/10170: loss 0.03223, 1352 s
+  step 6600/10170: loss 0.03212, 1394 s
+  step 6800/10170: loss 0.03241, 1437 s
+  step 7000/10170: loss 0.03230, 1479 s
+  step 7200/10170: loss 0.03214, 1521 s
+  step 7400/10170: loss 0.03223, 1564 s
+  step 7600/10170: loss 0.03222, 1607 s
+  step 7800/10170: loss 0.03194, 1650 s
+  step 8000/10170: loss 0.03189, 1692 s
+  step 8200/10170: loss 0.03193, 1734 s
+  step 8400/10170: loss 0.03194, 1776 s
+  step 8600/10170: loss 0.03183, 1820 s
+  step 8800/10170: loss 0.03197, 1863 s
+  step 9000/10170: loss 0.03204, 1907 s
+  step 9200/10170: loss 0.03190, 1951 s
+  step 9400/10170: loss 0.03207, 1994 s
+  step 9600/10170: loss 0.03180, 2034 s
+  step 9800/10170: loss 0.03199, 2072 s
+  step 10000/10170: loss 0.03190, 2109 s
+  step 10170/10170: loss 0.03186, 2141 s
+  test: 253 windows (0 s)
+  confirmation: 194 windows (0 s)
+  test_dense: 7633 windows (5 s)
+  confirmation_dense: 5804 windows (4 s)
+saved outputs/study/supplementary/server/model_S_srv_C1_seed2.json

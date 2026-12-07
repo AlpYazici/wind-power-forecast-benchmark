@@ -1,0 +1,118 @@
+{
+ "prediction_path": {
+  "command": "python scripts/supplementary_train.py --check_prediction_path",
+  "git_commit": "1981ae207b8a01d463daab71923504fc89ee2658",
+  "git_dirty": false,
+  "inputs_md5": {
+   "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360",
+   "models/study/A/A2.pkl": "9d2bb917462916d60a49f5c30186440f",
+   "models/study/B/B2.pt": "84cef614b8e5a3a74f3cd0943b74a96a",
+   "models/study/C/C1.pt": "295fa8b86ddd92985c57fc0d3d186f99",
+   "data/study/processed/predictions/A/test.parquet": "8434fd9b9b978ea541887f7886324130",
+   "data/study/processed/predictions/B/test.parquet": "f464b246e19f6e9669036a4d4059003a",
+   "data/study/processed/predictions/C/test.parquet": "2b29e1fd84d3b65f6f66511056b849c6"
+  },
+  "outputs_md5": {},
+  "wall_time_seconds": 57,
+  "what": "the frozen model files of A, B and C run through scripts/supplementary_train.py's prediction code with seed 0 on the primary test windows, against the stored predictions",
+  "designs": {
+   "A": {
+    "model_file": "models/study/A/A2.pkl",
+    "n_windows": 253,
+    "seconds": 2,
+    "identical": true,
+    "max_abs_diff_mw": 0.0,
+    "mean_abs_diff_mw": 0.0
+   },
+   "C": {
+    "model_file": "models/study/C/C1.pt",
+    "n_windows": 253,
+    "seconds": 0,
+    "identical": true,
+    "max_abs_diff_mw": 0.0,
+    "mean_abs_diff_mw": 0.0
+   },
+   "B": {
+    "model_file": "models/study/B/B2.pt",
+    "n_windows": 253,
+    "seconds": 54,
+    "identical": true,
+    "max_abs_diff_mw": 0.0,
+    "mean_abs_diff_mw": 0.0
+   }
+  }
+ },
+ "training_path": {
+  "command": "python scripts/supplementary_train.py --compare_seed0 --threads 2 --device cpu",
+  "git_commit": "7e9efa04accb73af31325c435fa9e5c6b17bf999",
+  "git_dirty": false,
+  "inputs_md5": {
+   "models/study/A/A2.pkl": "9d2bb917462916d60a49f5c30186440f",
+   "models/study/supplementary/S_A2_seed0.pkl": "7392d2d01cc878ebd4687a5e90b1f94d",
+   "data/study/processed/predictions/A/test.parquet": "8434fd9b9b978ea541887f7886324130",
+   "data/study/processed/predictions/S_A2_seed0/test.parquet": "8434fd9b9b978ea541887f7886324130",
+   "models/study/C/C1.pt": "295fa8b86ddd92985c57fc0d3d186f99",
+   "models/study/supplementary/S_C1_seed0.pt": "6d4216b76e1cd1422067150faf1c2acd",
+   "data/study/processed/predictions/C/test.parquet": "2b29e1fd84d3b65f6f66511056b849c6",
+   "data/study/processed/predictions/S_C1_seed0/test.parquet": "2b29e1fd84d3b65f6f66511056b849c6",
+   "models/study/B/B2.pt": "84cef614b8e5a3a74f3cd0943b74a96a",
+   "models/study/supplementary/S_B2_seed0.pt": "659c5f621b812ec6c9b1a80e8ddcfc3f",
+   "data/study/processed/predictions/B/test.parquet": "f464b246e19f6e9669036a4d4059003a",
+   "data/study/processed/predictions/S_B2_seed0/test.parquet": "107b8c48a057f634422b7889d717d771"
+  },
+  "outputs_md5": {},
+  "wall_time_seconds": 1,
+  "what": "each seed 0 rerun against its frozen model: A every tree's node array, bin thresholds and baseline; B and C every weight; all three the file bytes and the primary test predictions",
+  "designs": {
+   "A": {
+    "frozen": "models/study/A/A2.pkl",
+    "rerun": "models/study/supplementary/S_A2_seed0.pkl",
+    "file_bytes_identical": false,
+    "weights": {
+     "quantile_models": 19,
+     "trees": 11400,
+     "trees_with_identical_nodes": 11400,
+     "bin_thresholds_identical": true,
+     "baseline_predictions_identical": true
+    },
+    "test_predictions": {
+     "identical": true,
+     "max_abs_diff_mw": 0.0,
+     "mean_abs_diff_mw": 0.0
+    }
+   },
+   "C": {
+    "frozen": "models/study/C/C1.pt",
+    "rerun": "models/study/supplementary/S_C1_seed0.pt",
+    "file_bytes_identical": false,
+    "weights": {
+     "tensors": 72,
+     "same_keys": true,
+     "tensors_identical": 72,
+     "max_abs_weight_diff": 0.0
+    },
+    "test_predictions": {
+     "identical": true,
+     "max_abs_diff_mw": 0.0,
+     "mean_abs_diff_mw": 0.0
+    }
+   },
+   "B": {
+    "frozen": "models/study/B/B2.pt",
+    "rerun": "models/study/supplementary/S_B2_seed0.pt",
+    "file_bytes_identical": false,
+    "weights": {
+     "tensors": 92,
+     "same_keys": true,
+     "tensors_identical": 10,
+     "max_abs_weight_diff": 2.469494938850403e-05
+    },
+    "test_predictions": {
+     "identical": false,
+     "max_abs_diff_mw": 0.41834664940834054,
+     "mean_abs_diff_mw": 3.8333876358373436e-05
+    }
+   }
+  }
+ }
+}

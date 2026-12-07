@@ -1,0 +1,32 @@
+S_srv_B2_seed1: training on 65036 windows
+Loading weights from local directory
+  tokenised 65036 windows (21 s)
+Loading weights from local directory
+  step 200/4068: loss 3.768 (coarse 4.005, fine 3.530), 6 s
+  step 400/4068: loss 3.541 (coarse 3.785, fine 3.298), 11 s
+  step 600/4068: loss 3.469 (coarse 3.712, fine 3.226), 17 s
+  step 800/4068: loss 3.412 (coarse 3.653, fine 3.171), 23 s
+  step 1000/4068: loss 3.372 (coarse 3.616, fine 3.128), 28 s
+  step 1200/4068: loss 3.336 (coarse 3.577, fine 3.096), 34 s
+  step 1400/4068: loss 3.303 (coarse 3.544, fine 3.063), 40 s
+  step 1600/4068: loss 3.284 (coarse 3.522, fine 3.045), 45 s
+  step 1800/4068: loss 3.261 (coarse 3.501, fine 3.022), 51 s
+  step 2000/4068: loss 3.245 (coarse 3.483, fine 3.006), 57 s
+  step 2200/4068: loss 3.226 (coarse 3.465, fine 2.987), 62 s
+  step 2400/4068: loss 3.213 (coarse 3.450, fine 2.977), 68 s
+  step 2600/4068: loss 3.200 (coarse 3.438, fine 2.963), 74 s
+  step 2800/4068: loss 3.192 (coarse 3.428, fine 2.957), 79 s
+  step 3000/4068: loss 3.186 (coarse 3.422, fine 2.950), 85 s
+  step 3200/4068: loss 3.176 (coarse 3.411, fine 2.940), 90 s
+  step 3400/4068: loss 3.172 (coarse 3.408, fine 2.936), 96 s
+  step 3600/4068: loss 3.174 (coarse 3.411, fine 2.938), 102 s
+  step 3800/4068: loss 3.169 (coarse 3.406, fine 2.932), 108 s
+  step 4000/4068: loss 3.171 (coarse 3.407, fine 2.935), 113 s
+  step 4068/4068: loss 3.170 (coarse 3.407, fine 2.933), 115 s
+Loading weights from local directory
+Loading weights from local directory
+  test: 253 windows (12 s)
+Loading weights from local directory
+Loading weights from local directory
+  confirmation: 194 windows (9 s)
+saved outputs/study/supplementary/server/model_S_srv_B2_seed1.json
