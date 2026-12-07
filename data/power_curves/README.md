@@ -32,7 +32,7 @@ Each turbine in `data/turbine_specs.json` has a `power_curve_type` and a
   licence of the rest of the repository; an adapted version of them must stay
   under ODbL-1.0.
 
-| WindSight model | oedb `turbine_type` |
+| Turbine model (`data/turbine_specs.json`) | oedb `turbine_type` |
 |---|---|
 | Enercon E-126 EP4 | `E-126/4200` |
 | GE 2.5-120 | `GE120/2500` |

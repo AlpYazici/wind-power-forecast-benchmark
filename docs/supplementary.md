@@ -128,7 +128,8 @@ plan](#deviations-from-the-plan).
     windows, added to every one of the 40 history tokens and the 168 queries
     of a window. It starts at zero, so the untrained model is C1, and it draws
     no random numbers, so at seed 0 the initialisation and dropout of every
-    other weight are C1's. 53,587 parameters (C1: 52,275).
+    other weight are C1's. 53,587 parameters (C1: 52,275). Planned, not run
+    ([Deviations](#deviations-from-the-plan), 1).
 - **Windows.** As S1 for A and C.
 - **Reported.**
   - MAE and probabilistic score at 24, 48, 72 and 168 h, per farm and farm
@@ -143,6 +144,9 @@ plan](#deviations-from-the-plan).
     against C; B against `S_C1_turbine`; on every set of windows.
 
 ### S3: training on issued forecasts
+
+Planned, not run: no S3 model was trained
+([Deviations](#deviations-from-the-plan), 1). The plan is kept as written.
 
 - **Models**, seed 0, A2's and C1's configurations:
   - `S_A2_issued`, `S_C1_issued`: trained on (i) the dense windows of 2024 of

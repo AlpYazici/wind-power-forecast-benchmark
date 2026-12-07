@@ -758,7 +758,7 @@ def main():
             continue
         datasets.append(d)
 
-    print("WindSight Evaluation Runner")
+    print("Benchmark of WindFM on measured history against naive baselines")
     print(f"  Model       : {model_path}")
     print(f"  Tokenizer   : {tokenizer_path}")
     print(f"  Datasets    : {datasets}")
