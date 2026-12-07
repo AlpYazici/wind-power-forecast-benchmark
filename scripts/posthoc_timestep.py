@@ -61,7 +61,7 @@ import study_design_a as A  # noqa: E402
 import study_design_c as C  # noqa: E402
 import study_score as sc  # noqa: E402
 from src.data import study  # noqa: E402
-from src.study import features, predictions  # noqa: E402
+from src.study import features, posthoc, predictions  # noqa: E402
 
 OUT = study.OUTPUT_DIR / "posthoc" / "timestep.json"
 HOURLY_TO, THREE_HOURLY_TO = 90, 144  # ECMWF output steps of the operational high-resolution run
@@ -274,7 +274,7 @@ def main() -> None:
         "units": "MAE, mean error (measured minus median) and band in % of rated power; shares in % of hours; "
                  "second differences in m/s",
     }
-    study.write_json(OUT, result)
+    posthoc.write(OUT, result)
     print(f"wrote {OUT.relative_to(PROJECT_ROOT)}")
     s = result["validation_degraded"]["scores"]
     for m in ("nwp_fitted", "A", "C"):

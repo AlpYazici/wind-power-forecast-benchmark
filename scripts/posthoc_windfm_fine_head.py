@@ -63,7 +63,7 @@ from model.windfm import WindFM, WindFMTokenizer, calc_time_stamps  # noqa: E402
 from src.data import study  # noqa: E402
 from src.data.scada import WINDFM_FEATURES  # noqa: E402
 from src.models.windfm_wrapper import CLIP  # noqa: E402
-from src.study import predictions  # noqa: E402
+from src.study import posthoc, predictions  # noqa: E402
 
 OUT = study.OUTPUT_DIR / "posthoc" / "windfm_fine_head.json"
 MODEL, TOKENIZER = PROJECT_ROOT / "models" / "windfm", PROJECT_ROOT / "models" / "windfm-tokenizer"
@@ -207,7 +207,7 @@ def main() -> None:
                       "by_farm": {f: summary(g) for f, g in per_window.groupby("farm", sort=False)}},
         "units": "negative log-likelihood and divergence in nats; agreement as a share of windows",
     }
-    study.write_json(OUT, result)
+    posthoc.write(OUT, result)
     p = result["published"]
     print(f"wrote {OUT.relative_to(PROJECT_ROOT)}: NLL forward {p['nll_forward']:.4f}, sampling {p['nll_sampling']:.4f}, "
           f"difference {p['nll_difference_sampling_minus_forward']:+.4f} {p['block_bootstrap_ci95']}, "

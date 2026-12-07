@@ -39,7 +39,7 @@ for p in (PROJECT_ROOT, PROJECT_ROOT / "scripts"):
 
 import study_score as sc  # noqa: E402
 from src.data import study  # noqa: E402
-from src.study import features, predictions  # noqa: E402
+from src.study import features, posthoc, predictions  # noqa: E402
 
 OUT = study.OUTPUT_DIR / "posthoc" / "origin_hour.json"
 SPLITS = ["train", "validation", "test", "confirmation", "test_dense", "confirmation_dense"]
@@ -114,7 +114,7 @@ def main() -> None:
         "farm": FARM,
         "units": "MAE and probabilistic score in % of rated power; hours UTC",
     }
-    study.write_json(OUT, result)
+    posthoc.write(OUT, result)
     print(f"wrote {OUT.relative_to(PROJECT_ROOT)}")
     for split, r in result["by_origin_hour"].items():
         print(split, {h: (x["windows"], round(x["A"]["mae24"], 2), round(x["C"]["mae24"], 2)) for h, x in r["by_hour"].items()})

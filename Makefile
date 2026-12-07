@@ -20,7 +20,7 @@ FROZEN := outputs/study/frozen/A.json outputs/study/frozen/B.json outputs/study/
 	b-check-sampler b-train b-validate b-unseen-farm b-freeze b-predict \
 	c-train c-validate c-unseen-farm c-freeze c-predict \
 	validation-scores scorer-check score tables check test paper \
-	supplementary supplementary-tables \
+	supplementary supplementary-tables posthoc \
 	benchmark benchmark-hourly-tables benchmark-hill-of-towie benchmark-seed1 \
 	benchmark-kelmarsh benchmark-penmanshiel benchmark-pooled benchmark-farm-data
 
@@ -134,6 +134,23 @@ supplementary:  # train, compare with the frozen models, score and tabulate the 
 
 supplementary-tables:  # the results section of docs/supplementary.md, from the stored score files
 	$(PYTHON) scripts/supplementary_server.py --steps tables
+
+# --- Post hoc analyses of stored results (outputs/study/posthoc/) ---
+
+# Every scripts/posthoc_*.py but posthoc_timeline.py, one after another. Each
+# reads stored predictions, scores, models and weather and writes only its
+# own record; a record whose content is unchanged apart from the run's
+# command, commit, tree state and run times is left as it is, so a rerun on
+# unchanged inputs leaves the tree clean. posthoc_timeline.py is left out: it
+# reads commits by the identifiers they had before the history was rewritten,
+# which its record keeps (docs/commit_map.md) and a rewritten clone does not
+# resolve.
+POSTHOC := $(filter-out scripts/posthoc_timeline.py,$(sort $(wildcard scripts/posthoc_*.py)))
+
+posthoc:  # the records under outputs/study/posthoc/ but timeline.json
+	set -e; for s in $(POSTHOC); do \
+	    $(PYTHON) $$s; \
+	done
 
 # --- Checks ---
 
