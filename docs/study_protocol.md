@@ -793,3 +793,16 @@ and the dense windows.
 
 None of these changes a design, a prediction, a score file or the study's
 conclusions under this protocol.
+
+### 7 December 2026: supplementary experiments after scoring
+
+Made after the one scoring. It changes no rule, design, prediction or score
+of this protocol.
+
+Twelve further models were trained and scored after the scores had been
+read: A2, B2 and C1 with seeds 0, 1 and 2, and A2 without the turbine
+feature with the same seeds. Their plan (first committed in `eb3d9b6`, before
+any of them was trained), the deviations from it and every result are in
+[supplementary.md](supplementary.md); the records are under
+`outputs/study/supplementary/`. They are post hoc and outside this protocol:
+they do not replace the frozen designs, the one scoring or its verdicts.
