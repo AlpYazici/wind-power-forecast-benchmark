@@ -1,25 +1,167 @@
-# The forecasting study: where it stands
+# The forecasting study: results
 
-The study asks whether models that read the issued weather forecast predict
-one turbine's hourly power for the next 168 h better than that forecast put
-through a power curve. Its rules were committed before any model was
-trained: [study_protocol.md](study_protocol.md). Every number in this page's
+<!-- check_doc_numbers: start -->
+**The question.** The protocol's primary question
+([Question](study_protocol.md#question)): "Does a transformer that reads the
+issued forecast and the turbine's measured history (design B or C) have a
+lower day-ahead error than gradient boosting given the same information
+(design A)?" B is WindFM fine-tuned with the forecast, C a small transformer
+trained from scratch, A gradient boosting
+([What is compared](#what-is-compared)).
+
+**The answer: no.** On the primary test set, the 253 windows of 2024 that
+have an issued run (179 at Hill of Towie, 39 at Kelmarsh, 35 at Penmanshiel),
+A had the lowest day-ahead MAE in the farm average, 8.9%, against 10.4% for
+C, 10.7% for B and 10.9% for the weather through the fitted curve. B's 24 h
+MAE skill against A is −0.202 (97.5% interval −0.342 to −0.066) and C's
+−0.163 (−0.226 to −0.112): both intervals lie below 0, so neither transformer
+beats gradient boosting by the pre-specified criterion, and both also lose to
+A at longer horizons and on the probabilistic score. On the second-year test
+set, Hill of Towie in 2025, A again had the lowest day-ahead MAE. The tables
+are under [Test results](#test-results-2024-and-2025).
+<!-- check_doc_numbers: end -->
+
+## What this does and does not show
+
+<!-- check_doc_numbers: start -->
+**What it shows.**
+
+- On these three farms in 2024, given the issued ECMWF forecast, gradient
+  boosting on the forecast and the recent power (A) had a lower error than
+  both transformer designs at every horizon up to 168 h, with errors averaged
+  over every hour up to the horizon, on both scores.
+  B's 24 h MAE skill against A is −0.202 (97.5% interval −0.342 to −0.066)
+  and C's −0.163 (−0.226 to −0.112). Neither beats gradient boosting by the
+  pre-specified criterion; both intervals lie below 0.
+- At Hill of Towie in 2025, a year no method had been scored on, A again had
+  the lowest day-ahead MAE and both transformers lost to it at every horizon
+  on both scores, on the second-year test set and its daily test set, raw and
+  recalibrated. The order of the others changed: on the second-year test
+  set the fitted curve's day-ahead MAE was below B's and C's, where in 2024
+  it had been above both.
+- A beats the weather through either power curve at every horizon. Its lead
+  is largest on the first lead days; on lead days 5 to 7 the fitted curve's
+  error was lower, and so was B's (descriptive, no intervals).
+- WindFM fine-tuned with the forecast (B) is much better than the published
+  WindFM, but no better than a small transformer trained from scratch (C),
+  and no better than the fitted curve on the MAE.
+- Without the farm's measurements, only gradient boosting's variant beat the
+  library curve at a farm it had not been trained on.
+
+**What it does not show.**
+
+- That a transformer cannot beat gradient boosting on this task. One
+  fine-tuned and one from-scratch design were tested, each with at most three
+  configurations, all chosen on 2023 with the analysed weather; no design, A
+  included, was trained on forecast errors.
+- Why B and C lost. They differ from A in more than being transformers
+  (inputs, outputs and training), and from each other in more than
+  pretraining (B samples tokens; C corrects the fitted curve and outputs
+  quantiles). Nothing in the study separates these.
+- Anything beyond three farms in Great Britain, three turbine models, one
+  weather model (ECMWF IFS HRES through Open-Meteo) and the years 2024 and
+  2025.
+- That a recalibration cannot help: the one pre-specified rule made the
+  forecasts worse; no other rule was tried.
+- Whether the lead-day pattern (A ahead early, the curve and B ahead on the
+  last days) is more than noise: the lead-day figures carry no intervals.
+- How much the result owes to the one trained model of each design and to
+  A's reading the turbine's identity, from the pre-specified models alone:
+  each design was trained once, with one seed, and only A reads the turbine.
+  The post hoc models below bear on both, descriptively.
+
+**Post hoc: seeds and the turbine's identity.** After the scoring, A2, B2 and
+C1 were retrained on another machine with three seeds each, and A2 also
+without the turbine input ([supplementary.md](supplementary.md); descriptive,
+outside the protocol). On the primary windows the day-ahead MAE of a design's
+seeds spread by 0.02 points for A, 0.19 for B and 0.15 for C, while the seed
+ranges of A and of A without turbine lay 1.10 to 1.88 points below those of B
+and C. None of the 9 pairings of a B or C seed with an A seed met the success
+criterion, on any set of windows. Without the turbine's identity A's
+day-ahead MAE was 9.3% on the primary windows, still below B's and C's in
+every seed; the identity accounts for 18% to 33% of A's day-ahead lead over B
+and C on the primary and 2025 windows. Retraining did not reproduce the
+frozen models: on the primary windows the frozen B's day-ahead MAE, 10.7%,
+was below that of each retrained B (10.8% to 11.0%), though not in 2025. C
+with a turbine embedding and training on issued forecasts were planned with
+these models and not run.
+
+**Sample sizes and the detectable difference.** The primary test set is the
+253 windows of 2024 that have an issued run (179 at Hill of Towie, 39 at
+Kelmarsh, 35 at Penmanshiel), in 21, 16 and 18 blocks of 14 days. As
+[The size of difference the primary test could detect](#the-size-of-difference-the-primary-test-could-detect)
+shows, a true skill of about half an interval's width could end as a tie. The
+farm-averaged verdicts of the success criterion are not ties; many per-farm
+ties may only mean that the data cannot tell. The daily test sets narrow the intervals but are not independent of the
+primary test set.
+
+**Validation against test.** With the analysed weather of 2023 the error of
+every method that reads the weather hardly grew with the horizon; with issued
+forecasts its 168 h error was far higher
+([Validation against test](#validation-against-test)). At 24 h the gap was
+small except for C, whose validation lead over the fitted curve became a tie
+on the primary test set and a smaller lead on its daily test set.
+
+**The pre-specified threats** ([Known threats](study_protocol.md#known-threats)):
+
+- *Analysis in training, issued forecasts in test* (the first): **it
+  happened, mostly at long leads.** A's MAE rose from 8.9% of rated power on
+  day 1 to 21.2% on day 7, and A's band, which had been as wide on every lead
+  day at validation, was too narrow by day 7, with 67.3% of measured hours at
+  or below its 95% quantile on day 7. At 24 h the validation-to-test gap was
+  small except for C. The protocol's answer, the rolling recalibration, made
+  the forecasts worse.
+- *Few test windows* (the second): **as predicted for the per-farm
+  comparisons, not for the primary ones.** B against A at Penmanshiel, −0.209
+  with an interval of −0.543 to +0.067, is a tie; the farm-averaged verdicts
+  of the success criterion are not.
+- *Curtailment at Hill of Towie in 2022 and 2023* (the third): **not settled
+  by these files.** In 2024 the medians of A, C and the fitted curve were too
+  high at Hill of Towie on every lead day (post hoc, [By lead day](#by-lead-day)), and Hill of Towie
+  was the hardest farm at 24 h; whether the curtailment, the blade retrofit or
+  anything else causes this, the scores cannot tell.
+- *The AeroUp retrofit, SCADA direction, Penmanshiel T01–T10 in training
+  only, missing temperature and Open-Meteo revisions* (the fourth to seventh
+  and the ninth): not examined by the plan; nothing in the scores bears on
+  them.
+- *The 2024 test year had been looked at before* (the eighth): **as stated.**
+  On the Kelmarsh and Penmanshiel windows looked at before, persistence, the
+  library curve and published WindFM score exactly as in the earlier
+  benchmark (checked after scoring: published WindFM's day-ahead MAE of
+  15.9% at Kelmarsh and 20.7% at Penmanshiel equals the stored benchmark's
+  to four decimals). No design was fitted on those windows, and Hill of Towie
+  in 2025, which no method had been scored on, again puts A ahead of B, C and
+  the fitted curve.
+
+**Post hoc material on this page**: the explanation offered for the
+recalibration's effect, the mean error by farm and lead day and its reading
+under the third threat, A's band width at Kelmarsh with the forecast wind
+there, the check of published WindFM against the stored benchmark, and the
+summary of the retrained seeds and of A without the turbine's identity.
+Everything else is on the plan of the one scoring.
+<!-- check_doc_numbers: end -->
+
+## How these results were produced
+
+The study compares models that read the issued weather forecast, and that
+forecast put through a power curve, on one turbine's hourly power for the
+next 168 h. Its rules were committed before any model was trained: [study_protocol.md](study_protocol.md). Every number in this page's
 checked parts comes from a file under [`outputs/study/`](../outputs/study/)
 (`scripts/check_doc_numbers.py`).
 
 **The designs have been scored on the test, once.** After designs A, B and C
-were frozen, one run of `python scripts/study_score_once.py`, at commit
+were frozen, one execution of `python scripts/study_score_once.py`, at commit
 `1a8075e`, scored every design and baseline on the 2024 and 2025 windows, as
 the protocol's plan of the one scoring lists; its twelve result files,
 `outputs/study/scores_<run>.json`, are committed unchanged. No design has a
-recorded score on 2024 or 2025 from before that run. Published WindFM and every baseline but the
+recorded score on 2024 or 2025 from before that scoring. Published WindFM and every baseline but the
 fitted curve had: the benchmark ([benchmark.md](benchmark.md)) scored them on
 the Kelmarsh and Penmanshiel windows of 2024, and a check of the study's scorer
 ([`scorer_check.json`](../outputs/study/scorer_check.json)) scored those
-baselines again on the same 74 windows. This page gives
-the [test results](#test-results-2024-and-2025) first, then descriptive
-breakdowns and [what they do and do not
-show](#what-this-does-and-does-not-show). The [validation
+baselines again on the same 74 windows. After the question, the answer and
+[what they do and do not show](#what-this-does-and-does-not-show), this page
+gives the [test results](#test-results-2024-and-2025), then descriptive
+breakdowns. The [validation
 results](#validation-results-2023) further down are on 2023, where the models
 were given the *analysed* weather, the best estimate of what the weather
 actually was, instead of a forecast issued in advance. They are optimistic,
@@ -41,6 +183,17 @@ it. Errors are in % of the turbine's rated power (2.3 MW at Hill of Towie,
 2.05 MW at Kelmarsh and Penmanshiel), averaged over forecast hours 1 to h
 for h = 24, 48, 72 and 168 h. The farm average weights the three farms
 equally, whatever their number of windows.
+
+The sets of windows: the **primary test set** is the windows of 2024 that
+have an issued run (the protocol's test set, `test` in the result files); the
+**second-year test set** is Hill of Towie's windows of 2025 (the protocol's
+confirmation set, `confirmation`); the **daily test sets** have one window a
+day per turbine in 2024 and at Hill of Towie in 2025 (the protocol's dense
+grids, `test_dense` and `confirmation_dense`). The variants for an unseen farm
+are scored on the windows of the primary and the 2024 daily test sets
+(`app_test`, `app_test_dense`). Tables and some passages below keep the
+protocol's names.
+
 
 - **MAE** is the mean absolute error of the point forecast, which for a
   quantile forecast is its median. **RMSE** is the root mean squared error.
@@ -86,7 +239,7 @@ Two more models use A's chosen configuration:
   compared with the weather through the library curve. The protocol calls
   these variants *app-eligible*, because the removed web app could have run
   them at a site without measurements; their identifiers (`A_app`, `B_app`,
-  `C_app`, and the runs `app_test` and `app_test_dense`) keep that suffix.
+  `C_app`, and the sets of windows `app_test` and `app_test_dense`) keep that suffix.
 
 **Design B** is the published WindFM with one addition: a linear layer that
 adds the weather of the next hour to each of WindFM's inputs from the last
@@ -104,7 +257,7 @@ given a coarse token drawn from the model, and through the computation the
 sampler uses (the published full-sequence forward pass computes it
 differently; see `src/study/windfm_b.py`). B draws 50 paths of the next 168
 hours, hour by hour; their 19 quantiles, clipped to [0, rated power], are
-its forecast. Three more runs use B's chosen configuration:
+its forecast. Three more models go with B's chosen configuration:
 
 - **published WindFM** is the untouched model (forecast input at zero,
   quantiles not clipped, as published) on the validation windows: the
@@ -151,7 +304,7 @@ turbine it is. It forecasts a correction to the weather through the fitted
 curve: 19 quantiles of measured power minus the curve, added to the curve,
 sorted where they cross and clipped to [0, rated power]. It is trained with
 the pinball loss for a fixed number of epochs from a random start, in three
-sizes. Three more runs use C's chosen configuration:
+sizes. Three more models use C's chosen configuration:
 
 - **C with shuffled history** gets, for every window, the measured history
   of another window of the same farm, with its own weather: what the trained
@@ -292,7 +445,7 @@ climatology, the blend and the two curves) the two scores are equal.
 | C | Penmanshiel | 10.2 / 7.8 | 11.2 / 8.5 | 12.1 / 9.3 | 17.2 / 13.9 |
 | C | farm average | 10.4 / 7.9 | 11.0 / 8.4 | 11.7 / 9.0 | 15.7 / 12.6 |
 
-Every comparison of the run, farm average, with its 95% interval and
+Every comparison on these windows, farm average, with its 95% interval and
 verdict:
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
@@ -756,9 +909,9 @@ the fitted curve at 24 h (+0.059, +0.029 to +0.089) and B loses to it
 with the fitted curve at 24 h and the fitted curve loses to the library curve
 at 24, 48 and 72 h.
 
-### The success criterion on every run
+### The success criterion on every set of windows
 
-It decides on the raw primary test only; on the other runs it is a
+It decides on the raw primary test only; on the other sets of windows it is a
 description.
 
 | Windows | Design | 24 h MAE skill against A, 97.5% interval | 1. | 2. | 3. | Beats gradient boosting |
@@ -780,7 +933,7 @@ description.
 | `confirmation_dense_recalibrated` | B | −0.237 [−0.291, −0.180] | not met | not met | not met | no |
 | `confirmation_dense_recalibrated` | C | −0.166 [−0.214, −0.135] | not met | not met | not met | no |
 
-B and C fail all three conditions on every run, raw and recalibrated.
+B and C fail all three conditions on every set of windows, raw and recalibrated.
 
 ### Recalibrated
 
@@ -840,7 +993,7 @@ recalibrated, % of rated power:
 | `app_test_dense` | weather → library curve | 13.5 → 13.4 | 17.6 → 17.8 | 13.5 → 13.4 | 17.6 → 17.8 |
 
 **The recalibration made the forecasts worse.** In 314 of the 336 pairs of
-raw and recalibrated farm-averaged errors in these runs (every recalibrated
+raw and recalibrated farm-averaged errors on these sets of windows (every recalibrated
 method, both scores, four horizons) the recalibrated error was not lower,
 and where it was lower the gain was at most 0.3 points. A's day-ahead MAE on
 the primary windows rose from 8.9% to 9.3%, B's from 10.7% to 11.4%, C's from
@@ -919,7 +1072,7 @@ chose least squares knowing it does not suit the MAE); and A's and C's raw
 medians were already close to unbiased on most lead days
 ([By lead day](#by-lead-day)).
 
-Selected comparisons after recalibration (every comparison of every run is in
+Selected comparisons after recalibration (every comparison on every set of windows is in
 its file). 2024 primary windows:
 
 | Comparison | Metric | 24 h | 48 h | 72 h | 168 h |
@@ -1013,7 +1166,7 @@ its file). 2024 primary windows:
 | weather → fitted curve vs weather → library curve | probabilistic score | +0.003 [−0.008, +0.015] tie | +0.002 [−0.009, +0.013] tie | +0.002 [−0.008, +0.012] tie | +0.004 [−0.001, +0.009] tie |
 
 After recalibration B and C still lose to A at every horizon on both scores
-in all four runs, and A still beats both curves.
+on all four sets of windows, and A still beats both curves.
 
 ### Transfer to a farm without measurements
 
@@ -1417,126 +1570,16 @@ wide and that of C against A 0.099; a true skill of about half that width,
 intervals are wider: at Penmanshiel the interval of B against A was 0.610
 wide. On the dense windows the widths were 0.079 and 0.041.
 
-## What this does and does not show
-
-**What it shows.**
-
-- On these three farms in 2024, given the issued ECMWF forecast, gradient
-  boosting on the forecast and the recent power (A) had a lower error than
-  both transformer designs at every horizon up to 168 h, with errors averaged
-  over every hour up to the horizon, on both scores.
-  B's 24 h MAE skill against A is −0.202 (97.5% interval −0.342 to −0.066)
-  and C's −0.163 (−0.226 to −0.112). Neither beats gradient boosting by the
-  pre-specified criterion; both intervals lie below 0.
-- At Hill of Towie in 2025, a year no method had been scored on, A again had
-  the lowest day-ahead MAE and both transformers lost to it at every horizon
-  on both scores, on the confirmation and the dense windows, raw and
-  recalibrated. The order of the others changed: on the 2025 confirmation
-  windows the fitted curve's day-ahead MAE was below B's and C's, where in
-  2024 it had been above both.
-- A beats the weather through either power curve at every horizon. Its lead
-  is largest on the first lead days; on lead days 5 to 7 the fitted curve's
-  error was lower, and so was B's (descriptive, no intervals).
-- WindFM fine-tuned with the forecast (B) is much better than the published
-  WindFM, but no better than a small transformer trained from scratch (C),
-  and no better than the fitted curve on the MAE.
-- Without the farm's measurements, only gradient boosting's variant beat the
-  library curve at a farm it had not been trained on.
-
-**What it does not show.**
-
-- That a transformer cannot beat gradient boosting on this task. One
-  fine-tuned and one from-scratch design were tested, each with at most three
-  configurations, all chosen on 2023 with the analysed weather; no design, A
-  included, was trained on forecast errors.
-- Why B and C lost. They differ from A in more than being transformers
-  (inputs, outputs and training), and from each other in more than
-  pretraining (B samples tokens; C corrects the fitted curve and outputs
-  quantiles). Nothing in the study separates these.
-- Anything beyond three farms in Great Britain, three turbine models, one
-  weather model (ECMWF IFS HRES through Open-Meteo) and the years 2024 and
-  2025.
-- That a recalibration cannot help: the one pre-specified rule made the
-  forecasts worse; no other rule was tried.
-- Whether the lead-day pattern (A ahead early, the curve and B ahead on the
-  last days) is more than noise: the lead-day figures carry no intervals.
-- How much the result owes to the one trained model of each design and to
-  A's reading the turbine's identity, from the pre-specified models alone:
-  each design was trained once, with one seed, and only A reads the turbine.
-  The post hoc models below bear on both, descriptively.
-
-**Post hoc: seeds and the turbine's identity.** After the scoring, A2, B2 and
-C1 were retrained on another machine with three seeds each, and A2 also
-without the turbine input ([supplementary.md](supplementary.md); descriptive,
-outside the protocol). On the primary windows the day-ahead MAE of a design's
-seeds spread by 0.02 points for A, 0.19 for B and 0.15 for C, while the seed
-ranges of A and of A without turbine lay 1.10 to 1.88 points below those of B
-and C. None of the 9 pairings of a B or C seed with an A seed met the success
-criterion, on any set of windows. Without the turbine's identity A's
-day-ahead MAE was 9.3% on the primary windows, still below B's and C's in
-every seed; the identity accounts for 18% to 33% of A's day-ahead lead over B
-and C on the primary and 2025 windows. Retraining did not reproduce the
-frozen models: on the primary windows the frozen B's day-ahead MAE, 10.7%,
-was below that of each retrained B (10.8% to 11.0%), though not in 2025. C
-with a turbine embedding and training on issued forecasts were planned with
-these models and not run.
-
-**Sample sizes and the detectable difference.** The primary test set is the
-253 windows of 2024 that have an issued run (179 at Hill of Towie, 39 at
-Kelmarsh, 35 at Penmanshiel), in 21, 16 and 18 blocks of 14 days. As
-[The size of difference the primary test could detect](#the-size-of-difference-the-primary-test-could-detect)
-shows, a true skill of about half an interval's width could end as a tie. The
-farm-averaged verdicts of the success criterion are not ties; many per-farm
-ties may only mean that the data cannot tell. The dense windows narrow the intervals but are not independent of the
-primary ones.
-
-**Validation against test.** With the analysed weather of 2023 the error of
-every method that reads the weather hardly grew with the horizon; with issued
-forecasts its 168 h error was far higher
-([Validation against test](#validation-against-test)). At 24 h the gap was
-small except for C, whose validation lead over the fitted curve became a tie
-on the primary windows and a smaller lead on the dense ones.
-
-**The pre-specified threats** ([Known threats](study_protocol.md#known-threats)):
-
-- *Analysis in training, issued forecasts in test* (the first): **it
-  happened, mostly at long leads.** A's MAE rose from 8.9% of rated power on
-  day 1 to 21.2% on day 7, and A's band, which had been as wide on every lead
-  day at validation, was too narrow by day 7, with 67.3% of measured hours at
-  or below its 95% quantile on day 7. At 24 h the validation-to-test gap was
-  small except for C. The protocol's answer, the rolling recalibration, made
-  the forecasts worse.
-- *Few test windows* (the second): **as predicted for the per-farm
-  comparisons, not for the primary ones.** B against A at Penmanshiel, −0.209
-  with an interval of −0.543 to +0.067, is a tie; the farm-averaged verdicts
-  of the success criterion are not.
-- *Curtailment at Hill of Towie in 2022 and 2023* (the third): **not settled
-  by these files.** In 2024 the medians of A, C and the fitted curve were too
-  high at Hill of Towie on every lead day (post hoc, above), and Hill of Towie
-  was the hardest farm at 24 h; whether the curtailment, the blade retrofit or
-  anything else causes this, the scores cannot tell.
-- *The AeroUp retrofit, SCADA direction, Penmanshiel T01–T10 in training
-  only, missing temperature and Open-Meteo revisions* (the fourth to seventh
-  and the ninth): not examined by the plan; nothing in the scores bears on
-  them.
-- *The 2024 test year had been looked at before* (the eighth): **as stated.**
-  On the Kelmarsh and Penmanshiel windows looked at before, persistence, the
-  library curve and published WindFM score exactly as in the earlier
-  benchmark (checked after scoring: published WindFM's day-ahead MAE of
-  15.9% at Kelmarsh and 20.7% at Penmanshiel equals the stored benchmark's
-  to four decimals). No design was fitted on those windows, and Hill of Towie
-  in 2025, which no method had been scored on, again puts A ahead of B, C and
-  the fitted curve.
-
-**Post hoc material on this page**: the explanation offered for the
-recalibration's effect, the mean error by farm and lead day and its reading
-under the third threat, A's band width at Kelmarsh with the forecast wind
-there, the check of published WindFM against the stored benchmark, and the
-summary of the retrained seeds and of A without the turbine's identity.
-Everything else is on the plan of the one scoring.
 <!-- check_doc_numbers: end -->
 
 ## Validation results (2023)
+
+**Written before the test.** This section was written before the 2024 and
+2025 windows were scored: the commits that wrote it (`6aef164`, `cb46d88` and
+`94f5613`, 6 December 2026) precede the one scoring (`4f33dcc`, 09:25 the same
+day). Since then only the names of the variants for an unseen farm and one
+phrase have changed; its forward-looking remarks are kept as written, and
+what happened in the test is reported [above](#test-results-2024-and-2025).
 
 **Read these as optimistic.** The models and the two curves were given the
 analysed weather of every forecast hour, which no forecaster has in advance.
@@ -1667,8 +1710,9 @@ configurations.
 
 Complete windows of the window index
 ([`windows.json`](../outputs/study/windows.json)); for the 2024 primary
-test, those with an issued run. Only the training and validation windows
-have been used so far.
+test, those with an issued run. The training and validation windows were
+used to train and choose the models; the test windows were scored once,
+afterwards.
 
 | Farm | Train 2017–2022 | Validation 2023 | Test 2024, with a run | Dense test 2024 | Confirmation 2025 | Dense confirmation 2025 |
 |---|---|---|---|---|---|---|
@@ -2213,13 +2257,13 @@ show](#what-this-does-and-does-not-show).
 - **Published WindFM** has been run on the 2024 test and 2025 confirmation
   windows (seed 0, 50 samples) and its forecasts stored as quantiles; on
   Kelmarsh and Penmanshiel they reproduce the stored forecasts. The one
-  scoring run scored them with the rest; their Kelmarsh and Penmanshiel
+  scoring scored them with the rest; their Kelmarsh and Penmanshiel
   windows of 2024 had been scored before, by the benchmark. For B's reference
   point it was also run on the 2023 validation windows, with B's sampler.
 - **The dense grids** are built: one window a day per turbine at 00 UTC, each
   with the issued run of 12 UTC the day before
   ([study_protocol.md, Changes](study_protocol.md#changes)).
-- **Scored once**: one run of `scripts/study_score_once.py` scored every
+- **Scored once**: one execution of `scripts/study_score_once.py` scored every
   design and baseline on the 2024 and 2025 windows (above), the only time any
   design was scored on those years. Every baseline but the fitted curve had
   been scored before on the Kelmarsh and Penmanshiel windows of 2024, by the
