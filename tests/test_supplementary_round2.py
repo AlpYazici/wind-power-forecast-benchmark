@@ -3,12 +3,41 @@ Round 2): the random-hour training windows of H and their guards, the
 shortcut diagnostic, the sets server2 and smoke2 and their paths (synthetic
 data and temporary directories only)."""
 
+import dataclasses
+import importlib.util
+import json
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
+import torch
 
 from src.data import study
 from src.study import supplementary as sp
+from tests.test_study_features import Synthetic, data  # noqa: F401  (fixture)
+from tests.test_study_features import window as feature_window
+from tests.test_study_windfm_b import C as WC, K as WK, T as WT, inputs as windfm_inputs, small_models
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+T = load("supplementary_train")
+R = load("supplementary_r2_sample")
+
+
+def in_tmp(monkeypatch, path):
+    """Every set of runs keeps its model files, records and outputs under *path*."""
+    monkeypatch.setattr(sp, "SETS", {k: dataclasses.replace(v, model_dir=path / k, output_dir=path / k / "outputs")
+                                     for k, v in sp.SETS.items()})
+    monkeypatch.setattr(sp, "record_path", lambda m, root=None: sp.set_of(m).output_dir / f"model_{m}.json")
 
 
 # ---------------------------------------------------------------------------
@@ -162,34 +191,6 @@ def test_the_shortcut_correlations_separate_own_turbine_from_owner_of_the_start_
 # The training script's round 2 models
 # ---------------------------------------------------------------------------
 
-import dataclasses  # noqa: E402
-import importlib.util  # noqa: E402
-import json  # noqa: E402
-from pathlib import Path  # noqa: E402
-
-from tests.test_study_features import Synthetic, data  # noqa: E402,F401  (fixture)
-from tests.test_study_features import window as feature_window  # noqa: E402
-
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def load(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-T = load("supplementary_train")
-
-
-def in_tmp(monkeypatch, path):
-    """Every set of runs keeps its model files, records and outputs under *path*."""
-    monkeypatch.setattr(sp, "SETS", {k: dataclasses.replace(v, model_dir=path / k, output_dir=path / k / "outputs")
-                                     for k, v in sp.SETS.items()})
-    monkeypatch.setattr(sp, "record_path", lambda m, root=None: sp.set_of(m).output_dir / f"model_{m}.json")
-
-
 def test_round2_trains_h_with_every_seed_f_with_seed_0_and_reruns_round1_models_on_missing_windows():
     for name, seeds in (("server2", (0, 1, 2)), ("smoke2", (0, 1))):
         s = sp.SETS[name]
@@ -305,7 +306,7 @@ def test_b_trained_on_issued_windows_reads_their_targets_through_s3s_guard(data,
         return {}
 
     monkeypatch.setattr(B, "training_data", training_data)
-    monkeypatch.setattr(B, "fine_tune", lambda d, c, dev: (T.torch.nn.Linear(1, 1), {}))
+    monkeypatch.setattr(B, "fine_tune", lambda d, c, dev: (torch.nn.Linear(1, 1), {}))
     in_tmp(monkeypatch, tmp_path)
     T.train_b("S_r2_B2_issued", T.MODELS["S_r2_B2_issued"], issued, "cpu")
     target = T.features.window_scada(issued, "target", B.wb.FEATURES)
@@ -366,3 +367,127 @@ def test_a_fixed_hour_run_refuses_a_round1_model_file_that_is_not_its_records(ro
     with pytest.raises(FileNotFoundError, match="round 1 must be complete"):
         T.run_model("S_smoke2_fixed_C1_seed0", "cpu", 1)
     assert calls == [] and not store.exists()
+
+
+# ---------------------------------------------------------------------------
+# T: sampling settings
+# ---------------------------------------------------------------------------
+
+def test_sample_tp_at_temperature_1_and_top_p_1_draws_what_design_bs_sampler_draws():
+    base, tok = small_models()
+    model = R.wb.ForecastWindFM(base, WK).eval()
+    _, _, stamp, cov, mask = windfm_inputs(n=2)
+    x = torch.randn(2, WC, 6, generator=torch.Generator().manual_seed(3))
+    torch.manual_seed(5)
+    want = R.wb.sample(model, tok, x, stamp, cov, mask, n_samples=6)
+    torch.manual_seed(5)
+    got = R.sample_tp(model, tok, x, stamp, cov, mask, 6, temperature=1.0, top_p=1.0)
+    assert torch.equal(got, want)
+
+
+@pytest.mark.parametrize("temperature, top_p", [(0.6, 0.9), (0.9, 0.9)])
+def test_sample_tp_draws_what_the_released_sampler_draws_at_the_papers_settings(temperature, top_p):
+    base, tok = small_models()
+    model = R.wb.ForecastWindFM(base, WK).eval()
+    _, _, stamp, cov, mask = windfm_inputs(n=1)
+    x = torch.randn(1, WC, 6, generator=torch.Generator().manual_seed(3))
+    torch.manual_seed(7)
+    want = R.auto_regressive_inference(tok, base, x, stamp[:, :WC], stamp[:, WC:], 512, WT - WC, clip=5,
+                                       T=temperature, top_k=0, top_p=top_p, sample_count=30)[:, :, WC:]
+    torch.manual_seed(7)
+    got = R.sample_tp(model, tok, x, stamp, torch.zeros_like(cov), mask, 30, temperature, top_p)
+    torch.testing.assert_close(got, torch.from_numpy(want), rtol=1e-4, atol=1e-4)
+    torch.manual_seed(7)
+    other = R.sample_tp(model, tok, x, stamp, torch.zeros_like(cov), mask, 30, 1.0, 1.0)
+    assert not torch.equal(got, other)
+
+
+def test_the_settings_are_the_studys_and_the_papers():
+    assert R.SETTINGS["t1"] == {"n_samples": 50, "temperature": 1.0, "top_p": 1.0, "points": ["median", "mean"]}
+    assert R.SETTINGS["mae"] == {"n_samples": 20, "temperature": 0.6, "top_p": 0.9, "points": ["mae"]}
+    assert R.SETTINGS["rmse"] == {"n_samples": 20, "temperature": 0.9, "top_p": 0.9, "points": ["rmse"]}
+    assert R.SAMPLE_BATCH == 32 and R.SEED == 0 and R.T_SPLITS == ("validation", "test", "confirmation")
+
+
+def test_a_median_keeps_the_quantiles_and_a_mean_fills_every_column():
+    samples = np.random.default_rng(0).normal(size=(3, 50, 168))
+    out = R.points(samples, "t1")
+    np.testing.assert_allclose(out["median"][:, :, 9], np.median(samples, axis=1))
+    assert (np.diff(out["median"], axis=2) >= 0).all()
+    np.testing.assert_allclose(out["mean"], np.repeat(samples.mean(axis=1)[:, :, None], 19, axis=2))
+    assert list(R.points(samples[:, :20], "mae")) == ["mae"]
+
+
+def test_sampling_runs_store_methods_of_their_own_set_apart_from_every_model():
+    for name in ("server2", "smoke2"):
+        s = sp.SETS[name]
+        jobs = R.jobs(s)
+        assert len(jobs) == 6 and all(sp.set_of(j) is s for j in jobs)
+        methods = [m for j in jobs.values() for m in j["methods"]]
+        assert len(methods) == len(set(methods)) == 8 and not set(methods) & set(T.MODELS)
+        assert jobs[f"{s.prefix}T_pub_t1"]["methods"] == [f"{s.prefix}T_pub_median", f"{s.prefix}T_pub_mean"]
+    assert R.n_samples(sp.SETS["server2"], "mae") == 20 and R.n_samples(sp.SETS["smoke2"], "t1") == 8
+
+
+def test_the_validation_subset_is_fixed_sorted_and_no_larger_than_the_windows():
+    w = pd.DataFrame({"origin": np.arange(1000)})
+    a, b = R.validation_subset(w), R.validation_subset(w)
+    assert a.equals(b) and len(a) == R.VALIDATION_SUBSET and a["origin"].is_monotonic_increasing
+    assert len(R.validation_subset(w.head(9))) == 9
+
+
+@pytest.fixture
+def sampling(tmp_path, monkeypatch):
+    """A sampling run's surroundings under *tmp_path*: no model, made-up samples, 4 windows per split."""
+    in_tmp(monkeypatch, tmp_path)
+    monkeypatch.setattr(R, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(T, "PROJECT_ROOT", tmp_path)
+    store = tmp_path / "store"
+    write = sp.write_predictions
+    monkeypatch.setattr(sp, "write_predictions", lambda *a, **k: write(*a, **k, root=store))
+    w = pd.DataFrame({"farm": ["kelmarsh"] * 4, "turbine": ["KWF1"] * 4,
+                      "origin": pd.date_range("2023-03-01", periods=4, freq="D", tz="UTC")})
+    monkeypatch.setattr(R.study, "read_windows", lambda: w)
+    monkeypatch.setattr(R.predictions, "scored_windows", lambda split, index: w)
+    monkeypatch.setattr(R.study, "provenance", lambda script, inputs, outputs: {})
+    monkeypatch.setattr(R, "model_files", lambda m: [])
+    for name, value in (("load_model", lambda d, p=None: None), ("load_tokenizer", lambda d: None),
+                        ("history", lambda w, v: np.ones((len(w), 240, 6))), ("forecast", lambda *a: None)):
+        monkeypatch.setattr(R.design_b, name, value)
+    calls = []
+
+    def power_samples(model, tok, hist, cov, origins, device, n, temperature, top_p, sampler="cached", **kw):
+        calls.append((len(hist), n, temperature, top_p, sampler))
+        return np.random.default_rng(len(calls)).uniform(-4, 0.5, (len(hist), n, 168))
+
+    monkeypatch.setattr(R, "power_samples", power_samples)
+    return store, calls
+
+
+def test_a_sampling_run_stores_its_methods_once_and_clips_only_b(sampling):
+    store, calls = sampling
+    R.run("S_r2_T_B2_t1", "cpu", 2, {"cpu_jobs": 8, "gpu_jobs": 1})
+    assert calls == [(4, 50, 1.0, 1.0, "cached")] * 3
+    for m in ("S_r2_T_B2_median", "S_r2_T_B2_mean"):
+        record = json.loads(sp.record_path(m).read_text())
+        assert list(record["predictions"]) == ["validation", "test", "confirmation"]
+        assert record["sampling"]["n_samples"] == 50 and record["jobs_at_once"] == {"cpu_jobs": 8, "gpu_jobs": 1}
+        _, values, _ = R.predictions.read(m, "test", root=store)
+        assert values.min() >= 0 and values.max() <= study.FARMS["kelmarsh"]["rated_mw"]
+    with pytest.raises(FileExistsError, match="made once"):
+        R.run("S_r2_T_B2_t1", "cpu", 2)
+
+
+def test_published_windfm_waits_for_the_check_and_follows_its_sampler(sampling, monkeypatch):
+    store, calls = sampling
+    with pytest.raises(FileNotFoundError, match="--check first"):
+        R.run("S_r2_T_pub_mae", "cpu", 2)
+    R.check_path(sp.SETS["server2"]).parent.mkdir(parents=True, exist_ok=True)
+    R.check_path(sp.SETS["server2"]).write_text(json.dumps({"published_sampler": "released"}))
+    monkeypatch.setattr(R, "validation_subset", lambda w: w.head(2))
+    R.run("S_r2_T_pub_mae", "cpu", 2)
+    assert calls == [(2, 20, 0.6, 0.9, "released"), (4, 20, 0.6, 0.9, "released"), (4, 20, 0.6, 0.9, "released")]
+    record = json.loads(sp.record_path("S_r2_T_pub_mae").read_text())
+    assert record["sampling"]["sampler"] == "released" and record["predictions"]["validation"]["n_windows"] == 2
+    _, values, _ = R.predictions.read("S_r2_T_pub_mae", "test", root=store)
+    assert values.min() < 0  # published WindFM is not clipped
