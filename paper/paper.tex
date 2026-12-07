@@ -197,8 +197,7 @@ errors in percentage points of it (\emph{points}). \textbf{Window}: one forecast
 one forecast start; a forecast hour's \emph{lead time} is its distance from the start (1 to 168~h),
 \emph{forecast day} $d$ covers lead times $24d-23$ to $24d$, and \emph{day-ahead} means hours 1--24.
 \textbf{Analysis, issued forecast}: the analysis is a weather model's best estimate of the weather that
-occurred, made after the fact; an issued forecast is a run of the model made before the hours it
-forecasts (``run'' always means such a run). \textbf{Power curve}: the relation between wind speed and a
+occurred, made after the fact; an issued forecast is a run of the model made before the hours it forecasts (a weather run). \textbf{Power curve}: the relation between wind speed and a
 turbine's power. \textbf{MAE, RMSE}: mean absolute and root mean squared error; the RMSE punishes large
 misses more. \textbf{Quantile, band, calibration}: power should stay at or below the 95\% quantile in 95
 hours of 100, and inside the 5--95\% band 90 times in 100; a forecast that keeps these promises is
@@ -441,7 +440,7 @@ baselines are secondary, with 95\% intervals and no correction for multiple comp
 one method, and its confirmation at Hill of Towie in 2025, were written for a web application the project
 began as, removed before scoring; their outcomes are statements about the methods only.
 
-\paragraph{Scoring once.} The methods were scored once, with the baselines, by one run of one script, after
+\paragraph{Scoring once.} The methods were scored once, with the baselines, by a single execution of one script, after
 each was frozen in a committed file recording every model file's checksum; the twelve result files are
 committed unchanged. A plan written before the scoring fixed which results are reported; everything else is
 post hoc (Section~\ref{sec:posthoc}). The protocol also prescribed one correction for models that might
@@ -756,8 +755,8 @@ ingredient: the published WindFM, which reads none, had a day-ahead error of \R{
 same as assuming the last measured value continues (\R{t.mae24.pers.avg}). Second, a simple method goes
 most of the way: the forecast wind put through a power curve fitted to the farm's own data scored
 \R{t.mae24.fit.avg}, within \R{gap.fit.A} points of the best method (\R{t.mae24.A.avg}). Third, the
-turbine's recent measurements added little to gradient boosting (\R{t.mae24.Anh.avg} without them,
-\R{t.mae24.A.avg} with them). These statements rest on three farms and one test year.
+turbine's recent measurements added little to gradient boosting (\R{t.mae24.Anh.avg} without them, \R{t.mae24.A.avg} with them). For whole farms the errors were lower and
+the order the same (Section~\ref{sec:farmlevel}). These statements rest on three farms and one test year.
 
 Fine-tuning with the forecast made WindFM far better than the published model, but not better than a
 transformer of \R{c.params.C1} parameters trained from scratch. The methods differ in inputs, target, loss,
@@ -808,8 +807,9 @@ agents under the author's direction (see Use of AI tools).
 models were added after scoring and only describe. The plan of the post hoc models also named the small
 transformer with the turbine given and training on the issued forecasts of 2024; the author stopped these
 runs and did not resume them, and the record gives no further reason (Appendix~\ref{app:seeds}).
-\item \emph{Biases and recalibration.} The cause of the Hill of Towie bias is unknown, and only one
-recalibration rule was tried.
+\item \emph{Biases, recalibration, forecast days.} The cause of the Hill of Towie bias is unknown, only one
+recalibration rule was tried, and the intervals by forecast day were added after scoring without correction
+for looking at seven days.
 \end{itemize}
 
 \section{Conclusion}\label{sec:conclusion}
