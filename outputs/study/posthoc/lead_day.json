@@ -1,0 +1,1561 @@
+{
+ "command": "python scripts/posthoc_lead_day.py",
+ "git_commit": "b7c0e52785f45e709965dc9948935cd755d60b5e",
+ "git_dirty": false,
+ "inputs_md5": {
+  "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360",
+  "data/study/processed/predictions/A/test.parquet": "8434fd9b9b978ea541887f7886324130",
+  "data/study/processed/predictions/B/test.parquet": "f464b246e19f6e9669036a4d4059003a",
+  "data/study/processed/predictions/C/test.parquet": "2b29e1fd84d3b65f6f66511056b849c6",
+  "data/study/processed/predictions/nwp_fitted/test.parquet": "35e8ef0faa1201ffea9f26c404c61918",
+  "data/study/processed/predictions/nwp_library/test.parquet": "b83de5ad138ba4cbba2c9a1c9df621db",
+  "data/study/processed/predictions/A/confirmation.parquet": "67758f8846ff41f226d13353fff592c3",
+  "data/study/processed/predictions/B/confirmation.parquet": "281f31f6fd2afcd3ac1bf7c57e1a3578",
+  "data/study/processed/predictions/C/confirmation.parquet": "544499c105621c8fd7ddc9abb7cd078f",
+  "data/study/processed/predictions/nwp_fitted/confirmation.parquet": "a6635aadf309bf46a0ceab448b25eb02",
+  "data/study/processed/predictions/nwp_library/confirmation.parquet": "6251781f252fad5e60f3efd72e7aa8c4",
+  "data/study/processed/predictions/A/test_dense.parquet": "affae4bf7ff9e3e5637ce11497c0d976",
+  "data/study/processed/predictions/B/test_dense.parquet": "d77eeceef35a656a13ed40a422679b89",
+  "data/study/processed/predictions/C/test_dense.parquet": "315e21850901a261e9d7608507ba674d",
+  "data/study/processed/predictions/nwp_fitted/test_dense.parquet": "807ea9f8bb7ee36f91dfaca75139f159",
+  "data/study/processed/predictions/nwp_library/test_dense.parquet": "163b48a394c1751beff2408debf87ad6",
+  "data/study/processed/predictions/A/confirmation_dense.parquet": "58f50ddd944712edaac0381e4608bd7e",
+  "data/study/processed/predictions/B/confirmation_dense.parquet": "7365d5d266934c2822df479119ba1182",
+  "data/study/processed/predictions/C/confirmation_dense.parquet": "67be3fbb462b5757c66e91d26027c805",
+  "data/study/processed/predictions/nwp_fitted/confirmation_dense.parquet": "56875e6468d48379ada350c3ab4b5388",
+  "data/study/processed/predictions/nwp_library/confirmation_dense.parquet": "3cd44854ce0c824fa07a95abd48116f5"
+ },
+ "outputs_md5": {},
+ "post_hoc": true,
+ "what": "Post hoc, added after the one scoring: MAE by lead day with block-bootstrap intervals for the differences A minus the fitted curve and A minus B.",
+ "methods": [
+  "A",
+  "B",
+  "C",
+  "nwp_fitted",
+  "nwp_library"
+ ],
+ "lead_days": {
+  "1": [
+   1,
+   24
+  ],
+  "2": [
+   25,
+   48
+  ],
+  "3": [
+   49,
+   72
+  ],
+  "4": [
+   73,
+   96
+  ],
+  "5": [
+   97,
+   120
+  ],
+  "6": [
+   121,
+   144
+  ],
+  "7": [
+   145,
+   168
+  ],
+  "5-7": [
+   97,
+   168
+  ]
+ },
+ "bootstrap": {
+  "blocks": "14-day blocks of origins from the start of the split's period, per farm",
+  "resamples": 2000,
+  "seed": 0,
+  "interval": "95%, percentile; not corrected for the number of lead days"
+ },
+ "sets": {
+  "test": {
+   "windows": {
+    "hill_of_towie": 179,
+    "kelmarsh": 39,
+    "penmanshiel": 35
+   },
+   "mae": {
+    "1": {
+     "A": {
+      "hill_of_towie": 10.744401345923182,
+      "kelmarsh": 7.193866646612438,
+      "penmanshiel": 8.867876498391155,
+      "farm_average": 8.935381496975593
+     },
+     "B": {
+      "hill_of_towie": 12.846183865438817,
+      "kelmarsh": 8.644105738204788,
+      "penmanshiel": 10.721171223075299,
+      "farm_average": 10.737153608906302
+     },
+     "C": {
+      "hill_of_towie": 12.61248290409206,
+      "kelmarsh": 8.359783712871588,
+      "penmanshiel": 10.21589026533339,
+      "farm_average": 10.396052294099013
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 12.731982491167921,
+      "kelmarsh": 8.851233971549467,
+      "penmanshiel": 11.016557619472907,
+      "farm_average": 10.866591360730098
+     },
+     "nwp_library": {
+      "hill_of_towie": 12.505838918076252,
+      "kelmarsh": 10.583066069606142,
+      "penmanshiel": 14.027026649278893,
+      "farm_average": 12.371977212320429
+     }
+    },
+    "2": {
+     "A": {
+      "hill_of_towie": 11.83539584984794,
+      "kelmarsh": 8.1238055564909,
+      "penmanshiel": 12.031393488638958,
+      "farm_average": 10.663531631659266
+     },
+     "B": {
+      "hill_of_towie": 13.539668986616169,
+      "kelmarsh": 10.25269980725674,
+      "penmanshiel": 14.876020592716932,
+      "farm_average": 12.889463128863282
+     },
+     "C": {
+      "hill_of_towie": 13.730127009911618,
+      "kelmarsh": 8.556916718805553,
+      "penmanshiel": 12.27387990793975,
+      "farm_average": 11.52030787888564
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 13.163053716121413,
+      "kelmarsh": 9.111079869249503,
+      "penmanshiel": 13.006100687175374,
+      "farm_average": 11.760078090848763
+     },
+     "nwp_library": {
+      "hill_of_towie": 12.95390076263424,
+      "kelmarsh": 10.956856652484829,
+      "penmanshiel": 17.177238589577126,
+      "farm_average": 13.695998668232065
+     }
+    },
+    "3": {
+     "A": {
+      "hill_of_towie": 14.036134603645346,
+      "kelmarsh": 9.749263097948344,
+      "penmanshiel": 13.342377381845472,
+      "farm_average": 12.375925027813054
+     },
+     "B": {
+      "hill_of_towie": 14.744880883590406,
+      "kelmarsh": 12.569912731552986,
+      "penmanshiel": 15.937311204704159,
+      "farm_average": 14.417368273282518
+     },
+     "C": {
+      "hill_of_towie": 15.075284200999855,
+      "kelmarsh": 10.470667621722676,
+      "penmanshiel": 13.870082544781317,
+      "farm_average": 13.138678122501283
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 15.009605834891625,
+      "kelmarsh": 11.20616936875948,
+      "penmanshiel": 14.537778433816388,
+      "farm_average": 13.58451787915583
+     },
+     "nwp_library": {
+      "hill_of_towie": 15.106027847985827,
+      "kelmarsh": 13.051799313309496,
+      "penmanshiel": 20.254792968170168,
+      "farm_average": 16.137540043155166
+     }
+    },
+    "4": {
+     "A": {
+      "hill_of_towie": 16.007786686078767,
+      "kelmarsh": 13.726064330654703,
+      "penmanshiel": 16.392813696276757,
+      "farm_average": 15.375554904336743
+     },
+     "B": {
+      "hill_of_towie": 16.469941696689318,
+      "kelmarsh": 14.947768554592132,
+      "penmanshiel": 16.20810272993976,
+      "farm_average": 15.875270993740402
+     },
+     "C": {
+      "hill_of_towie": 16.903635521263418,
+      "kelmarsh": 13.909355840516808,
+      "penmanshiel": 17.074895636479525,
+      "farm_average": 15.962628999419918
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 16.79698743569843,
+      "kelmarsh": 13.495063212480051,
+      "penmanshiel": 16.135386188355998,
+      "farm_average": 15.475812278844828
+     },
+     "nwp_library": {
+      "hill_of_towie": 16.92239302873557,
+      "kelmarsh": 16.500174410343003,
+      "penmanshiel": 17.977522248928263,
+      "farm_average": 17.133363229335615
+     }
+    },
+    "5": {
+     "A": {
+      "hill_of_towie": 18.61880303393779,
+      "kelmarsh": 14.668086499027932,
+      "penmanshiel": 19.33929840541865,
+      "farm_average": 17.542062646128127
+     },
+     "B": {
+      "hill_of_towie": 18.09101455283174,
+      "kelmarsh": 15.954359524665131,
+      "penmanshiel": 18.196221208731494,
+      "farm_average": 17.413865095409456
+     },
+     "C": {
+      "hill_of_towie": 18.546089380854013,
+      "kelmarsh": 14.59927565604718,
+      "penmanshiel": 19.366530157867395,
+      "farm_average": 17.503965064922863
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 18.453785544806912,
+      "kelmarsh": 15.07136715835054,
+      "penmanshiel": 17.984619598113238,
+      "farm_average": 17.16992410042356
+     },
+     "nwp_library": {
+      "hill_of_towie": 18.61713818280539,
+      "kelmarsh": 18.253355220713438,
+      "penmanshiel": 18.41776391208324,
+      "farm_average": 18.42941910520069
+     }
+    },
+    "6": {
+     "A": {
+      "hill_of_towie": 20.571590849452964,
+      "kelmarsh": 16.28228321657971,
+      "penmanshiel": 20.860825889869982,
+      "farm_average": 19.23823331863422
+     },
+     "B": {
+      "hill_of_towie": 19.78536983062953,
+      "kelmarsh": 17.06979846711262,
+      "penmanshiel": 19.142225219721254,
+      "farm_average": 18.665797839154468
+     },
+     "C": {
+      "hill_of_towie": 20.89423547942873,
+      "kelmarsh": 16.92910682620878,
+      "penmanshiel": 21.588090364751622,
+      "farm_average": 19.80381089012971
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 20.63323286013224,
+      "kelmarsh": 16.764558377465637,
+      "penmanshiel": 18.713858829712354,
+      "farm_average": 18.703883355770074
+     },
+     "nwp_library": {
+      "hill_of_towie": 20.90299778039389,
+      "kelmarsh": 20.830882773845364,
+      "penmanshiel": 18.344733524187657,
+      "farm_average": 20.02620469280897
+     }
+    },
+    "7": {
+     "A": {
+      "hill_of_towie": 22.141328355991337,
+      "kelmarsh": 15.60112045518082,
+      "penmanshiel": 25.722848683443356,
+      "farm_average": 21.15509916487184
+     },
+     "B": {
+      "hill_of_towie": 21.16160385132571,
+      "kelmarsh": 16.49416739403239,
+      "penmanshiel": 23.907324403963095,
+      "farm_average": 20.521031883107067
+     },
+     "C": {
+      "hill_of_towie": 22.88036532787974,
+      "kelmarsh": 15.693005325942716,
+      "penmanshiel": 26.067827376247646,
+      "farm_average": 21.547066010023368
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 21.7351765794871,
+      "kelmarsh": 15.517000522860519,
+      "penmanshiel": 24.553084573475708,
+      "farm_average": 20.601753891941108
+     },
+     "nwp_library": {
+      "hill_of_towie": 22.15362637030328,
+      "kelmarsh": 16.153137901320967,
+      "penmanshiel": 25.214036063395906,
+      "farm_average": 21.173600111673384
+     }
+    },
+    "5-7": {
+     "A": {
+      "hill_of_towie": 20.44390741312737,
+      "kelmarsh": 15.517163390262823,
+      "penmanshiel": 21.974324326243995,
+      "farm_average": 19.31179837654473
+     },
+     "B": {
+      "hill_of_towie": 19.679329411595663,
+      "kelmarsh": 16.506108461936716,
+      "penmanshiel": 20.41525694413862,
+      "farm_average": 18.866898272557
+     },
+     "C": {
+      "hill_of_towie": 20.773563396054158,
+      "kelmarsh": 15.740462602732894,
+      "penmanshiel": 22.34081596628889,
+      "farm_average": 19.618280655025313
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 20.274064994808754,
+      "kelmarsh": 15.784308686225565,
+      "penmanshiel": 20.417187667100436,
+      "farm_average": 18.82518711604492
+     },
+     "nwp_library": {
+      "hill_of_towie": 20.557920777834187,
+      "kelmarsh": 18.412458631959918,
+      "penmanshiel": 20.658844499888932,
+      "farm_average": 19.876407969894345
+     }
+    }
+   },
+   "differences": {
+    "1": {
+     "A minus nwp_fitted": {
+      "difference": -1.931209863754509,
+      "ci95": [
+       -2.497377211180165,
+       -1.4175705269310033
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -1.8017721119307157,
+      "ci95": [
+       -2.741979841753085,
+       -0.8187443296203498
+      ],
+      "interval": "below 0"
+     }
+    },
+    "2": {
+     "A minus nwp_fitted": {
+      "difference": -1.0965464591895018,
+      "ci95": [
+       -1.6583634740157798,
+       -0.5131439023750984
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -2.2259314972040176,
+      "ci95": [
+       -3.0279617596505495,
+       -1.4070382320569668
+      ],
+      "interval": "below 0"
+     }
+    },
+    "3": {
+     "A minus nwp_fitted": {
+      "difference": -1.208592851342781,
+      "ci95": [
+       -1.7157991676769186,
+       -0.714056997023256
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -2.041443245469465,
+      "ci95": [
+       -2.714319964615923,
+       -1.3537253442710353
+      ],
+      "interval": "below 0"
+     }
+    },
+    "4": {
+     "A minus nwp_fitted": {
+      "difference": -0.1002573745080911,
+      "ci95": [
+       -0.5292427664156251,
+       0.34828743279914576
+      ],
+      "interval": "contains 0"
+     },
+     "A minus B": {
+      "difference": -0.49971608940366413,
+      "ci95": [
+       -1.330171673995567,
+       0.2931820497898081
+      ],
+      "interval": "contains 0"
+     }
+    },
+    "5": {
+     "A minus nwp_fitted": {
+      "difference": 0.3721385457045645,
+      "ci95": [
+       -0.16530103261480297,
+       0.9169501929753909
+      ],
+      "interval": "contains 0"
+     },
+     "A minus B": {
+      "difference": 0.12819755071866906,
+      "ci95": [
+       -0.7895514964303769,
+       0.9736821492416607
+      ],
+      "interval": "contains 0"
+     }
+    },
+    "6": {
+     "A minus nwp_fitted": {
+      "difference": 0.5343499628641408,
+      "ci95": [
+       0.02359272488889411,
+       1.053874525990899
+      ],
+      "interval": "above 0"
+     },
+     "A minus B": {
+      "difference": 0.572435479479752,
+      "ci95": [
+       -0.33821840403051406,
+       1.5396812014636816
+      ],
+      "interval": "contains 0"
+     }
+    },
+    "7": {
+     "A minus nwp_fitted": {
+      "difference": 0.5533452729307266,
+      "ci95": [
+       0.03224241034171577,
+       1.1134433186571817
+      ],
+      "interval": "above 0"
+     },
+     "A minus B": {
+      "difference": 0.6340672817647691,
+      "ci95": [
+       -0.4724844959726255,
+       1.7362363554794253
+      ],
+      "interval": "contains 0"
+     }
+    },
+    "5-7": {
+     "A minus nwp_fitted": {
+      "difference": 0.486611260499815,
+      "ci95": [
+       0.11634231807046876,
+       0.8685225893492039
+      ],
+      "interval": "above 0"
+     },
+     "A minus B": {
+      "difference": 0.4449001039877322,
+      "ci95": [
+       -0.367076485414346,
+       1.155700537751389
+      ],
+      "interval": "contains 0"
+     }
+    }
+   }
+  },
+  "confirmation": {
+   "windows": {
+    "hill_of_towie": 194
+   },
+   "mae": {
+    "1": {
+     "A": {
+      "hill_of_towie": 10.893043674828013,
+      "farm_average": 10.893043674828013
+     },
+     "B": {
+      "hill_of_towie": 12.950500390322063,
+      "farm_average": 12.950500390322063
+     },
+     "C": {
+      "hill_of_towie": 13.15338498693476,
+      "farm_average": 13.15338498693476
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 12.716852079074474,
+      "farm_average": 12.716852079074474
+     },
+     "nwp_library": {
+      "hill_of_towie": 12.449211694097606,
+      "farm_average": 12.449211694097606
+     }
+    },
+    "2": {
+     "A": {
+      "hill_of_towie": 12.033174076202899,
+      "farm_average": 12.033174076202899
+     },
+     "B": {
+      "hill_of_towie": 14.804510019886619,
+      "farm_average": 14.804510019886619
+     },
+     "C": {
+      "hill_of_towie": 14.921453913455032,
+      "farm_average": 14.921453913455032
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 14.06422118175462,
+      "farm_average": 14.06422118175462
+     },
+     "nwp_library": {
+      "hill_of_towie": 14.117209690678024,
+      "farm_average": 14.117209690678024
+     }
+    },
+    "3": {
+     "A": {
+      "hill_of_towie": 13.232878407635393,
+      "farm_average": 13.232878407635393
+     },
+     "B": {
+      "hill_of_towie": 14.876420685679536,
+      "farm_average": 14.876420685679536
+     },
+     "C": {
+      "hill_of_towie": 15.368870978939535,
+      "farm_average": 15.368870978939535
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 14.83193695074103,
+      "farm_average": 14.83193695074103
+     },
+     "nwp_library": {
+      "hill_of_towie": 14.727667858654,
+      "farm_average": 14.727667858654
+     }
+    },
+    "4": {
+     "A": {
+      "hill_of_towie": 16.3052641207526,
+      "farm_average": 16.3052641207526
+     },
+     "B": {
+      "hill_of_towie": 17.70242802349944,
+      "farm_average": 17.70242802349944
+     },
+     "C": {
+      "hill_of_towie": 18.142194412934394,
+      "farm_average": 18.142194412934394
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 17.171539128513295,
+      "farm_average": 17.171539128513295
+     },
+     "nwp_library": {
+      "hill_of_towie": 17.34726217595269,
+      "farm_average": 17.34726217595269
+     }
+    },
+    "5": {
+     "A": {
+      "hill_of_towie": 17.7412467080028,
+      "farm_average": 17.7412467080028
+     },
+     "B": {
+      "hill_of_towie": 18.098207224063568,
+      "farm_average": 18.098207224063568
+     },
+     "C": {
+      "hill_of_towie": 18.35580184448163,
+      "farm_average": 18.35580184448163
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 18.17834869972407,
+      "farm_average": 18.17834869972407
+     },
+     "nwp_library": {
+      "hill_of_towie": 18.341732307459004,
+      "farm_average": 18.341732307459004
+     }
+    },
+    "6": {
+     "A": {
+      "hill_of_towie": 20.037618650443918,
+      "farm_average": 20.037618650443918
+     },
+     "B": {
+      "hill_of_towie": 20.42335164552781,
+      "farm_average": 20.42335164552781
+     },
+     "C": {
+      "hill_of_towie": 20.90921859465251,
+      "farm_average": 20.90921859465251
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 20.027157030783087,
+      "farm_average": 20.027157030783087
+     },
+     "nwp_library": {
+      "hill_of_towie": 20.293466789340666,
+      "farm_average": 20.293466789340666
+     }
+    },
+    "7": {
+     "A": {
+      "hill_of_towie": 22.765203133108763,
+      "farm_average": 22.765203133108763
+     },
+     "B": {
+      "hill_of_towie": 21.97767021976541,
+      "farm_average": 21.97767021976541
+     },
+     "C": {
+      "hill_of_towie": 24.38468870376121,
+      "farm_average": 24.38468870376121
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 22.556725350551115,
+      "farm_average": 22.556725350551115
+     },
+     "nwp_library": {
+      "hill_of_towie": 22.81268203419937,
+      "farm_average": 22.81268203419937
+     }
+    },
+    "5-7": {
+     "A": {
+      "hill_of_towie": 20.181356163851824,
+      "farm_average": 20.181356163851824
+     },
+     "B": {
+      "hill_of_towie": 20.166409696452266,
+      "farm_average": 20.166409696452266
+     },
+     "C": {
+      "hill_of_towie": 21.216569714298448,
+      "farm_average": 21.216569714298448
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 20.254077027019424,
+      "farm_average": 20.254077027019424
+     },
+     "nwp_library": {
+      "hill_of_towie": 20.482627043666344,
+      "farm_average": 20.482627043666344
+     }
+    }
+   },
+   "differences": {
+    "1": {
+     "A minus nwp_fitted": {
+      "difference": -1.8238084042464588,
+      "ci95": [
+       -2.3295875075560315,
+       -1.3733454816734527
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -2.0574567154940424,
+      "ci95": [
+       -2.718245351212111,
+       -1.3685408923297435
+      ],
+      "interval": "below 0"
+     }
+    },
+    "2": {
+     "A minus nwp_fitted": {
+      "difference": -2.0310471055517336,
+      "ci95": [
+       -2.599983778004973,
+       -1.4569873179552348
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -2.771335943683723,
+      "ci95": [
+       -3.54024605796385,
+       -1.9947910170452494
+      ],
+      "interval": "below 0"
+     }
+    },
+    "3": {
+     "A minus nwp_fitted": {
+      "difference": -1.599058543105647,
+      "ci95": [
+       -2.2080010836624147,
+       -0.9799974210457171
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -1.6435422780441438,
+      "ci95": [
+       -2.3551118253695016,
+       -0.9105941289292608
+      ],
+      "interval": "below 0"
+     }
+    },
+    "4": {
+     "A minus nwp_fitted": {
+      "difference": -0.8662750077607001,
+      "ci95": [
+       -1.3558155979502453,
+       -0.44474254591543283
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -1.3971639027468425,
+      "ci95": [
+       -2.292319506754067,
+       -0.48830564487149136
+      ],
+      "interval": "below 0"
+     }
+    },
+    "5": {
+     "A minus nwp_fitted": {
+      "difference": -0.43710199172126707,
+      "ci95": [
+       -1.0231101636752502,
+       0.1488425549009497
+      ],
+      "interval": "contains 0"
+     },
+     "A minus B": {
+      "difference": -0.3569605160607753,
+      "ci95": [
+       -1.2176517127412911,
+       0.46773386446945686
+      ],
+      "interval": "contains 0"
+     }
+    },
+    "6": {
+     "A minus nwp_fitted": {
+      "difference": 0.010461619660823152,
+      "ci95": [
+       -0.6218908983290096,
+       0.59117175760534
+      ],
+      "interval": "contains 0"
+     },
+     "A minus B": {
+      "difference": -0.38573299508389003,
+      "ci95": [
+       -1.6999025389816562,
+       0.7680124953945975
+      ],
+      "interval": "contains 0"
+     }
+    },
+    "7": {
+     "A minus nwp_fitted": {
+      "difference": 0.20847778255765614,
+      "ci95": [
+       -0.4227124244965872,
+       0.7921412933469487
+      ],
+      "interval": "contains 0"
+     },
+     "A minus B": {
+      "difference": 0.7875329133433723,
+      "ci95": [
+       -0.5452650518844523,
+       1.9637506245625436
+      ],
+      "interval": "contains 0"
+     }
+    },
+    "5-7": {
+     "A minus nwp_fitted": {
+      "difference": -0.07272086316758575,
+      "ci95": [
+       -0.5341624020374198,
+       0.3223944500906139
+      ],
+      "interval": "contains 0"
+     },
+     "A minus B": {
+      "difference": 0.014946467399573615,
+      "ci95": [
+       -0.9605561791883237,
+       0.78035948161238
+      ],
+      "interval": "contains 0"
+     }
+    }
+   }
+  },
+  "test_dense": {
+   "windows": {
+    "hill_of_towie": 5397,
+    "kelmarsh": 1175,
+    "penmanshiel": 1061
+   },
+   "mae": {
+    "1": {
+     "A": {
+      "hill_of_towie": 10.878688918014518,
+      "kelmarsh": 7.698812833970531,
+      "penmanshiel": 9.66761886317011,
+      "farm_average": 9.415040205051719
+     },
+     "B": {
+      "hill_of_towie": 12.589225287152832,
+      "kelmarsh": 9.555746787846175,
+      "penmanshiel": 11.807122647150514,
+      "farm_average": 11.317364907383174
+     },
+     "C": {
+      "hill_of_towie": 11.997432453252225,
+      "kelmarsh": 8.415356368402794,
+      "penmanshiel": 10.512524405955903,
+      "farm_average": 10.308437742536974
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 12.647172465666323,
+      "kelmarsh": 9.048937075136648,
+      "penmanshiel": 11.185347618225643,
+      "farm_average": 10.960485719676205
+     },
+     "nwp_library": {
+      "hill_of_towie": 12.563789990563965,
+      "kelmarsh": 12.298144150406818,
+      "penmanshiel": 15.686208105901672,
+      "farm_average": 13.51604741562415
+     }
+    },
+    "2": {
+     "A": {
+      "hill_of_towie": 12.000166848005433,
+      "kelmarsh": 8.402898542980308,
+      "penmanshiel": 11.396412570462802,
+      "farm_average": 10.599825987149515
+     },
+     "B": {
+      "hill_of_towie": 13.65737721451621,
+      "kelmarsh": 10.54840581481546,
+      "penmanshiel": 13.33895626032166,
+      "farm_average": 12.51491309655111
+     },
+     "C": {
+      "hill_of_towie": 13.05939092123575,
+      "kelmarsh": 8.985861441529083,
+      "penmanshiel": 11.933098820813091,
+      "farm_average": 11.326117061192642
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 13.308880181350522,
+      "kelmarsh": 9.669739782596455,
+      "penmanshiel": 12.436041282244284,
+      "farm_average": 11.804887082063752
+     },
+     "nwp_library": {
+      "hill_of_towie": 13.306024850594532,
+      "kelmarsh": 12.657624400193772,
+      "penmanshiel": 16.285221099513667,
+      "farm_average": 14.08295678343399
+     }
+    },
+    "3": {
+     "A": {
+      "hill_of_towie": 13.932676263071633,
+      "kelmarsh": 9.940897341983781,
+      "penmanshiel": 13.775243069913003,
+      "farm_average": 12.549605558322805
+     },
+     "B": {
+      "hill_of_towie": 14.859992884420445,
+      "kelmarsh": 11.939946962516554,
+      "penmanshiel": 15.108776085708943,
+      "farm_average": 13.969571977548648
+     },
+     "C": {
+      "hill_of_towie": 14.782810912385875,
+      "kelmarsh": 10.42113202136705,
+      "penmanshiel": 14.219754465605588,
+      "farm_average": 13.14123246645284
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 14.994742001214497,
+      "kelmarsh": 11.043222050962804,
+      "penmanshiel": 14.308793591746566,
+      "farm_average": 13.448919214641288
+     },
+     "nwp_library": {
+      "hill_of_towie": 15.1368398328509,
+      "kelmarsh": 13.855533547147845,
+      "penmanshiel": 17.60877397144285,
+      "farm_average": 15.533715783813866
+     }
+    },
+    "4": {
+     "A": {
+      "hill_of_towie": 15.384144183383778,
+      "kelmarsh": 12.872638972659658,
+      "penmanshiel": 17.10747723996988,
+      "farm_average": 15.12142013200444
+     },
+     "B": {
+      "hill_of_towie": 15.758536189054428,
+      "kelmarsh": 14.396970367329466,
+      "penmanshiel": 16.916273837853122,
+      "farm_average": 15.690593464745673
+     },
+     "C": {
+      "hill_of_towie": 15.995195368609071,
+      "kelmarsh": 13.205647602847984,
+      "penmanshiel": 17.59417257618225,
+      "farm_average": 15.59833851587977
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 16.140066487349443,
+      "kelmarsh": 13.565392438522247,
+      "penmanshiel": 17.082678045896934,
+      "farm_average": 15.596045657256207
+     },
+     "nwp_library": {
+      "hill_of_towie": 16.288820996123224,
+      "kelmarsh": 17.31413308507167,
+      "penmanshiel": 19.26833079770804,
+      "farm_average": 17.62376162630098
+     }
+    },
+    "5": {
+     "A": {
+      "hill_of_towie": 18.074103073396095,
+      "kelmarsh": 14.925091165144432,
+      "penmanshiel": 21.071904031096647,
+      "farm_average": 18.023699423212392
+     },
+     "B": {
+      "hill_of_towie": 17.96410389171031,
+      "kelmarsh": 15.653932721234161,
+      "penmanshiel": 20.434169149543585,
+      "farm_average": 18.017401920829354
+     },
+     "C": {
+      "hill_of_towie": 18.462805713963576,
+      "kelmarsh": 15.153610250314934,
+      "penmanshiel": 21.298587569246326,
+      "farm_average": 18.305001177841614
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 18.40218351853275,
+      "kelmarsh": 15.343074883780403,
+      "penmanshiel": 20.175010016055083,
+      "farm_average": 17.973422806122745
+     },
+     "nwp_library": {
+      "hill_of_towie": 18.665967068815643,
+      "kelmarsh": 19.846512090626568,
+      "penmanshiel": 20.860251899222966,
+      "farm_average": 19.790910352888393
+     }
+    },
+    "6": {
+     "A": {
+      "hill_of_towie": 20.241397718630974,
+      "kelmarsh": 16.707929213547864,
+      "penmanshiel": 23.375097845147057,
+      "farm_average": 20.108141592441964
+     },
+     "B": {
+      "hill_of_towie": 19.686724486330238,
+      "kelmarsh": 17.592294356854218,
+      "penmanshiel": 22.694726915627612,
+      "farm_average": 19.99124858627069
+     },
+     "C": {
+      "hill_of_towie": 20.468245695299377,
+      "kelmarsh": 17.052962764146912,
+      "penmanshiel": 23.819586587856346,
+      "farm_average": 20.44693168243421
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 20.230958217759557,
+      "kelmarsh": 16.96463212994613,
+      "penmanshiel": 21.993705968753105,
+      "farm_average": 19.729765438819598
+     },
+     "nwp_library": {
+      "hill_of_towie": 20.525745957432225,
+      "kelmarsh": 20.482814561885462,
+      "penmanshiel": 22.389144582331735,
+      "farm_average": 21.132568367216475
+     }
+    },
+    "7": {
+     "A": {
+      "hill_of_towie": 21.81902706071345,
+      "kelmarsh": 17.313324301925327,
+      "penmanshiel": 24.960665763209875,
+      "farm_average": 21.36433904194955
+     },
+     "B": {
+      "hill_of_towie": 21.162045864597406,
+      "kelmarsh": 17.976112201804668,
+      "penmanshiel": 24.819046863429026,
+      "farm_average": 21.3190683099437
+     },
+     "C": {
+      "hill_of_towie": 21.976411869346794,
+      "kelmarsh": 17.47536316937864,
+      "penmanshiel": 25.17813235514031,
+      "farm_average": 21.543302464621913
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 21.53692868009062,
+      "kelmarsh": 17.393123884165433,
+      "penmanshiel": 23.985467768393057,
+      "farm_average": 20.97184011088304
+     },
+     "nwp_library": {
+      "hill_of_towie": 21.930638519476187,
+      "kelmarsh": 20.179155721433354,
+      "penmanshiel": 24.659018795764784,
+      "farm_average": 22.256271012224772
+     }
+    },
+    "5-7": {
+     "A": {
+      "hill_of_towie": 20.044842617580173,
+      "kelmarsh": 16.31544822687254,
+      "penmanshiel": 23.13588921315119,
+      "farm_average": 19.832060019201304
+     },
+     "B": {
+      "hill_of_towie": 19.604291414212653,
+      "kelmarsh": 17.074113093297683,
+      "penmanshiel": 22.6493143095334,
+      "farm_average": 19.77590627234791
+     },
+     "C": {
+      "hill_of_towie": 20.302487759536582,
+      "kelmarsh": 16.56064539461349,
+      "penmanshiel": 23.432102170747658,
+      "farm_average": 20.09841177496591
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 20.056690138794313,
+      "kelmarsh": 16.566943632630654,
+      "penmanshiel": 22.051394584400413,
+      "farm_average": 19.558342785275126
+     },
+     "nwp_library": {
+      "hill_of_towie": 20.374117181908016,
+      "kelmarsh": 20.16949412464846,
+      "penmanshiel": 22.63613842577316,
+      "farm_average": 21.05991657744321
+     }
+    }
+   },
+   "differences": {
+    "1": {
+     "A minus nwp_fitted": {
+      "difference": -1.5454455146244883,
+      "ci95": [
+       -1.8044350015279418,
+       -1.2766571145542265
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -1.902324702331465,
+      "ci95": [
+       -2.2669041520390176,
+       -1.5592820659274544
+      ],
+      "interval": "below 0"
+     }
+    },
+    "2": {
+     "A minus nwp_fitted": {
+      "difference": -1.205061094914238,
+      "ci95": [
+       -1.470313454466678,
+       -0.936669276208373
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -1.9150871094015924,
+      "ci95": [
+       -2.427143110844973,
+       -1.4833126618423729
+      ],
+      "interval": "below 0"
+     }
+    },
+    "3": {
+     "A minus nwp_fitted": {
+      "difference": -0.8993136563184858,
+      "ci95": [
+       -1.132400018117977,
+       -0.6605831614589994
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -1.4199664192258663,
+      "ci95": [
+       -1.8862439157557447,
+       -0.9979579204582999
+      ],
+      "interval": "below 0"
+     }
+    },
+    "4": {
+     "A minus nwp_fitted": {
+      "difference": -0.4746255252517549,
+      "ci95": [
+       -0.8048538750771796,
+       -0.16243827467744115
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -0.5691733327412278,
+      "ci95": [
+       -1.1026745539743439,
+       -0.06622932353807433
+      ],
+      "interval": "below 0"
+     }
+    },
+    "5": {
+     "A minus nwp_fitted": {
+      "difference": 0.05027661708967013,
+      "ci95": [
+       -0.24399477648935516,
+       0.3388636252312585
+      ],
+      "interval": "contains 0"
+     },
+     "A minus B": {
+      "difference": 0.0062975023830615555,
+      "ci95": [
+       -0.4298911476679615,
+       0.4434173955006247
+      ],
+      "interval": "contains 0"
+     }
+    },
+    "6": {
+     "A minus nwp_fitted": {
+      "difference": 0.3783761536223451,
+      "ci95": [
+       0.11755654925064278,
+       0.6461725166587436
+      ],
+      "interval": "above 0"
+     },
+     "A minus B": {
+      "difference": 0.11689300617127214,
+      "ci95": [
+       -0.36161968816511064,
+       0.5989647731497665
+      ],
+      "interval": "contains 0"
+     }
+    },
+    "7": {
+     "A minus nwp_fitted": {
+      "difference": 0.39249893106649375,
+      "ci95": [
+       0.15957845353521385,
+       0.6099980650142152
+      ],
+      "interval": "above 0"
+     },
+     "A minus B": {
+      "difference": 0.04527073200582636,
+      "ci95": [
+       -0.5886969146683244,
+       0.6551349533896521
+      ],
+      "interval": "contains 0"
+     }
+    },
+    "5-7": {
+     "A minus nwp_fitted": {
+      "difference": 0.27371723392619807,
+      "ci95": [
+       0.055187387673228096,
+       0.48679467553304284
+      ],
+      "interval": "above 0"
+     },
+     "A minus B": {
+      "difference": 0.056153746853424,
+      "ci95": [
+       -0.38977479084580874,
+       0.509912818038678
+      ],
+      "interval": "contains 0"
+     }
+    }
+   }
+  },
+  "confirmation_dense": {
+   "windows": {
+    "hill_of_towie": 5804
+   },
+   "mae": {
+    "1": {
+     "A": {
+      "hill_of_towie": 10.196627878122055,
+      "farm_average": 10.196627878122055
+     },
+     "B": {
+      "hill_of_towie": 12.714553763852832,
+      "farm_average": 12.714553763852832
+     },
+     "C": {
+      "hill_of_towie": 11.98685906501104,
+      "farm_average": 11.98685906501104
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 12.295168624868872,
+      "farm_average": 12.295168624868872
+     },
+     "nwp_library": {
+      "hill_of_towie": 12.093024238846699,
+      "farm_average": 12.093024238846699
+     }
+    },
+    "2": {
+     "A": {
+      "hill_of_towie": 11.807597701281287,
+      "farm_average": 11.807597701281287
+     },
+     "B": {
+      "hill_of_towie": 14.341514290346225,
+      "farm_average": 14.341514290346225
+     },
+     "C": {
+      "hill_of_towie": 13.330429926232465,
+      "farm_average": 13.330429926232465
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 13.402806024514222,
+      "farm_average": 13.402806024514222
+     },
+     "nwp_library": {
+      "hill_of_towie": 13.271512224806463,
+      "farm_average": 13.271512224806463
+     }
+    },
+    "3": {
+     "A": {
+      "hill_of_towie": 13.370554178105085,
+      "farm_average": 13.370554178105085
+     },
+     "B": {
+      "hill_of_towie": 15.274978440400472,
+      "farm_average": 15.274978440400472
+     },
+     "C": {
+      "hill_of_towie": 14.817813269198222,
+      "farm_average": 14.817813269198222
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 14.67200604895364,
+      "farm_average": 14.67200604895364
+     },
+     "nwp_library": {
+      "hill_of_towie": 14.631024913103367,
+      "farm_average": 14.631024913103367
+     }
+    },
+    "4": {
+     "A": {
+      "hill_of_towie": 15.18155589811903,
+      "farm_average": 15.18155589811903
+     },
+     "B": {
+      "hill_of_towie": 16.4083722613456,
+      "farm_average": 16.4083722613456
+     },
+     "C": {
+      "hill_of_towie": 16.26309109329765,
+      "farm_average": 16.26309109329765
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 15.954452532629915,
+      "farm_average": 15.954452532629915
+     },
+     "nwp_library": {
+      "hill_of_towie": 15.9774785819002,
+      "farm_average": 15.9774785819002
+     }
+    },
+    "5": {
+     "A": {
+      "hill_of_towie": 17.897580289539704,
+      "farm_average": 17.897580289539704
+     },
+     "B": {
+      "hill_of_towie": 18.47840617771294,
+      "farm_average": 18.47840617771294
+     },
+     "C": {
+      "hill_of_towie": 19.006662867161314,
+      "farm_average": 19.006662867161314
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 18.403469344285845,
+      "farm_average": 18.403469344285845
+     },
+     "nwp_library": {
+      "hill_of_towie": 18.52620180155103,
+      "farm_average": 18.52620180155103
+     }
+    },
+    "6": {
+     "A": {
+      "hill_of_towie": 20.054604396587564,
+      "farm_average": 20.054604396587564
+     },
+     "B": {
+      "hill_of_towie": 20.296040180533392,
+      "farm_average": 20.296040180533392
+     },
+     "C": {
+      "hill_of_towie": 20.795920401623988,
+      "farm_average": 20.795920401623988
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 20.03088221442272,
+      "farm_average": 20.03088221442272
+     },
+     "nwp_library": {
+      "hill_of_towie": 20.353393196913856,
+      "farm_average": 20.353393196913856
+     }
+    },
+    "7": {
+     "A": {
+      "hill_of_towie": 22.298948608230635,
+      "farm_average": 22.298948608230635
+     },
+     "B": {
+      "hill_of_towie": 21.798170664700013,
+      "farm_average": 21.798170664700013
+     },
+     "C": {
+      "hill_of_towie": 23.204659496168578,
+      "farm_average": 23.204659496168578
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 21.911692461396466,
+      "farm_average": 21.911692461396466
+     },
+     "nwp_library": {
+      "hill_of_towie": 22.287366034089175,
+      "farm_average": 22.287366034089175
+     }
+    },
+    "5-7": {
+     "A": {
+      "hill_of_towie": 20.083711098119302,
+      "farm_average": 20.083711098119302
+     },
+     "B": {
+      "hill_of_towie": 20.19087234098211,
+      "farm_average": 20.19087234098211
+     },
+     "C": {
+      "hill_of_towie": 21.002414254984625,
+      "farm_average": 21.002414254984625
+     },
+     "nwp_fitted": {
+      "hill_of_towie": 20.115348006701677,
+      "farm_average": 20.115348006701677
+     },
+     "nwp_library": {
+      "hill_of_towie": 20.388987010851352,
+      "farm_average": 20.388987010851352
+     }
+    }
+   },
+   "differences": {
+    "1": {
+     "A minus nwp_fitted": {
+      "difference": -2.098540746746855,
+      "ci95": [
+       -2.3515746042239964,
+       -1.8378130368696475
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -2.517925885730807,
+      "ci95": [
+       -3.078382383400634,
+       -1.9284786383711832
+      ],
+      "interval": "below 0"
+     }
+    },
+    "2": {
+     "A minus nwp_fitted": {
+      "difference": -1.5952083232328953,
+      "ci95": [
+       -1.8915990146923842,
+       -1.2819378055450086
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -2.533916589064929,
+      "ci95": [
+       -3.1278553716346402,
+       -1.9573312299665118
+      ],
+      "interval": "below 0"
+     }
+    },
+    "3": {
+     "A minus nwp_fitted": {
+      "difference": -1.3014518708485272,
+      "ci95": [
+       -1.5811988114509303,
+       -0.9854061344222773
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -1.9044242622953038,
+      "ci95": [
+       -2.4383016617692745,
+       -1.3648898095994677
+      ],
+      "interval": "below 0"
+     }
+    },
+    "4": {
+     "A minus nwp_fitted": {
+      "difference": -0.7728966345108057,
+      "ci95": [
+       -0.970661086100167,
+       -0.5426544621554752
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -1.2268163632265183,
+      "ci95": [
+       -1.7686546894432127,
+       -0.697238691508918
+      ],
+      "interval": "below 0"
+     }
+    },
+    "5": {
+     "A minus nwp_fitted": {
+      "difference": -0.5058890547462114,
+      "ci95": [
+       -0.7668981035962177,
+       -0.243034968731226
+      ],
+      "interval": "below 0"
+     },
+     "A minus B": {
+      "difference": -0.5808258881732031,
+      "ci95": [
+       -1.5425134718704883,
+       0.33026152302149325
+      ],
+      "interval": "contains 0"
+     }
+    },
+    "6": {
+     "A minus nwp_fitted": {
+      "difference": 0.02372218216483979,
+      "ci95": [
+       -0.20877070464990932,
+       0.25385530568077225
+      ],
+      "interval": "contains 0"
+     },
+     "A minus B": {
+      "difference": -0.24143578394580367,
+      "ci95": [
+       -1.415487891054802,
+       0.725453101108117
+      ],
+      "interval": "contains 0"
+     }
+    },
+    "7": {
+     "A minus nwp_fitted": {
+      "difference": 0.38725614683416953,
+      "ci95": [
+       0.04937800540916984,
+       0.7338889952698642
+      ],
+      "interval": "above 0"
+     },
+     "A minus B": {
+      "difference": 0.5007779435306919,
+      "ci95": [
+       -0.6765948155092418,
+       1.635526957123536
+      ],
+      "interval": "contains 0"
+     }
+    },
+    "5-7": {
+     "A minus nwp_fitted": {
+      "difference": -0.0316369085823498,
+      "ci95": [
+       -0.2192677701947499,
+       0.16357836764503952
+      ],
+      "interval": "contains 0"
+     },
+     "A minus B": {
+      "difference": -0.10716124286274664,
+      "ci95": [
+       -1.0892348523070392,
+       0.7747964395931708
+      ],
+      "interval": "contains 0"
+     }
+    }
+   }
+  }
+ },
+ "units": "MAE in % of rated power; differences in points of rated power (positive: A's error is higher)"
+}
