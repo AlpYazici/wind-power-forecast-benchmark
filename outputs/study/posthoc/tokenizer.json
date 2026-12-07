@@ -1,0 +1,143 @@
+{
+ "command": "python scripts/posthoc_tokenizer.py",
+ "git_commit": "021b8b1e12d7f72410cc9019cc4d1f6c44a101ab",
+ "git_dirty": false,
+ "inputs_md5": {
+  "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360",
+  "outputs/study/scores_validation.json": "9f98a9d1cf555ea232fc8e56e229f265",
+  "models/windfm-tokenizer/README.md": "93a8d51666f37341ca355c1a757b620b",
+  "models/windfm-tokenizer/config.json": "06f3135cc3822e10e6edd49b42bc3132",
+  "models/windfm-tokenizer/model.safetensors": "cf55bc8cff392fca553f45c2ae6591a5"
+ },
+ "outputs_md5": {},
+ "post_hoc": true,
+ "what": "Post hoc, added after the one scoring: the error that WindFM's tokens alone leave, with no forecasting model.",
+ "windows": {
+  "split": "validation",
+  "per_farm": 300,
+  "seed": 0,
+  "by_farm": {
+   "hill_of_towie": 300,
+   "kelmarsh": 300,
+   "penmanshiel": 300
+  },
+  "of": {
+   "hill_of_towie": 6554,
+   "kelmarsh": 1697,
+   "penmanshiel": 1511
+  }
+ },
+ "device": "cpu",
+ "threads": 2,
+ "torch": "2.15.0",
+ "round_trip": {
+  "tokens": {
+   "history_hours": {
+    "mae": {
+     "hill_of_towie": 1.9041724997555365,
+     "kelmarsh": 1.7367392285947851,
+     "penmanshiel": 1.9394288443132512,
+     "farm_average": 1.860113524221191
+    },
+    "rmse": {
+     "hill_of_towie": 3.2877399106102567,
+     "kelmarsh": 2.5772553179001623,
+     "penmanshiel": 2.9605128568151664,
+     "farm_average": 2.941836028441862
+    }
+   },
+   "forecast_hours_1_24": {
+    "mae": {
+     "hill_of_towie": 2.1118864534197477,
+     "kelmarsh": 1.8340594289180927,
+     "penmanshiel": 2.198981632567206,
+     "farm_average": 2.0483091716350152
+    },
+    "rmse": {
+     "hill_of_towie": 4.081041616301527,
+     "kelmarsh": 2.954420547306698,
+     "penmanshiel": 3.6436109367440643,
+     "farm_average": 3.559691033450763
+    }
+   },
+   "forecast_hours_1_168": {
+    "mae": {
+     "hill_of_towie": 2.153761771708167,
+     "kelmarsh": 2.2547696903840393,
+     "penmanshiel": 2.301607332295303,
+     "farm_average": 2.236712931462503
+    },
+    "rmse": {
+     "hill_of_towie": 3.9759773642626257,
+     "kelmarsh": 4.029257054656932,
+     "penmanshiel": 3.9721312197106813,
+     "farm_average": 3.9924552128767457
+    }
+   }
+  },
+  "clipping_only": {
+   "history_hours": {
+    "mae": {
+     "hill_of_towie": 0.004972513513696984,
+     "kelmarsh": 0.0023367814007055733,
+     "penmanshiel": 0.0015193595504111128,
+     "farm_average": 0.0029428848216045567
+    },
+    "rmse": {
+     "hill_of_towie": 0.263050484509189,
+     "kelmarsh": 0.16254944560382295,
+     "penmanshiel": 0.12458275456977347,
+     "farm_average": 0.18339422822759513
+    }
+   },
+   "forecast_hours_1_24": {
+    "mae": {
+     "hill_of_towie": 0.21877905749310123,
+     "kelmarsh": 0.0357797038340333,
+     "penmanshiel": 0.07927301026140865,
+     "farm_average": 0.11127725719618105
+    },
+    "rmse": {
+     "hill_of_towie": 2.3253020022455546,
+     "kelmarsh": 0.723045732921307,
+     "penmanshiel": 1.3882977601318438,
+     "farm_average": 1.478881831766235
+    }
+   },
+   "forecast_hours_1_168": {
+    "mae": {
+     "hill_of_towie": 0.12013507148883648,
+     "kelmarsh": 0.21786351908225907,
+     "penmanshiel": 0.13059260373557127,
+     "farm_average": 0.15619706476888895
+    },
+    "rmse": {
+     "hill_of_towie": 1.8592476073806943,
+     "kelmarsh": 2.296974648544045,
+     "penmanshiel": 1.9938705241945762,
+     "farm_average": 2.0500309267064387
+    }
+   }
+  },
+  "share_of_forecast_hour_power_beyond_clip": 0.009497354497354497
+ },
+ "for_scale_stored_validation": {
+  "A2": {
+   "mae": 8.750637632059831,
+   "rmse": 14.692114367009307,
+   "mae168": 8.871695560373166
+  },
+  "B2": {
+   "mae": 11.015160849073546,
+   "rmse": 17.29551193530211,
+   "mae168": 12.01195484083611
+  },
+  "C1": {
+   "mae": 9.082052021634135,
+   "rmse": 15.117979838474186,
+   "mae168": 9.15397610342092
+  }
+ },
+ "seconds": 58,
+ "units": "MAE and RMSE in % of rated power; RMSE pooled over the windows and hours of a farm"
+}
