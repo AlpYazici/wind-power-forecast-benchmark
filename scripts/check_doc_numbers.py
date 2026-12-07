@@ -14,8 +14,15 @@ Every number in them must be
     lengths, sample counts, calibration references of a band), which are
     inputs of the evaluation, not results.
 Numbers in inline code and link targets are not checked. Every claim must
-appear in its file. The script prints what it cannot trace and exits with
-status 1.
+appear in its file.
+
+docs/supplementary.md is checked differently: its results section, written
+by scripts/supplementary_tables.py between its own markers, must equal the
+tables that script renders from the post hoc server's records
+(outputs/study/supplementary/server/). Its hand-written parts are not
+checked.
+
+The script prints what it cannot trace and exits with status 1.
 
 Limits: the passages in claims() repeat the docs' wording, so rewording a
 checked sentence means updating its passage here. Only numbers are traced;
@@ -50,6 +57,7 @@ from src.data.turbine_db import get_turbine  # noqa: E402
 from src.data.power_curve import generate_synthetic_power  # noqa: E402
 
 FILES = ["README.md", "docs/benchmark.md", "docs/study.md"]
+SUPPLEMENTARY = "docs/supplementary.md"  # checked by supplementary_problems(), not by claims
 START, END = "<!-- check_doc_numbers: start -->", "<!-- check_doc_numbers: end -->"
 NUMBER = re.compile(r"(?<![\w.\-])[+−]?\d+(?:[.,]\d+)*%?")
 NOT_CHECKED = re.compile(r"`[^`\n]*`|\]\([^)\s]*\)")
@@ -706,7 +714,7 @@ def claims() -> list[tuple[str, str]]:
         f"Hill of\nTowie (Scotland, {H['24']['n_turbines']} turbines, 2020), Kelmarsh (England, "
         f"{K['24']['n_turbines']} turbines, 2024) and\nPenmanshiel (Scotland, {P['24']['n_turbines']} turbines, 2024)",
         "only {}\nand {} days ahead".format(*days("persistence", "farm_average")),
-        "it beat climatology on MAE up to {} days ahead".format(
+        "WindFM beat climatology on MAE up to {} days ahead".format(
             max(set(days("climatology", "by_window")) & set(days("climatology", "farm_average")))),
         "but lost to it on RMSE {} days ahead".format(one_value(
             set(days("climatology", "by_window", "rmse", "loses"))
@@ -1048,6 +1056,8 @@ def test_claims() -> list[tuple[str, str]]:
                 f"to {et.signed(b1['ci975'][1])}) and C's {et.signed(c1['skill'])} ({et.signed(c1['ci975'][0])} to "
                 f"{et.signed(c1['ci975'][1])})")
     a_curve = sk(t, "A vs nwp_fitted")
+    conf_24 = conf["errors_pct_rated"]["mae"]["24"]
+    a_first = min(conf_24, key=lambda m: conf_24[m]["farm_average"]) == "A"
     return [(S, p) for p in (
         primary,
         f"the confirmation set is Hill of Towie's {n(conf)} windows of 2025",
@@ -1186,6 +1196,12 @@ def test_claims() -> list[tuple[str, str]]:
             f"{t['errors_pct_rated']['mae']['24']['published_windfm'][f]:.1f}% at {name}" for f, name in
             NEW_FARMS.items()) + (" equals" if same else " DIFFERS FROM"),
     )] + [(R, p) for p in (
+        f"on the primary test set, {n(t)} forecasts made in 2024",
+        f"gradient boosting (A) had a mean absolute error of {err(t, 'A')} of the turbine's rated power over the "
+        f"first 24 h",
+        f"against {err(t, 'C')} for a small transformer (C), {err(t, 'B')} for the fine-tuned WindFM (B) and "
+        f"{err(t, 'nwp_fitted')} for the weather forecast put through a fitted power curve",
+        f"Gradient boosting {'also came first' if a_first else 'did NOT come first'} on the second-year test set",
         f"the {n(t)} primary test windows of 2024",
         f"had been scored before on the {sum(c['n_windows'] for c in checked.values())} "
         + " and ".join(FARMS[f] for f in checked) + " windows of 2024",
@@ -1248,6 +1264,55 @@ def supplementary_claims() -> list[tuple[str, str]]:
         f"A without the turbine's identity (day-ahead MAE {nt}) {'still came' if first else 'NOT'} before B and C "
         f"in every seed",
         f"{frozen_b} on the primary windows",
+    )] + rerun_claims()
+
+
+def rerun_claims() -> list[tuple[str, str]]:
+    """(file, passage) pairs of the README's "Did my rerun match?", rendered from the post hoc
+    records that compare the frozen models with models trained again with seed 0: on the laptop
+    (outputs/study/supplementary/) and on the server (its server/ folder)."""
+    R = "README.md"
+    sets = [stt.load(f"supplementary/server/scores_{s}.json")
+            for s in ("test", "confirmation", "test_dense", "confirmation_dense")]
+    seed0 = {"A": "S_srv_A2_seed0", "B": "S_srv_B2_seed0", "C": "S_srv_C1_seed0"}
+    server = stt.load("supplementary/server/seed0_check.json")["training_path"]["designs"]
+    laptop = stt.load("supplementary/seed0_check.json")["training_path"]
+    lap_a = laptop["designs"]["A"]
+    stored = "data/study/processed/predictions/{}/test.parquet"
+    nt = [stt.load(f"supplementary/{f}.json")["outputs_md5"]
+          for f in ("model_S_A2_no_turbine", "server/model_S_srv_A2_no_turbine_seed0")]
+
+    def moved(x, metrics=None, horizons=None):
+        """The largest change, in points of rated power, of a farm-averaged error of design *x*
+        from its frozen model to the server's seed 0, over every set of windows it predicts."""
+        return max(abs(e[k][h][seed0[x]]["farm_average"] - e[k][h][x]["farm_average"])
+                   for e in (r["errors_pct_rated"] for r in sets) if seed0[x] in e["mae"]["24"]
+                   for k in (metrics or e) for h in (horizons or e[k]))
+
+    def mw(x):
+        return f"{server[x]['test_predictions']['max_abs_diff_mw']:.2f} MW ({x})"
+
+    exact = all(v == 0 for r in sets for v in r["frozen_as_scored"]["max_abs_diff_pct_rated"].values())
+    changed = any(v["any_change"] for r in sets for per in r["seed_verdicts"].values() for v in per.values())
+    same_ac = all(laptop["inputs_md5"][stored.format(f"S_{c}_seed0")] == laptop["inputs_md5"][stored.format(x)]
+                  for x, c in (("A", "A2"), ("C", "C1")))
+    same_trees = (lap_a["weights"]["trees_with_identical_nodes"] == lap_a["weights"]["trees"]
+                  and not lap_a["file_bytes_identical"])
+    return [(R, p) for p in (
+        f"the frozen designs' stored predictions gave the study's errors {'exactly' if exact else 'NOT exactly'}",
+        f"A and C retrained with seed 0 gave prediction files with the same MD5 as the frozen A and C"
+        + ("" if same_ac else " NOT"),
+        "gave the same model file and the same prediction files on both"
+        + ("" if sorted(nt[0].values()) == sorted(nt[1].values()) else " NOT"),
+        f"all {lap_a['weights']['trees']:,} trees identical to the frozen model and a different MD5"
+        + ("" if same_trees else " NOT"),
+        f"moved by up to {moved('A', ['mae'], ['24']):.2f} percentage points of rated power for gradient boosting "
+        f"(A), {moved('C', ['mae'], ['24']):.2f} for the small transformer (C) and "
+        f"{moved('B', ['mae'], ['24']):.2f} for the fine-tuned WindFM (B)",
+        f"moved by up to {moved('A'):.2f}, {moved('C'):.2f} and {moved('B'):.2f} points",
+        f"moved by up to {mw('A')}, {mw('C')} and {mw('B')}.",
+        f"{'No' if not changed else 'NOT no'} verdict of the success criterion changed",
+        f"by up to {laptop['designs']['B']['test_predictions']['max_abs_diff_mw']:.2f} MW in single forecast values",
     )]
 
 
@@ -1314,7 +1379,26 @@ def check(root: Path = PROJECT_ROOT) -> list[str]:
                     line_no = text.count("\n", 0, m.start()) + 1
                     line = text.splitlines()[line_no - 1].strip()
                     problems.append(f"{file}:{line_no}: {m.group()} not traced: {line[:110]}")
-    return problems
+    return problems + supplementary_problems(root)
+
+
+def supplementary_problems(root: Path = PROJECT_ROOT) -> list[str]:
+    """docs/supplementary.md's results section against the tables that
+    scripts/supplementary_tables.py renders from the server's records; an
+    empty list means they are equal."""
+    import supplementary_tables as spt  # noqa: E402 (imports torch, so only here)
+    text = (root / SUPPLEMENTARY).read_text()
+    if spt.BEGIN not in text or spt.END not in text:
+        return [f"{SUPPLEMENTARY}: the markers of the results section are missing"]
+    section = text.split(spt.BEGIN, 1)[1].split(spt.END, 1)[0]
+    rendered = "\n\n" + spt.Tables(spt.sp.SETS["server"]).tables() + "\n"
+    if section == rendered:
+        return []
+    got, want = section.splitlines(), rendered.splitlines()
+    i = next((k for k, (g, w) in enumerate(zip(got, want)) if g != w), min(len(got), len(want)))
+    line_no = text[:text.index(spt.BEGIN)].count("\n") + 1 + i
+    line = got[i].strip() if i < len(got) else "(the section ends here)"
+    return [f"{SUPPLEMENTARY}:{line_no}: differs from the tables rendered from the server's records: {line[:110]}"]
 
 
 def main() -> None:

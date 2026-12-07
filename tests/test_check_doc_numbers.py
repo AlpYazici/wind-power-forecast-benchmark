@@ -15,14 +15,14 @@ def test_every_number_in_the_checked_parts_is_traced():
     assert cdn.check() == []
 
 
-def _check_with(passage: str, replacement: str) -> list[str]:
-    """check() on copies of the two files, with *passage* of docs/benchmark.md replaced."""
+def _check_with(passage: str, replacement: str, file: str = "docs/benchmark.md") -> list[str]:
+    """check() on copies of the checked files, with *passage* of *file* replaced."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         (root / "docs").mkdir()
-        for file in cdn.FILES:
-            shutil.copy(ROOT / file, root / file)
-        doc = root / "docs" / "benchmark.md"
+        for name in [*cdn.FILES, cdn.SUPPLEMENTARY]:
+            shutil.copy(ROOT / name, root / name)
+        doc = root / file
         text = doc.read_text()
         assert text.count(passage) == 1
         doc.write_text(text.replace(passage, replacement))
@@ -60,3 +60,32 @@ def test_a_supplementary_record_that_contradicts_a_sentence_is_reported(monkeypa
     monkeypatch.setattr(cdn.stt, "load", load)
     problems = [p for p in cdn.check() if "claim not found: NOT none of the 9 pairings" in p]
     assert sorted(p.split(":")[0] for p in problems) == ["README.md", "docs/study.md"]
+
+
+def test_a_changed_number_in_the_readme_summary_is_reported():
+    problems = _check_with("against 10.4% for a small", "against 10.5% for a small", "README.md")
+    assert any(p.startswith("README.md: claim not found: against 10.4% for a small") for p in problems)
+    assert any("10.5% not traced" in p for p in problems)
+
+
+def test_a_changed_number_in_the_supplementary_tables_is_reported():
+    row = "| primary test (253) | MAE 24 h | A | 8.90 | 8.92 | 8.92 | 0.02 | 8.94 |"
+    problems = _check_with(row, row.replace("8.94", "8.95"), cdn.SUPPLEMENTARY)
+    line_no = (ROOT / cdn.SUPPLEMENTARY).read_text().splitlines().index(row) + 1
+    assert problems == [f"{cdn.SUPPLEMENTARY}:{line_no}: differs from the tables rendered from the server's "
+                        f"records: {row.replace('8.94', '8.95')}"]
+
+
+def test_a_rerun_record_that_contradicts_a_sentence_is_reported(monkeypatch):
+    """A seed pairing whose verdict differs no longer matches 'No verdict of the success criterion changed'."""
+    real = cdn.stt.load
+
+    def load(name):
+        record = real(name)
+        if name == "supplementary/server/scores_test.json":
+            record["seed_verdicts"]["B"]["A"]["any_change"] = True
+        return record
+
+    monkeypatch.setattr(cdn.stt, "load", load)
+    assert any(p == "README.md: claim not found: NOT no verdict of the success criterion changed"
+               for p in cdn.check())
