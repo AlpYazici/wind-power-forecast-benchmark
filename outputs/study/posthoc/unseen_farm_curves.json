@@ -1,0 +1,438 @@
+{
+ "command": "python scripts/posthoc_unseen_farm_curves.py",
+ "git_commit": "a2ba897d65d131bed11b53f64a1130c21729b702",
+ "git_dirty": false,
+ "inputs_md5": {
+  "data/turbine_specs.json": "9a91bed17ec7f453e2707f37a46f4c92",
+  "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360",
+  "outputs/study/scores_app_test.json": "1e74a539401ecfc947ff4599138c57a2",
+  "outputs/study/scores_app_test_dense.json": "cf380372bfb08cdb6eb95f11e8cba364",
+  "data/study/processed/predictions/nwp_library/test.parquet": "b83de5ad138ba4cbba2c9a1c9df621db",
+  "data/study/processed/predictions/nwp_fitted/test.parquet": "35e8ef0faa1201ffea9f26c404c61918",
+  "data/study/processed/predictions/nwp_library/test_dense.parquet": "163b48a394c1751beff2408debf87ad6",
+  "data/study/processed/predictions/nwp_fitted/test_dense.parquet": "807ea9f8bb7ee36f91dfaca75139f159"
+ },
+ "outputs_md5": {},
+ "post_hoc": true,
+ "what": "Post hoc, added after the one scoring: which power curve the unseen-farm comparison uses at each farm, as the code and the data have it.",
+ "code_path": "A_app, B_app and C_app read features.library_curve at every farm (scripts/study_design_a.py inputs, scripts/study_design_b.py and scripts/study_design_c.py: curve_fn = features.library_curve if variant == 'app'); the comparison is nwp_library (src/study/baselines.py), the same curve fed with the issued run's hub-height wind. library_curve(farm) = src/data/power_curve.py generate_synthetic_power(wind, turbine model) = turbine_db.estimate_power_array on the curve of data/turbine_specs.json (for a published curve, the row oedb_turbine_type of data/power_curves/oedb_power_curves.csv).",
+ "curves": {
+  "hill_of_towie": {
+   "turbine_model": "Siemens SWT-2.3-VS-82",
+   "type": "empirical",
+   "source": "Empirical: method-of-bins fit to Hill of Towie 2019 10-minute SCADA (21 x SWT-2.3-VS-82, Zenodo 10.5281/zenodo.14870021, CC-BY-4.0) by scripts/fit_power_curve.py; result in outputs/evaluation/power_curve_hot/fit_swt23vs82.json. Wind speed is the nacelle anemometer (no transfer function, no density normalisation), so the curve is site-specific. No public, redistributable manufacturer curve was found.",
+   "made_from_the_farms_own_measurements": "yes: fitted to this farm's own SCADA (the source names the year and the record)",
+   "cut_in_rated_cut_out_ms": [
+    3.0,
+    14.99,
+    25.0
+   ],
+   "records_named_in_source": {
+    "outputs/evaluation/power_curve_hot/fit_swt23vs82.json": {
+     "exists": false,
+     "files_of_that_name": [
+      "outputs/benchmark/power_curve_hot/fit_swt23vs82.json"
+     ]
+    }
+   }
+  },
+  "kelmarsh": {
+   "turbine_model": "Senvion MM92",
+   "type": "published",
+   "source": "Open Energy Database (oedb) wind turbine library, turbine_type MM92/2050, as redistributed by windpowerlib; compiled from manufacturer and third-party data sheets (per-turbine source in data/power_curves/oedb_turbine_data.csv). ODbL-1.0, (c) Reiner Lemoine Institut. Curve read at runtime from data/power_curves/oedb_power_curves.csv.",
+   "made_from_the_farms_own_measurements": "no: a published curve of the turbine model",
+   "cut_in_rated_cut_out_ms": [
+    3.0,
+    12.0,
+    25.0
+   ],
+   "records_named_in_source": {}
+  },
+  "penmanshiel": {
+   "turbine_model": "Senvion MM82",
+   "type": "generic",
+   "source": "Generic, not a manufacturer curve: no public, redistributable power curve was found. P = rated * ((v - cut_in) / (rated_speed - cut_in))^3 between cut-in and rated speed, rated power up to cut-out. Cut-in, rated and cut-out speeds are unverified.",
+   "made_from_the_farms_own_measurements": "no: a generic cubic between cut-in and rated speed, not a curve of the turbine model",
+   "cut_in_rated_cut_out_ms": [
+    3.5,
+    13.0,
+    25.0
+   ],
+   "records_named_in_source": {}
+  }
+ },
+ "models": {
+  "hill_of_towie": {
+   "trained_on": [
+    "kelmarsh",
+    "penmanshiel"
+   ],
+   "curves_read_in_training": {
+    "kelmarsh": "published",
+    "penmanshiel": "generic"
+   },
+   "files": {
+    "A_app": "models/study/A/A_app_without_hill_of_towie.pkl",
+    "B_app": "models/study/B/B_app_without_hill_of_towie.pt",
+    "C_app": "models/study/C/C_app_without_hill_of_towie.pt"
+   }
+  },
+  "kelmarsh": {
+   "trained_on": [
+    "hill_of_towie",
+    "penmanshiel"
+   ],
+   "curves_read_in_training": {
+    "hill_of_towie": "empirical",
+    "penmanshiel": "generic"
+   },
+   "files": {
+    "A_app": "models/study/A/A_app_without_kelmarsh.pkl",
+    "B_app": "models/study/B/B_app_without_kelmarsh.pt",
+    "C_app": "models/study/C/C_app_without_kelmarsh.pt"
+   }
+  },
+  "penmanshiel": {
+   "trained_on": [
+    "hill_of_towie",
+    "kelmarsh"
+   ],
+   "curves_read_in_training": {
+    "hill_of_towie": "empirical",
+    "kelmarsh": "published"
+   },
+   "files": {
+    "A_app": "models/study/A/A_app_without_penmanshiel.pkl",
+    "B_app": "models/study/B/B_app_without_penmanshiel.pt",
+    "C_app": "models/study/C/C_app_without_penmanshiel.pt"
+   }
+  }
+ },
+ "library_minus_fitted_forecast_mean_abs_pct_rated": {
+  "app_test": {
+   "hill_of_towie": {
+    "windows": 172,
+    "hours_1_24": 2.115634050293369,
+    "hours_1_168": 2.0291839944097068
+   },
+   "kelmarsh": {
+    "windows": 38,
+    "hours_1_24": 9.856274241717387,
+    "hours_1_168": 9.625291364306648
+   },
+   "penmanshiel": {
+    "windows": 34,
+    "hours_1_24": 13.744584274561547,
+    "hours_1_168": 14.089464067578112
+   }
+  },
+  "app_test_dense": {
+   "hill_of_towie": {
+    "windows": 5190,
+    "hours_1_24": 2.0290842598179903,
+    "hours_1_168": 2.0336110556174885
+   },
+   "kelmarsh": {
+    "windows": 1151,
+    "hours_1_24": 10.912047144435807,
+    "hours_1_168": 10.487666430372528
+   },
+   "penmanshiel": {
+    "windows": 1014,
+    "hours_1_24": 14.826214993882234,
+    "hours_1_168": 14.7109665666804
+   }
+  }
+ },
+ "stored": {
+  "app_test": {
+   "mae24": {
+    "nwp_library": {
+     "hill_of_towie": 12.58484030519655,
+     "kelmarsh": 10.778568467311581,
+     "penmanshiel": 14.231512367762239,
+     "farm_average": 12.531640380090122
+    },
+    "nwp_fitted": {
+     "hill_of_towie": 12.75094158444737,
+     "kelmarsh": 8.904603272906506,
+     "penmanshiel": 11.123944808943738,
+     "farm_average": 10.926496555432538
+    },
+    "A_app": {
+     "hill_of_towie": 12.428358944382468,
+     "kelmarsh": 8.817565789382314,
+     "penmanshiel": 11.423088432762063,
+     "farm_average": 10.889671055508948
+    },
+    "B_app": {
+     "hill_of_towie": 13.66304511248293,
+     "kelmarsh": 12.310129656312121,
+     "penmanshiel": 14.380275842570498,
+     "farm_average": 13.451150203788517
+    },
+    "C_app": {
+     "hill_of_towie": 15.812176381505024,
+     "kelmarsh": 9.798338216393908,
+     "penmanshiel": 13.45382083534389,
+     "farm_average": 13.021445144414276
+    }
+   },
+   "skill_mae24_vs_library": {
+    "A_app": {
+     "hill_of_towie": {
+      "skill": 0.012434115731248419,
+      "ci95": [
+       -0.004877569721172553,
+       0.029525989015447614
+      ],
+      "verdict": "tie"
+     },
+     "kelmarsh": {
+      "skill": 0.18193535476222533,
+      "ci95": [
+       0.11293073828374046,
+       0.25001975123833875
+      ],
+      "verdict": "beats"
+     },
+     "penmanshiel": {
+      "skill": 0.1973384038482039,
+      "ci95": [
+       0.11360581209637272,
+       0.27564533527526947
+      ],
+      "verdict": "beats"
+     },
+     "farm_average": {
+      "skill": 0.13102588925148917,
+      "ci95": [
+       0.09061508380795669,
+       0.17034318070097074
+      ],
+      "verdict": "beats"
+     }
+    },
+    "B_app": {
+     "hill_of_towie": {
+      "skill": -0.08567488987851202,
+      "ci95": [
+       -0.14922744566527624,
+       -0.03873692442472174
+      ],
+      "verdict": "loses"
+     },
+     "kelmarsh": {
+      "skill": -0.14209319109910923,
+      "ci95": [
+       -0.27224509490469206,
+       -0.003901574532650173
+      ],
+      "verdict": "loses"
+     },
+     "penmanshiel": {
+      "skill": -0.010453103715473366,
+      "ci95": [
+       -0.2503335395710322,
+       0.18126882575239706
+      ],
+      "verdict": "tie"
+     },
+     "farm_average": {
+      "skill": -0.07337505672116795,
+      "ci95": [
+       -0.17530020419445366,
+       0.015601329795368952
+      ],
+      "verdict": "tie"
+     }
+    },
+    "C_app": {
+     "hill_of_towie": {
+      "skill": -0.25644632733049577,
+      "ci95": [
+       -0.41387633795492434,
+       -0.13818026874283815
+      ],
+      "verdict": "loses"
+     },
+     "kelmarsh": {
+      "skill": 0.09094252672703618,
+      "ci95": [
+       -0.0344933834076418,
+       0.2067483325652758
+      ],
+      "verdict": "tie"
+     },
+     "penmanshiel": {
+      "skill": 0.054645740545467336,
+      "ci95": [
+       0.00020350673941399203,
+       0.1072571994499321
+      ],
+      "verdict": "beats"
+     },
+     "farm_average": {
+      "skill": -0.039085446874323804,
+      "ci95": [
+       -0.10170579751073963,
+       0.01581951808479849
+      ],
+      "verdict": "tie"
+     }
+    }
+   },
+   "windows": {
+    "hill_of_towie": 172,
+    "kelmarsh": 38,
+    "penmanshiel": 34
+   },
+   "first_origin": "2024-03-24 12:00:00+00:00"
+  },
+  "app_test_dense": {
+   "mae24": {
+    "nwp_library": {
+     "hill_of_towie": 12.564536605732657,
+     "kelmarsh": 12.249814255165855,
+     "penmanshiel": 15.604635108446384,
+     "farm_average": 13.472995323114967
+    },
+    "nwp_fitted": {
+     "hill_of_towie": 12.616325878881979,
+     "kelmarsh": 9.015622861261969,
+     "penmanshiel": 11.165166711827347,
+     "farm_average": 10.932371817323764
+    },
+    "A_app": {
+     "hill_of_towie": 12.262358277788756,
+     "kelmarsh": 9.78136099378246,
+     "penmanshiel": 12.303615870367466,
+     "farm_average": 11.44911171397956
+    },
+    "B_app": {
+     "hill_of_towie": 13.42570522640514,
+     "kelmarsh": 13.971774490287473,
+     "penmanshiel": 15.65844263577944,
+     "farm_average": 14.351974117490684
+    },
+    "C_app": {
+     "hill_of_towie": 14.765452357468018,
+     "kelmarsh": 11.288275828374845,
+     "penmanshiel": 14.48160572437314,
+     "farm_average": 13.511777970072
+    }
+   },
+   "skill_mae24_vs_library": {
+    "A_app": {
+     "hill_of_towie": {
+      "skill": 0.024050097303707663,
+      "ci95": [
+       0.008395318763259562,
+       0.03936038951860275
+      ],
+      "verdict": "beats"
+     },
+     "kelmarsh": {
+      "skill": 0.2015094441405476,
+      "ci95": [
+       0.17403350112995442,
+       0.2295624460081626
+      ],
+      "verdict": "beats"
+     },
+     "penmanshiel": {
+      "skill": 0.21154094377331045,
+      "ci95": [
+       0.18015581994535357,
+       0.24361973378324445
+      ],
+      "verdict": "beats"
+     },
+     "farm_average": {
+      "skill": 0.15021779200525032,
+      "ci95": [
+       0.13398789188573276,
+       0.16675071420788504
+      ],
+      "verdict": "beats"
+     }
+    },
+    "B_app": {
+     "hill_of_towie": {
+      "skill": -0.06853962447605055,
+      "ci95": [
+       -0.11259951008665181,
+       -0.03530552548459618
+      ],
+      "verdict": "loses"
+     },
+     "kelmarsh": {
+      "skill": -0.14057031390459107,
+      "ci95": [
+       -0.21573580899451494,
+       -0.07516659631084108
+      ],
+      "verdict": "loses"
+     },
+     "penmanshiel": {
+      "skill": -0.0034481759399775935,
+      "ci95": [
+       -0.043033621002605875,
+       0.02871315531245424
+      ],
+      "verdict": "tie"
+     },
+     "farm_average": {
+      "skill": -0.06524004301164621,
+      "ci95": [
+       -0.09420921675371188,
+       -0.03913349678122053
+      ],
+      "verdict": "loses"
+     }
+    },
+    "C_app": {
+     "hill_of_towie": {
+      "skill": -0.17516887576508178,
+      "ci95": [
+       -0.2974871903112737,
+       -0.08085304837163876
+      ],
+      "verdict": "loses"
+     },
+     "kelmarsh": {
+      "skill": 0.07849412299337666,
+      "ci95": [
+       0.009627336874529432,
+       0.14104781655812415
+      ],
+      "verdict": "beats"
+     },
+     "penmanshiel": {
+      "skill": 0.07196767987643382,
+      "ci95": [
+       0.024979708303082986,
+       0.11491522482220938
+      ],
+      "verdict": "beats"
+     },
+     "farm_average": {
+      "skill": -0.0028785467542260523,
+      "ci95": [
+       -0.04342381787175914,
+       0.03287109312808147
+      ],
+      "verdict": "tie"
+     }
+    }
+   },
+   "windows": {
+    "hill_of_towie": 5190,
+    "kelmarsh": 1151,
+    "penmanshiel": 1014
+   },
+   "first_origin": "2024-03-24 12:00:00+00:00"
+  }
+ },
+ "units": "% of rated power; skills as stored (1 - MAE(variant) / MAE(library curve))"
+}
