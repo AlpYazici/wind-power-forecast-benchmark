@@ -17,6 +17,7 @@
 \usepackage[most]{tcolorbox}
 \usepackage{xurl}
 \usepackage[hidelinks]{hyperref}
+\setlength{\emergencystretch}{3em}
 
 \pgfplotsset{compat=1.18}
 \setlist{nosep,leftmargin=*}
@@ -333,7 +334,7 @@ the horizon, and has no persistence or weather-forecast baseline \citep{fan2025w
 \subsection{The three methods}\label{sec:designs}
 
 \paragraph{Gradient boosting (A).} A gradient boosting machine \citep{friedman2001greedy}, scikit-learn's
-\texttt{HistGradientBoostingRegressor} (version 1.9.1), with one model per quantile, trained with the pinball loss, for which a quantile is
+histogram-based gradient boosting regressor (version 1.9.1), with one model per quantile, trained with the pinball loss, for which a quantile is
 the optimal point forecast \citep{gneiting2011quantiles}. For each forecast hour it reads that hour's
 forecast hub-height wind, direction, shear exponent and air density; the fitted power curve's forecast
 from 3~h before to 3~h after the hour; the lead time, hour of day and month; three summaries of the
@@ -380,9 +381,9 @@ three read the issued forecast in the test; none saw one in training. Several ro
 boosting: the turbine, the weather before the start, a loss that targets the median the MAE rewards, and
 no token round trip.}\label{tab:designs}
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.15\textwidth}
-  >{\raggedright\arraybackslash}p{0.26\textwidth}
-  >{\raggedright\arraybackslash}p{0.26\textwidth}
-  >{\raggedright\arraybackslash}p{0.26\textwidth}@{}}
+  >{\raggedright\arraybackslash}p{0.255\textwidth}
+  >{\raggedright\arraybackslash}p{0.255\textwidth}
+  >{\raggedright\arraybackslash}p{0.255\textwidth}@{}}
 \toprule
  & Gradient boosting (A) & Fine-tuned WindFM (B) & Small transformer (C) \\
 \midrule
@@ -477,7 +478,7 @@ of the primary test set (2024). Farm average: the three farms weighted equally.}
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}
-\begin{axis}[width=\textwidth, height=4cm, xmin=0, xmax=169, ymin=-2, ymax=102,
+\begin{axis}[width=0.97\textwidth, height=4cm, xmin=0, xmax=169, ymin=-2, ymax=102,
   xtick={0,24,...,168}, xlabel={Hours after the forecast start}, ylabel={\% of rated power},
   ymajorgrids, grid style={gray!25}, legend columns=4, legend style={at={(0.5,1.06)}, anchor=south, font=\scriptsize}]
   \addplot[name path=hi, draw=none, forget plot] table[x=lead, y=Aq95] {generated/fig_week.dat};
@@ -1136,7 +1137,7 @@ power curve's from \R{t.mae24.fit.avg} to \R{tr.mae24.fit.avg}. The result conce
   width=0.35\textwidth, height=3.5cm, xmin=0.7, xmax=7.3, xtick={1,...,7}, xlabel={Forecast day},
   ymajorgrids, grid style={gray!25}]
 \nextgroupplot[title={At or below the 95\% quantile}, ylabel={Share of hours (\%)}, ymin=60, ymax=100,
-  legend to name=legcalib, legend columns=5]
+  legend to name=legcalib, legend columns=3]
   \addplot[gray, thin, domain=0.7:7.3, samples=2] {95};
   \addplot[mA] table[x=day, y=Ale95] {generated/fig_calib.dat};
   \addplot[mB] table[x=day, y=Ble95] {generated/fig_calib.dat};
@@ -1166,10 +1167,10 @@ forecast would reach. Right: width of the band between the 5\% and 95\% quantile
 \section{The two computations of the released WindFM code}\label{app:windfm}
 
 \paragraph{The observation.} Building the fine-tuned WindFM showed that the released WindFM code
-(\texttt{shiyu-coder/WindFM} at commit \texttt{f0fc5ec}) computes the fine-token head differently in its
+(\texttt{shiyu-coder/}\allowbreak\texttt{WindFM} at commit \texttt{f0fc5ec}) computes the fine-token head differently in its
 full-sequence forward pass and in its sampling path. The head conditions on the coarse token through
 \texttt{DependencyAwareLayer} in \texttt{model/module.py}, a cross-attention
-(\texttt{MultiHeadCrossAttentionWithRoPE}) whose query is the embedding of the coarse token and whose keys
+(\texttt{MultiHeadCross}\allowbreak\texttt{AttentionWithRoPE}) whose query is the embedding of the coarse token and whose keys
 and values are the transformer's output. That cross-attention applies \texttt{RotaryPositionalEmbedding},
 which builds its rotation for as many positions as the query has, and it masks causally only when the
 module is in training mode. In \texttt{WindFM.forward} (\texttt{model/windfm.py}), which returns logits
@@ -1251,7 +1252,7 @@ and~\ref{tab:unseen} give the errors and the daily windows.
 \caption{Unseen farm: 24~h MAE skill of each variant against the library power curve. Per farm: skill and
 verdict; farm average with its 95\% interval. Primary: the \R{n.at.all} primary windows from 24 March 2024;
 daily: the \R{n.atd.all} daily windows from the same time.}\label{tab:unseen}
-\input{generated/tab_unseen_skill.tex}
+\resizebox{\linewidth}{!}{\input{generated/tab_unseen_skill.tex}}
 \end{table}
 
 \section{The models retrained after scoring: details}\label{app:seeds}
@@ -1303,7 +1304,7 @@ Original models: the original model's 24~h MAE skill against the original gradie
 interval, the planned result. Seed pairings: the range of the nine pairings' 24~h MAE skills. Upper end: the
 highest upper end of their 97.5\% intervals. Meeting: how many met all three conditions of the
 criterion.}\label{tab:seedpairs}
-\input{generated/tab_seeds_pairs.tex}
+\resizebox{\linewidth}{!}{\input{generated/tab_seeds_pairs.tex}}
 \end{table}
 
 \begin{table}[htbp]
@@ -1362,7 +1363,7 @@ Table~\ref{tab:farmlevel} the farm totals of Section~\ref{sec:farmlevel}.
 windows, uncorrected and after the recalibration rule. A: gradient boosting; B: fine-tuned WindFM; C:
 small transformer. The validation windows use the analysed weather and each method's chosen setting.
 $n$: windows.}\label{tab:runs}
-\input{generated/tab_runs.tex}
+\resizebox{\linewidth}{!}{\input{generated/tab_runs.tex}}
 \end{table}
 
 \begin{table}[htbp]
