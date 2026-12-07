@@ -147,11 +147,11 @@ test:  # the test suite: synthetic data and fakes, no network, weights or data
 
 # Numbers, tables and figure data from the result records under outputs/ (no
 # data needed), then the PDF; LaTeX's own files go to PAPER_BUILD.
-paper:  # paper/generated/ and paper/windsight.pdf
+paper:  # paper/generated/ and paper/paper.pdf
 	$(PYTHON) paper/make_numbers.py
 	$(PYTHON) paper/make_figures.py
-	cd paper && latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir=$(abspath $(PAPER_BUILD)) windsight.tex
-	cp $(PAPER_BUILD)/windsight.pdf paper/windsight.pdf
+	cd paper && latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir=$(abspath $(PAPER_BUILD)) paper.tex
+	cp $(PAPER_BUILD)/paper.pdf paper/paper.pdf
 
 # --- Benchmark of published WindFM (README, Reproduce the benchmark; docs/benchmark.md, Reproduce) ---
 

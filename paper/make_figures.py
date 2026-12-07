@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""The data of the figures of paper/windsight.tex, read from the result records in git.
+"""The data of the figures of paper/paper.tex, read from the result records in git.
 
 Writes whitespace-separated tables under paper/generated/, which the pgfplots
-code in windsight.tex plots; all values are farm averages (farms weighted
+code in paper.tex plots; all values are farm averages (farms weighted
 equally) on the 2024 primary test windows unless named otherwise.
 
   fig_leadday.dat  MAE by lead day (hours 24d-23 to 24d), every method of the primary run, and

@@ -1,4 +1,4 @@
-# WindSight: a wind turbine's hourly power from an issued weather forecast
+# Wind power forecast benchmark: a wind turbine's hourly power from an issued weather forecast
 
 This repository holds a forecasting study: its pre-specified protocol, its
 code, its data pipeline, its stored results and the documents that report
@@ -295,8 +295,8 @@ The benchmark is complete and reported in
 ### 1. Clone
 
 ```bash
-git clone --recurse-submodules https://github.com/AlpYazici/windsight.git
-cd windsight
+git clone --recurse-submodules https://github.com/AlpYazici/wind-power-forecast-benchmark.git
+cd wind-power-forecast-benchmark
 ```
 
 ### 2. Download the model weights
@@ -543,7 +543,7 @@ without running them.
 ### Benchmark of published WindFM
 
 ```
-windsight/
+wind-power-forecast-benchmark/
 ├── docs/benchmark.md                   # Method, every result table, caveats
 ├── scripts/
 │   ├── benchmark_measured_history.py   # WindFM on measured history against naive baselines
@@ -559,7 +559,7 @@ windsight/
 ### The study
 
 ```
-windsight/
+wind-power-forecast-benchmark/
 ├── docs/
 │   ├── study_protocol.md         # Pre-specified protocol, with its dated amendments and changes
 │   ├── study.md                  # The study's results: test, breakdowns, what they show, validation
@@ -576,13 +576,13 @@ windsight/
 │   └── supplementary_*.py        # Post hoc models: train, score, tables; supplementary_server.py runs them end to end
 ├── src/study/                    # Study inputs with leakage guards, baselines, prediction store and score-once guard, recalibration, design B's model and cached sampler (windfm_b.py), design C's transformer (transformer_c.py), the post hoc models' shared code (supplementary.py)
 ├── outputs/study/                # Reports and provenance of the study's steps; frozen/<design>.json; scores_<run>.json; supplementary/ (post hoc: laptop records, server/ records, scores and tables)
-└── paper/                        # The paper (windsight.tex, windsight.pdf); make_numbers.py and make_figures.py write its numbers, tables and figure data to generated/ from outputs/ (make paper)
+└── paper/                        # The paper (paper.tex, paper.pdf); make_numbers.py and make_figures.py write its numbers, tables and figure data to generated/ from outputs/ (make paper)
 ```
 
 ### Data pipeline and shared code
 
 ```
-windsight/
+wind-power-forecast-benchmark/
 ├── docs/data.md                  # Wind-farm data, weather, hourly tables, window index, storage layout
 ├── scripts/
 │   ├── download_data.py          # The wind-farm files from Zenodo, MD5-checked
