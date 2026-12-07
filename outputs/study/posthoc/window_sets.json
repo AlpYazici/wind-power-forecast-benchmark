@@ -1,0 +1,482 @@
+{
+ "command": "python scripts/posthoc_window_sets.py",
+ "git_commit": "f2b13d2e43855193ac00bb7d7d4c4f227ca980e7",
+ "git_dirty": false,
+ "inputs_md5": {
+  "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360",
+  "outputs/study/scores_validation.json": "9f98a9d1cf555ea232fc8e56e229f265",
+  "outputs/study/scores_test.json": "7f6031cb3839b1539c1002c20e829a4c",
+  "outputs/study/scores_test_dense.json": "b6863f1a8b9cd2923cc4de1c65bd56a7",
+  "outputs/study/scores_confirmation.json": "0ca39fccbcd98412053e4afb67b13a15",
+  "outputs/study/scores_confirmation_dense.json": "4f735494de314b9d7b1ee98e2462a6d5",
+  "data/study/processed/predictions/nwp_fitted/test.parquet": "35e8ef0faa1201ffea9f26c404c61918",
+  "data/study/processed/predictions/nwp_fitted/test_dense.parquet": "807ea9f8bb7ee36f91dfaca75139f159",
+  "data/study/processed/predictions/nwp_fitted/confirmation.parquet": "a6635aadf309bf46a0ceab448b25eb02",
+  "data/study/processed/predictions/nwp_fitted/confirmation_dense.parquet": "56875e6468d48379ada350c3ab4b5388",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2023.json": "4a88ad27a0ff93c2e634373bc9dfd947",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2024.json": "da53d859d1841f191a64eebd9f6418cb",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2023.json": "9e9c9638906ecdcdbc5b4fe1cb81795a",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2024.json": "760114c2bb35998b55419ff979889d1b",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2023.json": "6502cb93ddbb77012b07778b6786e25a",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2024.json": "f4fa87bf9cc9f70eb6d71166a3e57673",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2025.json": "e9eaba0a5ddf534f634505847d0db21a"
+ },
+ "outputs_md5": {},
+ "post_hoc": true,
+ "what": "Post hoc, added after the one scoring: how the primary windows sit inside the dense grids, and how much the forecast through the fitted curve, which learns nothing, loses when issued forecasts replace the analysis.",
+ "primary_in_dense": {
+  "test": {
+   "hill_of_towie": {
+    "primary_windows": 179,
+    "also_dense": 25,
+    "also_dense_same_run": 25,
+    "dense_windows": 5397
+   },
+   "kelmarsh": {
+    "primary_windows": 39,
+    "also_dense": 39,
+    "also_dense_same_run": 39,
+    "dense_windows": 1175
+   },
+   "penmanshiel": {
+    "primary_windows": 35,
+    "also_dense": 35,
+    "also_dense_same_run": 35,
+    "dense_windows": 1061
+   }
+  },
+  "confirmation": {
+   "hill_of_towie": {
+    "primary_windows": 194,
+    "also_dense": 28,
+    "also_dense_same_run": 28,
+    "dense_windows": 5804
+   }
+  }
+ },
+ "validation_against_test_stored": {
+  "mae": {
+   "nwp_fitted": {
+    "validation": {
+     "24": 10.771794063018897,
+     "48": 10.762682367340393,
+     "72": 10.760121583518501,
+     "168": 10.776100765533236
+    },
+    "test": {
+     "24": 10.866591360730098,
+     "48": 11.313334725789431,
+     "72": 12.070395776911564,
+     "168": 15.45179442253061
+    },
+    "test_dense": {
+     "24": 10.960485719676205,
+     "48": 11.38268640086998,
+     "72": 12.071430672127082,
+     "168": 15.783623718494692
+    }
+   },
+   "nwp_library": {
+    "validation": {
+     "24": 14.934067813429955,
+     "48": 14.921021509604238,
+     "72": 14.924723514428043,
+     "168": 14.975592734603712
+    },
+    "test": {
+     "24": 12.371977212320429,
+     "48": 13.033987940276248,
+     "72": 14.068505307902553,
+     "168": 16.995443294675187
+    },
+    "test_dense": {
+     "24": 13.516047415624152,
+     "48": 13.799502099529072,
+     "72": 14.377573327624003,
+     "168": 17.705175905928947
+    }
+   },
+   "A": {
+    "validation": {
+     "24": 8.750637632059831,
+     "48": 8.78032516518832,
+     "72": 8.804731235611003,
+     "168": 8.871695560373166
+    },
+    "test": {
+     "24": 8.935381496975591,
+     "48": 9.799456564317428,
+     "72": 10.658279385482638,
+     "168": 15.040826884345549
+    },
+    "test_dense": {
+     "24": 9.41504020505172,
+     "48": 10.007433096100616,
+     "72": 10.854823916841346,
+     "168": 15.311724562876053
+    }
+   },
+   "B": {
+    "validation": {
+     "24": 11.015160849073546,
+     "48": 11.363579785226968,
+     "72": 11.56826502877175,
+     "168": 12.01195484083611
+    },
+    "test": {
+     "24": 10.737153608906302,
+     "48": 11.81330836888479,
+     "72": 12.681328337017368,
+     "168": 15.78856440320907
+    },
+    "test_dense": {
+     "24": 11.317364907383174,
+     "48": 11.916139001967146,
+     "72": 12.600616660494312,
+     "168": 16.117166037610335
+    }
+   },
+   "C": {
+    "validation": {
+     "24": 9.082052021634135,
+     "48": 9.090514042079556,
+     "72": 9.103905032318306,
+     "168": 9.15397610342092
+    },
+    "test": {
+     "24": 10.396052294099011,
+     "48": 10.958180086492327,
+     "72": 11.685012765161979,
+     "168": 15.696072751425968
+    },
+    "test_dense": {
+     "24": 10.308437742536974,
+     "48": 10.817277401864809,
+     "72": 11.59192909006082,
+     "168": 15.809908730137137
+    }
+   }
+  },
+  "rise_from_validation": {
+   "nwp_fitted": {
+    "test": {
+     "24": 0.09479729771120127,
+     "48": 0.5506523584490388,
+     "72": 1.310274193393063,
+     "168": 4.675693656997373
+    },
+    "test_dense": {
+     "24": 0.18869165665730847,
+     "48": 0.6200040335295878,
+     "72": 1.3113090886085814,
+     "168": 5.007522952961455
+    }
+   },
+   "nwp_library": {
+    "test": {
+     "24": -2.562090601109526,
+     "48": -1.8870335693279898,
+     "72": -0.8562182065254902,
+     "168": 2.0198505600714753
+    },
+    "test_dense": {
+     "24": -1.4180203978058028,
+     "48": -1.121519410075166,
+     "72": -0.5471501868040409,
+     "168": 2.7295831713252348
+    }
+   },
+   "A": {
+    "test": {
+     "24": 0.18474386491575956,
+     "48": 1.0191313991291082,
+     "72": 1.853548149871635,
+     "168": 6.169131323972383
+    },
+    "test_dense": {
+     "24": 0.6644025729918894,
+     "48": 1.2271079309122968,
+     "72": 2.0500926812303426,
+     "168": 6.440029002502888
+    }
+   },
+   "B": {
+    "test": {
+     "24": -0.2780072401672431,
+     "48": 0.44972858365782287,
+     "72": 1.1130633082456178,
+     "168": 3.776609562372961
+    },
+    "test_dense": {
+     "24": 0.3022040583096288,
+     "48": 0.5525592167401783,
+     "72": 1.0323516317225625,
+     "168": 4.105211196774226
+    }
+   },
+   "C": {
+    "test": {
+     "24": 1.3140002724648756,
+     "48": 1.8676660444127702,
+     "72": 2.581107732843673,
+     "168": 6.542096648005048
+    },
+    "test_dense": {
+     "24": 1.2263857209028384,
+     "48": 1.7267633597852523,
+     "72": 2.488024057742514,
+     "168": 6.655932626716217
+    }
+   }
+  },
+  "curve_rise_as_share_of_A_rise": {
+   "test": {
+    "24": 0.5131282587079545,
+    "48": 0.5403153694603022,
+    "72": 0.7069005428770784,
+    "168": 0.7579176729190834
+   },
+   "test_dense": {
+    "24": 0.2840019956689901,
+    "48": 0.5052563168332259,
+    "72": 0.639634051969598,
+    "168": 0.7775621741789214
+   }
+  }
+ },
+ "fitted_curve_same_windows": {
+  "test": {
+   "windows": {
+    "hill_of_towie": 179,
+    "kelmarsh": 39,
+    "penmanshiel": 35
+   },
+   "mae": {
+    "analysis": {
+     "24": {
+      "hill_of_towie": 12.1374462747119,
+      "kelmarsh": 8.253942489706459,
+      "penmanshiel": 9.586394504950354,
+      "farm_average": 9.992594423122904
+     },
+     "48": {
+      "hill_of_towie": 11.969191010338218,
+      "kelmarsh": 8.186253349504824,
+      "penmanshiel": 10.34819424338836,
+      "farm_average": 10.167879534410467
+     },
+     "72": {
+      "hill_of_towie": 11.994726610970453,
+      "kelmarsh": 8.183515571015297,
+      "penmanshiel": 10.60619237065112,
+      "farm_average": 10.261478184212292
+     },
+     "168": {
+      "hill_of_towie": 12.066275694155921,
+      "kelmarsh": 8.382725721859305,
+      "penmanshiel": 10.226600540051058,
+      "farm_average": 10.225200652022096
+     }
+    },
+    "issued_run": {
+     "24": {
+      "hill_of_towie": 12.731982491167921,
+      "kelmarsh": 8.851233971549467,
+      "penmanshiel": 11.016557619472907,
+      "farm_average": 10.866591360730098
+     },
+     "48": {
+      "hill_of_towie": 12.947518103644667,
+      "kelmarsh": 8.981156920399485,
+      "penmanshiel": 12.011329153324143,
+      "farm_average": 11.313334725789431
+     },
+     "72": {
+      "hill_of_towie": 13.634880680726983,
+      "kelmarsh": 9.722827736519486,
+      "penmanshiel": 12.85347891348822,
+      "farm_average": 12.070395776911562
+     },
+     "168": {
+      "hill_of_towie": 16.93197492318652,
+      "kelmarsh": 12.8594960686736,
+      "penmanshiel": 16.56391227573171,
+      "farm_average": 15.451794422530611
+     }
+    }
+   },
+   "loss_issued_minus_analysis": {
+    "24": 0.8739969376071937,
+    "48": 1.1454551913789643,
+    "72": 1.8089175926992702,
+    "168": 5.226593770508515
+   }
+  },
+  "test_dense": {
+   "windows": {
+    "hill_of_towie": 5397,
+    "kelmarsh": 1175,
+    "penmanshiel": 1061
+   },
+   "mae": {
+    "analysis": {
+     "24": {
+      "hill_of_towie": 12.119516608537433,
+      "kelmarsh": 8.480582151936725,
+      "penmanshiel": 10.347505549336688,
+      "farm_average": 10.315868103270281
+     },
+     "48": {
+      "hill_of_towie": 12.08767148577362,
+      "kelmarsh": 8.451421218017494,
+      "penmanshiel": 10.384193633017562,
+      "farm_average": 10.307762112269558
+     },
+     "72": {
+      "hill_of_towie": 12.055736298418443,
+      "kelmarsh": 8.438779112757254,
+      "penmanshiel": 10.404346345819823,
+      "farm_average": 10.299620585665174
+     },
+     "168": {
+      "hill_of_towie": 11.988645126441803,
+      "kelmarsh": 8.491319162182018,
+      "penmanshiel": 10.535964794490782,
+      "farm_average": 10.338643027704867
+     }
+    },
+    "issued_run": {
+     "24": {
+      "hill_of_towie": 12.647172465666324,
+      "kelmarsh": 9.048937075136648,
+      "penmanshiel": 11.185347618225643,
+      "farm_average": 10.960485719676205
+     },
+     "48": {
+      "hill_of_towie": 12.978026323508423,
+      "kelmarsh": 9.35933842886655,
+      "penmanshiel": 11.810694450234966,
+      "farm_average": 11.38268640086998
+     },
+     "72": {
+      "hill_of_towie": 13.65026488274378,
+      "kelmarsh": 9.920632969565304,
+      "penmanshiel": 12.643394164072165,
+      "farm_average": 12.071430672127084
+     },
+     "168": {
+      "hill_of_towie": 16.751561650280532,
+      "kelmarsh": 13.289731749301444,
+      "penmanshiel": 17.309577755902097,
+      "farm_average": 15.78362371849469
+     }
+    }
+   },
+   "loss_issued_minus_analysis": {
+    "24": 0.6446176164059239,
+    "48": 1.0749242886004229,
+    "72": 1.77181008646191,
+    "168": 5.444980690789823
+   }
+  },
+  "confirmation": {
+   "windows": {
+    "hill_of_towie": 194
+   },
+   "mae": {
+    "analysis": {
+     "24": {
+      "hill_of_towie": 11.823591435044918,
+      "farm_average": 11.823591435044918
+     },
+     "48": {
+      "hill_of_towie": 11.958978710918233,
+      "farm_average": 11.958978710918233
+     },
+     "72": {
+      "hill_of_towie": 11.805048141069452,
+      "farm_average": 11.805048141069452
+     },
+     "168": {
+      "hill_of_towie": 11.598328654479484,
+      "farm_average": 11.598328654479484
+     }
+    },
+    "issued_run": {
+     "24": {
+      "hill_of_towie": 12.716852079074473,
+      "farm_average": 12.716852079074473
+     },
+     "48": {
+      "hill_of_towie": 13.390536630414546,
+      "farm_average": 13.390536630414546
+     },
+     "72": {
+      "hill_of_towie": 13.87100340385671,
+      "farm_average": 13.87100340385671
+     },
+     "168": {
+      "hill_of_towie": 17.07811148873453,
+      "farm_average": 17.07811148873453
+     }
+    }
+   },
+   "loss_issued_minus_analysis": {
+    "24": 0.8932606440295547,
+    "48": 1.4315579194963135,
+    "72": 2.0659552627872575,
+    "168": 5.479782834255047
+   }
+  },
+  "confirmation_dense": {
+   "windows": {
+    "hill_of_towie": 5804
+   },
+   "mae": {
+    "analysis": {
+     "24": {
+      "hill_of_towie": 11.821188973530075,
+      "farm_average": 11.821188973530075
+     },
+     "48": {
+      "hill_of_towie": 11.821026108207386,
+      "farm_average": 11.821026108207386
+     },
+     "72": {
+      "hill_of_towie": 11.783513540038067,
+      "farm_average": 11.783513540038067
+     },
+     "168": {
+      "hill_of_towie": 11.644055084030377,
+      "farm_average": 11.644055084030377
+     }
+    },
+    "issued_run": {
+     "24": {
+      "hill_of_towie": 12.29516862486887,
+      "farm_average": 12.29516862486887
+     },
+     "48": {
+      "hill_of_towie": 12.848987324691548,
+      "farm_average": 12.848987324691548
+     },
+     "72": {
+      "hill_of_towie": 13.456660232778912,
+      "farm_average": 13.456660232778912
+     },
+     "168": {
+      "hill_of_towie": 16.667211035867382,
+      "farm_average": 16.667211035867382
+     }
+    }
+   },
+   "loss_issued_minus_analysis": {
+    "24": 0.4739796513387944,
+    "48": 1.0279612164841616,
+    "72": 1.6731466927408452,
+    "168": 5.023155951837005
+   }
+  }
+ },
+ "units": "MAE in % of rated power, farm average unless a farm is named; rises and losses in points"
+}
