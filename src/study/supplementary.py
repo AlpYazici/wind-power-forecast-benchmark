@@ -11,7 +11,17 @@
   sets of runs       SETS: the laptop's runs (names S_...), the server's
                      (S_srv_...) and the smoke run's (S_smoke_...), each with its
                      own model and record directories; set_of finds a model's set
-                     from its name
+                     from its name. Round 2 (docs/supplementary.md, Round 2):
+                     server2 (S_r2_...) and its smoke run smoke2 (S_smoke2_...),
+                     each compared with the fixed-hour models of a round 1 set
+                     (ROUND1, fixed_name)
+  random start hours round 2's experiment H: a training window index for
+                     2017-2022 with one window per turbine and day whose start
+                     hour is drawn at random (random_hour_origins,
+                     check_random_hours), and Cramér's V of turbine and hour
+  the shortcut       round 2's per-turbine day-ahead corrections and their
+                     correlations (turbine_corrections, start_hour_owners,
+                     shortcut_correlations)
   prediction files   the supplementary models' forecasts go to the study's
                      prediction store under names that begin with PREFIX, in the
                      store's format, never overwriting a file. Their metadata name
@@ -81,13 +91,16 @@ def check_s3_training(windows: pd.DataFrame) -> None:
         raise ValueError("a 2024 S3 training window has no issued run")
 
 
-def s3_training_windows(index: pd.DataFrame, with_analysis: bool) -> tuple[pd.DataFrame, dict]:
+def s3_training_windows(index: pd.DataFrame, with_analysis: bool,
+                        analysis: pd.DataFrame | None = None) -> tuple[pd.DataFrame, dict]:
     """S3's training windows from the window index: the 2024 dense windows whose
     last target hour lies before CUTOFF (with_analysis: and the 2017-2022
-    training windows), sorted by farm, turbine and origin; and what the guard did."""
+    training windows, those of the index or *analysis*, e.g. round 2's
+    random-hour windows), sorted by farm, turbine and origin; and what the guard did."""
     issued = index[index["split"] == S3_ISSUED_SPLIT]
     kept = issued[last_hour(issued) < CUTOFF]
-    parts = [index[index["split"] == "train"], kept] if with_analysis else [kept]
+    train = index[index["split"] == "train"] if analysis is None else analysis
+    parts = [train, kept] if with_analysis else [kept]
     windows = pd.concat(parts).sort_values(predictions.KEYS).reset_index(drop=True)
     check_s3_training(windows)
     guard = {"cutoff": str(CUTOFF),
@@ -166,8 +179,17 @@ SETS = {
     "laptop": RunSet("laptop", "S_", MODEL_DIR, OUTPUT_DIR, (0, 1, 2), True),
     "server": RunSet("server", "S_srv_", MODEL_DIR / "server", OUTPUT_DIR / "server", (0, 1, 2), False),
     "smoke": RunSet("smoke", "S_smoke_", MODEL_DIR / "smoke", MODEL_DIR / "smoke" / "outputs", (0, 1), False),
+    "server2": RunSet("server2", "S_r2_", MODEL_DIR / "server2", OUTPUT_DIR / "server2", (0, 1, 2), False),
+    "smoke2": RunSet("smoke2", "S_smoke2_", MODEL_DIR / "smoke2", MODEL_DIR / "smoke2" / "outputs", (0, 1), False),
 }
-SMOKE_WINDOWS = {"train": 8, "scored": 3}  # windows per farm of the smoke run
+SMOKE_WINDOWS = {"train": 8, "scored": 3}  # windows per farm of the smoke runs
+SMOKE_SETS = ("smoke", "smoke2")
+# Round 2: the round 1 set whose fixed-hour models a round 2 set is compared with
+ROUND1 = {"server2": "server", "smoke2": "smoke"}
+# The splits round 1 predicted with each configuration (round 2 predicts the others with its models)
+ROUND1_SPLITS = {**{c: ("test", "confirmation", "test_dense", "confirmation_dense")
+                    for c in ("A2", "A2_no_turbine", "C1")},
+                 "B2": ("test", "confirmation")}
 
 
 def set_of(method: str) -> RunSet:
@@ -182,6 +204,127 @@ def smoke_subset(windows: pd.DataFrame, per_farm: int) -> pd.DataFrame:
     """The first *per_farm* windows of each farm in (farm, turbine, origin) order: the smoke run's windows."""
     return (windows.sort_values(predictions.KEYS).groupby("farm", sort=False).head(per_farm)
             .reset_index(drop=True))
+
+
+def fixed_name(s: RunSet, configuration: str, seed: int, split: str) -> str:
+    """Round 2 set *s*'s fixed-hour reference of *configuration* and *seed* on
+    *split*: round 1's model (set ROUND1[s]) where round 1 predicted *split*
+    with it, else *s*'s prediction run of that model (<prefix>fixed_...)."""
+    if split in ROUND1_SPLITS[configuration]:
+        return f"{SETS[ROUND1[s.name]].prefix}{configuration}_seed{seed}"
+    return f"{s.prefix}fixed_{configuration}_seed{seed}"
+
+
+# ---------------------------------------------------------------------------
+# Round 2, H: training windows with random start hours
+# ---------------------------------------------------------------------------
+
+RANDOM_HOURS_SEED = 0
+
+
+def random_hours_path(s: RunSet) -> Path:
+    """Round 2 set *s*'s training window index with random start hours (git-ignored, beside its models)."""
+    return s.model_dir / "windows_random_hours.parquet"
+
+
+def random_hours_record(s: RunSet) -> Path:
+    """The record of random_hours_path(s): its MD5, counts and checks."""
+    return s.output_dir / "windows_random_hours.json"
+
+
+def random_hour_days() -> pd.DatetimeIndex:
+    """The days on which every start hour 00-23 UTC keeps the study's guards
+    for training windows (study.grid_origins): at least LOOKBACK_HOURS after
+    the split's start and at most EMBARGO_HOURS before its end."""
+    start, end = study.SPLITS["train"]
+    first, last = start + study.LOOKBACK_HOURS * H, end - study.EMBARGO_HOURS * H
+    return pd.date_range(first.ceil("D"), (last - 23 * H).floor("D"), freq="D")
+
+
+def random_hour_origins(seed: int = RANDOM_HOURS_SEED) -> pd.DataFrame:
+    """farm, turbine and origin of one window per training turbine and day of
+    random_hour_days, its start hour drawn uniformly from 0..23 (UTC), one
+    draw per window with numpy's default_rng(seed) in farm, turbine and day
+    order: independent of the turbine, the farm and every other window."""
+    days = random_hour_days()
+    pairs = [(f, t) for f in study.FARMS for t in sorted(study.FARMS[f]["turbines"]["train"])]
+    hours = np.random.default_rng(seed).integers(0, 24, size=len(pairs) * len(days))
+    naive = np.tile(days.tz_convert(None).to_numpy(dtype="datetime64[us]"), len(pairs)) + hours.astype("timedelta64[h]")
+    return pd.DataFrame({"farm": np.repeat([f for f, _ in pairs], len(days)),
+                         "turbine": np.repeat([t for _, t in pairs], len(days)),
+                         "origin": pd.DatetimeIndex(naive).tz_localize("UTC")})
+
+
+def check_random_hours(windows: pd.DataFrame) -> None:
+    """Stop unless every window is a training window of a training turbine,
+    at most one per turbine and day, its origin on a day of random_hour_days
+    (so within the study's guards for training windows), without an issued run."""
+    if not (windows["split"] == "train").all() or windows["nwp_init"].notna().any():
+        raise ValueError("the random-hour index holds training windows with analysis weather only")
+    allowed = {(f, t) for f in study.FARMS for t in study.FARMS[f]["turbines"]["train"]}
+    if not set(zip(windows["farm"], windows["turbine"])) <= allowed:
+        raise ValueError("a window of the random-hour index is not of a training turbine")
+    days = windows["origin"].dt.floor("D")
+    if not days.isin(random_hour_days()).all():
+        raise ValueError("a window of the random-hour index starts outside the study's guards for training windows")
+    if pd.DataFrame({"farm": windows["farm"], "turbine": windows["turbine"], "day": days}).duplicated().any():
+        raise ValueError("the random-hour index has two windows of one turbine on one day")
+
+
+def cramers_v(a, b) -> float:
+    """Cramér's V of two categorical series: 0 if independent in the sample, 1 if one determines the other."""
+    table = pd.crosstab(pd.Series(np.asarray(a)), pd.Series(np.asarray(b))).to_numpy(dtype=np.float64)
+    k = min(table.shape) - 1
+    if k == 0:
+        return float("nan")
+    n = table.sum()
+    expected = np.outer(table.sum(axis=1), table.sum(axis=0)) / n
+    return float(np.sqrt(((table - expected) ** 2 / expected).sum() / (n * k)))
+
+
+# ---------------------------------------------------------------------------
+# Round 2, H: the shortcut
+# ---------------------------------------------------------------------------
+
+def turbine_corrections(windows: pd.DataFrame, values: np.ndarray, curve: np.ndarray, hours: int = 24) -> pd.Series:
+    """Each turbine's mean correction of the forecast through the fitted
+    curve over hours 1..*hours*: the median of *values* minus the median of
+    *curve* (both (n, 168, 19), MW), % of rated power, averaged over its
+    windows; indexed by (farm, turbine)."""
+    rated = windows["farm"].map(lambda f: study.FARMS[f]["rated_mw"]).to_numpy()
+    per_window = 100 * (values[:, :hours, 9] - curve[:, :hours, 9]).mean(axis=1) / rated
+    return pd.Series(per_window).groupby([windows["farm"].to_numpy(), windows["turbine"].to_numpy()]).mean()
+
+
+def start_hour_owners(farm: str) -> dict[int, str]:
+    """The turbine whose training windows start at each hour of day in the
+    study's index (study.grid_origins; one start hour per turbine)."""
+    grid = study.grid_origins(farm, "train")
+    hours = grid.groupby("turbine")["origin"].agg(lambda o: sorted(set(o.dt.hour)))
+    if (hours.map(len) != 1).any():
+        raise ValueError(f"{farm}: a training turbine has more than one start hour")
+    return {h[0]: t for t, h in hours.items()}
+
+
+def shortcut_correlations(test: pd.Series, validation: pd.Series, test_hour: pd.Series, owners: dict) -> dict:
+    """Over the turbines of one farm (Series indexed by turbine): the Pearson
+    correlation of each turbine's *test* correction with (i) its own
+    *validation* correction and (ii) the validation correction of the turbine
+    that owns its test start hour in training (*owners*; *test_hour* is each
+    turbine's single test start hour). None where a correlation is undefined
+    (fewer than 3 turbines or no spread)."""
+    turbines = [t for t in test.index if t in validation.index and owners.get(int(test_hour[t])) in validation.index]
+
+    def r(x, y) -> float | None:
+        x, y = np.asarray(x, dtype=np.float64), np.asarray(y, dtype=np.float64)
+        if len(x) < 3 or x.std() == 0 or y.std() == 0:
+            return None
+        return float(np.corrcoef(x, y)[0, 1])
+
+    t = test[turbines]
+    return {"n_turbines": len(turbines), "own": r(t, validation[turbines]),
+            "owner_of_start_hour": r(t, validation[[owners[int(test_hour[x])] for x in turbines]]),
+            "turbines_owning_their_test_hour": int(sum(owners[int(test_hour[x])] == x for x in turbines))}
 
 
 # ---------------------------------------------------------------------------

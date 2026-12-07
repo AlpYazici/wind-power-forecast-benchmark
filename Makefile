@@ -137,6 +137,16 @@ supplementary:  # train, compare with the frozen models, score and tabulate the 
 supplementary-tables:  # the results section of docs/supplementary.md, from the stored score files
 	$(PYTHON) scripts/supplementary_server.py --steps tables
 
+.PHONY: supplementary2 supplementary2-tables
+
+# Round 2 (docs/supplementary.md, Round 2): resumable in the same way. The
+# command is the one the server run was started with (6 CPU jobs at once).
+supplementary2:  # random-hour index, round 2's models and sampling runs, scoring and tables
+	$(PYTHON) scripts/supplementary_server.py --set server2 --device cuda --threads 4 --cpu_jobs 6
+
+supplementary2-tables:  # the round 2 results section of docs/supplementary.md, from its stored score files
+	$(PYTHON) scripts/supplementary_server.py --set server2 --steps tables
+
 # --- Post hoc analyses of stored results (outputs/study/posthoc/) ---
 
 # Every scripts/posthoc_*.py but posthoc_timeline.py, one after another. Each

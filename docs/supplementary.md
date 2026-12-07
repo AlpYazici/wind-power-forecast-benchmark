@@ -28,6 +28,9 @@ The paper reports the results in its post hoc section *Seed variation and
 equal inputs (post hoc)* and the appendix of the same name; every table is
 in [Results of the server run](#results-of-the-server-run) below.
 
+A second round, planned on 7 December 2026 after the first had been scored,
+is described in [Round 2](#round-2-start-hours-sampling-settings-and-issued-forecasts).
+
 ## Design, as fixed before running
 
 The plan below was committed at `eb3d9b6` (6 December 2026, 11:53 UTC),
@@ -911,3 +914,372 @@ Largest absolute difference between a frozen method's errors in these files and 
 | C seed 2 | 11.99 / 9.12 | 12.63 / 9.64 | 13.35 / 10.24 | 16.98 / 13.50 |
 
 <!-- results of the server run: end -->
+
+## Round 2: start hours, sampling settings and issued forecasts
+
+**Post hoc, like round 1.** Planned on 7 December 2026, after the frozen
+designs had been scored once and after the results of round 1 (the server
+run above) had been read. Nothing in this round changes a rule, verdict,
+frozen model, stored prediction or score file of the protocol or of round 1.
+This section was committed before any of its code was written or any of its
+models was trained.
+
+### Purpose
+
+Three facts were established after round 1:
+
+1. **Start hours reveal the turbine.** In the study's training windows every
+   turbine has one fixed start hour (origin hour of day), different for each
+   turbine of a farm (`study.grid_origins`; at Kelmarsh 00, 04, ..., 20 UTC).
+   The 2023 validation windows keep these hours at Hill of Towie and Kelmarsh
+   but not at Penmanshiel. In the 2024 and 2025 windows the link is mostly
+   broken: the Hill of Towie turbines start at 7 hours (00, 03, 07, 10, 14, 17
+   and 21 UTC), every Kelmarsh and Penmanshiel window and every window of the
+   dense grids starts at 00 UTC. The stored forecasts show that design C,
+   which is not given the turbine, uses the start hour to tell turbines apart
+   (`outputs/study/posthoc/origin_hour.json` lists the hours).
+2. **Sampling settings differ from the WindFM paper's.** Published WindFM and
+   design B are sampled 50 times at temperature 1 and top-p 1 and reduced to
+   the median. The WindFM paper (arXiv 2509.06311, v1, Section IV-A) makes
+   its point forecasts from the mean of the samples and uses other settings
+   per metric.
+3. **Training on issued forecasts was not run.** Experiment S3 of round 1
+   was planned and coded but not run.
+
+Round 2 asks, descriptively: how C, and the other designs, perform when the
+start hour carries no information about the turbine (experiment H); how
+much the point errors of published WindFM and B depend on the sampling
+setting (experiment T); and whether training on issued forecasts changes the
+errors and the calibration at long lead times (experiment F).
+
+### Common rules
+
+- **Set `server2`.** Model names begin with `S_r2_`; models in
+  `models/study/supplementary/server2/`; records, checks, score files, tables
+  and logs in `outputs/study/supplementary/server2/`; predictions in the
+  prediction store under the `S_r2_` names. No file of round 1, of the frozen
+  designs or of the study's scoring is written; round 1's model files and
+  predictions are read and checked against the MD5s of their records.
+- **Code.** The frozen designs' code is called unchanged, as in round 1
+  (module attributes swapped for one call). Each model is trained by its
+  design's code with the base configuration's hyperparameters, training
+  length and code path; only what a section below names is changed.
+- **Machine.** The Linux server of round 1. A and C on the CPU, 4 threads per
+  process, 8 processes at a time; B, the sampling of experiment T and the
+  sampler check on the GPU, one after another, beside them. Every record
+  states the device, threads, processes run at once, hardware, peak memory,
+  run times, command and commit.
+- **Once.** Each model is trained once and predicts its windows once; each
+  sampling run is made once; one run of the scorer scores everything. Every
+  number listed under *Reported* is reported, whatever it shows.
+- **Records and scoring.** As in round 1: the scorer refuses a prediction
+  file unless its record lists it with its current MD5 and the model files
+  have the recorded MD5s; frozen methods are read through the study's freeze
+  guard. The records are committed together with the score files.
+- **Scoring.** `scripts/study_score.py`'s `score()`: MAE, RMSE and the
+  probabilistic score over hours 1..h (h = 24, 48, 72, 168), per farm and
+  farm-averaged, by lead day, calibration by lead day; skill with the
+  protocol's block bootstrap (14-day blocks per farm, 2,000 resamples, seed
+  0). Skill intervals are 97.5% for the 24 h MAE and 95% elsewhere, as in
+  round 1's tables. The success criterion is `success_criterion()` of
+  `scripts/study_score_once.py`, applied as a description; it decides
+  nothing here.
+
+### H: start hours not tied to turbines
+
+**Window index.** A training window index for 2017–2022 in which every
+window's start hour is drawn at random:
+
+- the study's 41 training turbines; for each turbine one window per calendar
+  day, on every day from 11 January 2017 to 24 December 2022 (the days whose
+  24 possible start hours all lie at least 240 h after 1 January 2017 and at
+  least 168 h before 1 January 2023, the study's lookback and embargo
+  guards);
+- the start hour of each window drawn uniformly from 00–23 UTC, independently
+  of the turbine, the farm and every other window (numpy's `default_rng(0)`,
+  one draw per window in farm, turbine and day order), so the index is the
+  same on every run;
+- a window is kept only if all 408 of its hours are in the farm's hourly
+  table, as in the study's index; analysed weather, as for the study's
+  training windows.
+
+The index is stored at
+`models/study/supplementary/server2/windows_random_hours.parquet`; its record
+(`windows_random_hours.json`) gives its MD5, the windows per farm next to the
+study's index, the number of distinct start hours per turbine and Cramér's V
+of turbine and start hour per farm for both indexes (1 for the study's
+index, near 0 for a tie-free one). The validation, test and dense windows are
+the study's, unchanged.
+
+**Models**, seeds 0, 1 and 2 each, trained on the random-hour index, 15 in
+all: `S_r2_A2_seed<k>`, `S_r2_A2_no_turbine_seed<k>`, `S_r2_B2_seed<k>`,
+`S_r2_C1_seed<k>` (as round 1's models of these names, the training windows
+excepted) and `S_r2_C1_turbine_seed<k>` (C1 with the learned turbine
+embedding of round 1's plan, `S_C1_turbine`: one zero-initialised vector of
+size 32 per training turbine, added to every history token and query). "Seed
+k" means what it means in round 1.
+
+**Windows predicted** by every H model, B included: the 2023 validation
+windows as stored (9,762), the primary test windows (253), the Hill of Towie
+2025 windows (194) and the dense grids of 2024 (7,633) and 2025 (5,804). B
+is run on the dense grids because its sampler takes about 0.05 s per window
+on the GPU (round 1's records).
+
+**Fixed-hour reference.** Round 1's server models of the same design and
+seed (`S_srv_<A2|A2_no_turbine|B2|C1>_seed<k>`), trained on the study's index.
+Their stored predictions are used where round 1 made them. Round 1 predicted
+no validation windows, and no dense windows with B: these are predicted now
+from round 1's model files, unchanged and checked against their records'
+MD5s, and stored as `S_r2_fixed_<A2|A2_no_turbine|B2|C1>_seed<k>` (12
+prediction runs, no training). The frozen A, B and C (on validation their
+chosen configurations A2, B2 and C1) and the forecast through the fitted
+curve are scored beside them.
+
+**Reported**, on each of the five sets of windows:
+
+- errors of every model (MAE and probabilistic score at 24, 48, 72 and
+  168 h; farm average and per farm), the seeds' spread, as in round 1;
+- each random-hour model against the fixed-hour model of the same design and
+  seed (A, A without turbine, B, C), and C with turbine against fixed-hour C
+  and against random-hour C of the same seed: skill and intervals at every
+  horizon;
+- under random hours, B, C and C with turbine against A and against A
+  without turbine, for each of the nine pairings of seeds: the 24 h MAE skill
+  with its 97.5% interval and the success criterion's three conditions; and
+  beside them the same for the fixed-hour models (round 1's pairings,
+  recomputed here and also on the validation windows);
+- **the shortcut, model by model**, for the frozen, fixed-hour and
+  random-hour models: each turbine's mean day-ahead correction (the median
+  minus the forecast through the fitted curve, hours 1–24, % of rated power)
+  on each set of windows. At Hill of Towie, on the primary test windows and
+  on the 2025 windows, the Pearson correlation over the 21 turbines of the
+  test correction with (i) the turbine's own validation correction and (ii)
+  the validation correction of the turbine that has the test window's start
+  hour in the study's training index (every Hill of Towie turbine has one
+  start hour in each test set; its owners are T01 for 00, T04 for 03, T07 for
+  07, T10 for 10, T13 for 14, T16 for 17 and T19 for 21 UTC). On every set
+  and farm, the spread (largest minus smallest) of the per-turbine
+  corrections.
+
+**Reading the outcome** (descriptive; none of it changes a verdict of the
+protocol):
+
+- *The index breaks the tie* if Cramér's V of turbine and start hour is near
+  0 at every farm and every turbine has windows at (nearly) every hour.
+- *A model uses the start hour to tell turbines apart* if its correlation
+  (ii) exceeds (i). A model that is given the turbine and does not use the
+  hour shows (i) high and (ii) low; a model that can tell turbines apart by
+  neither shows a small spread of per-turbine corrections on the dense
+  windows, and correlations that are uninformative.
+- *How much the shortcut cost C on the test windows* is read from the skill
+  of random-hour C against fixed-hour C of the same seed: an interval above 0
+  on a test set means C gained from losing the shortcut there; on the
+  validation windows at Hill of Towie and Kelmarsh, where the hours were
+  those of training, a loss is expected.
+- *Whether C's deficit to A remains* is read from the random-hour skills of C
+  (and C with turbine) against A and A without turbine, each pairing, beside
+  the fixed-hour ones: the number of pairings that meet the success
+  criterion, and the 24 h MAE intervals.
+
+### T: sampling settings of published WindFM and B
+
+**Models.** Published WindFM as released (`models/windfm`, with design B's
+forecast input at zero, nothing trained) and the frozen B2
+(`models/study/B/B2.pt`). No model is trained.
+
+**Settings**, each with torch's seed 0, the windows in the scored order and
+32 windows per batch, from the same inputs as the study (240 h of measured
+history; B also its forecast input):
+
+| Name | Samples | Temperature | Top-p | Point forecast | Reason |
+|---|---|---|---|---|---|
+| `median` | 50 | 1 | 1 | median (all 19 quantiles kept) | the study's setting, sampled again |
+| `mean` | the same 50 | 1 | 1 | mean | separates mean against median from the temperature |
+| `mae` | 20 | 0.6 | 0.9 | mean | the WindFM paper's setting for MAE |
+| `rmse` | 20 | 0.9 | 0.9 | mean | the WindFM paper's temperature for RMSE |
+
+The WindFM paper makes its point forecasts from the mean of the sampled
+trajectories and states, for MAE, "we use T = 0.6, top-p = 0.9, and 20
+samples". For RMSE it states temperature 0.9 but neither top-p nor the number
+of samples; here top-p 0.9 and 20 samples are assumed, as for MAE. For its
+probabilistic metrics it uses 100 samples at temperature 1 and top-p 1; that
+setting is not run (the study's 50 samples at the same temperature and top-p
+are). Top-k is off (0), as in the released code's defaults; temperature and
+top-p are applied to the coarse and the fine token by the released
+`sample_from_logits`, as in the released sampler. The paper's lookback equals
+its forecast horizon and its longest hourly test is 72 steps; here the
+study's 240 h of history and 168 h of forecast are kept, so only the sampling
+changes. Published WindFM's samples are not clipped (the published
+procedure); B's quantiles and means are clipped to [0, rated power], as B's
+are.
+
+**Sampler.** The cached sampler of `src/study/windfm_b.py` (design B's own,
+the only one that reads B's forecast input), extended by the released
+`sample_from_logits` for temperature and top-p; at temperature 1 and top-p 1
+it draws exactly what the cached sampler draws. Before any sampling, a check
+compares it with the released `auto_regressive_inference` on the published
+weights: the first 15 primary test windows of each farm in the published
+run's order (the windows of `outputs/study/design_b_sampler.json`), one window
+per batch, torch's seed 0 at the start of each farm, in each of the three
+sampled settings. A window counts as reproduced if every sample of the power
+channel agrees within 1e-4 MW (round 1's check of the cached sampler at
+temperature 1 had 44 of 45). **Rule:** if at least 41 of the 45 windows are
+reproduced in each setting, published WindFM is sampled with the cached
+sampler on every window; otherwise it is sampled with the released sampler
+on a random subset of 300 validation windows (numpy `default_rng(0)`, drawn
+from the 9,762 in scored order) and on every test and Hill of Towie 2025
+window, and its validation results are those of the subset. B is always
+sampled with the cached sampler.
+
+**Windows:** the 2023 validation windows (9,762), the primary test windows
+(253) and the Hill of Towie 2025 windows (194); not the dense grids.
+
+**Reported**, per model and set of windows, farm average and per farm:
+
+- MAE and RMSE at 24, 48, 72 and 168 h of the stored predictions (the
+  study's scored numbers), `median`, `mean`, `mae` and `rmse`, and the MAE by
+  lead day;
+- skills with intervals: for MAE, `mean` against `median` (the point), `mae`
+  against `mean` (temperature, top-p and sample count) and `mae` against
+  `median` (the whole change); for RMSE the same with `rmse`; and `median`
+  against the stored predictions (a check: the same procedure sampled again,
+  a tie is expected);
+- for B, each setting's MAE skill against A (on validation A2), 24 h interval
+  at 97.5%, beside the stored B's.
+
+**No setting is selected.** The study's scored numbers, made with its
+setting, stand. The validation windows are the set on which a setting would
+be judged; the test numbers are reported beside them and are not used to
+choose anything. The study's setting *understated* the point accuracy of a
+model if, on the validation windows, `mae` beats `median` on MAE (95%
+interval above 0) at a horizon, or `rmse` beats `median` on RMSE; the two
+steps say whether the mean or the temperature carries the change. Whether
+the test windows show the same sign is reported, not used.
+
+### F: training on issued forecasts
+
+Round 1's S3 (above), with the correction that its "mixed" models use the
+random-hour windows of H.
+
+**Models**, seed 0 only (round 1 measured the seed spread: at most 0.02
+points of MAE for A, 0.22 for C, 0.19 for B):
+
+- `S_r2_A2_issued`, `S_r2_C1_issued`, `S_r2_B2_issued`: trained on the dense
+  2024 windows of the three farms (7,633: 5,397 at Hill of Towie, 1,175 at
+  Kelmarsh, 1,061 at Penmanshiel), each with its issued run (the 12 UTC run
+  of the day before), measured power as the target;
+- `S_r2_A2_mixed`, `S_r2_C1_mixed`, `S_r2_B2_mixed`: trained on H's
+  random-hour 2017–2022 windows (analysis weather) and the same 7,633
+  windows.
+
+**Leakage guard** (round 1's, in `src/study/supplementary.py`): a training
+window's last target hour lies before 2025-01-01 00:00 UTC; only training
+windows and dense 2024 windows are accepted; every 2024 window has its
+issued run; windows of the 2025 splits are refused. The record states how
+many 2024 windows the guard dropped (none expected: the dense grid's last
+origin is 25 December 2024).
+
+**Everything else as the base configuration.** A2: up to 4,000,000 rows
+drawn with seed 0 (the issued model uses all of its 1,282,344). C1: 10 epochs
+of 64 windows per step (the issued model 1,200 steps); its input scaler is
+fitted on the model's own training windows. B2: 4 epochs from the published
+weights (the issued model 480 steps). The fitted curve stays the one fitted
+on 2017–2022. B is included because its training and sampling take minutes
+on the GPU.
+
+**Windows tested:** Hill of Towie 2025 only, the 194 windows and the dense
+grid of 2025 (5,804).
+
+**Start hours.** The dense 2024 windows all start at 00 UTC. The dense 2025
+grid also starts at 00 UTC and is therefore **free of a start-hour mismatch**
+for both kinds of model: the main F results are those of the dense 2025
+grid. The 194 windows start at 7 hours (00, 03, 07, 10, 14, 17 and 21 UTC; 28
+of them at 00 UTC) and are **not** free of it: the issued models saw no other
+start hour than 00 UTC in training, and the mixed models saw every hour, but
+at hours other than 00 UTC only with analysed weather. They are reported
+with this caveat.
+
+**Reported**, on each of the two sets, next to the H models of the same
+design and seed 0 (trained on analysed weather, random hours), frozen A, B
+and C and the forecast through the fitted curve:
+
+- MAE and probabilistic score at 24, 48, 72 and 168 h;
+- by lead day: MAE, mean error, 5–95% band width and the share of measured
+  hours at or below the 95% quantile (the other calibration levels are in the
+  score file);
+- skill against the fitted curve (MAE and probabilistic score, every
+  horizon) and skill of each F model against its H model.
+
+**Reading the outcome.** Training on issued forecasts *helps at long lead
+times* if an F model's 168 h MAE skill against its H model has a 95% interval
+above 0 on the dense 2025 grid; its calibration *improves* if the share of
+hours under its 95% quantile on lead day 7 is closer to 95% than the H
+model's. It trains on the 2024 test year, which the protocol keeps for
+testing; Hill of Towie 2025 had been scored once, and its results read,
+before this experiment was planned; it is one farm, one year and one weather
+model.
+
+### Not part of round 2
+
+No configuration search, early stopping or recalibrated runs; no model
+retrained on the study's fixed-hour index; no F model with other seeds; no
+T run on the dense grids or with 100 samples; nothing is scored on windows
+other than those listed.
+
+### Counts and files
+
+- **Training:** 21 models (H 15, F 6). **Prediction runs** of round 1's
+  models: 12. **Sampling runs:** 6 (published WindFM and B2, each at
+  temperature 1 with 50 samples, at the MAE setting and at the RMSE
+  setting), after one sampler check.
+- **Score files**, one run of the scorer, in
+  `outputs/study/supplementary/server2/`: `scores_H_<split>.json` for
+  `validation`, `test`, `confirmation`, `test_dense` and
+  `confirmation_dense`; `scores_F_<split>.json` for `confirmation` and
+  `confirmation_dense`; `scores_T_<pub|B2>_<split>.json` for `validation`,
+  `test` and `confirmation`; `shortcut.json` (the per-turbine corrections and
+  correlations). Beside them `windows_random_hours.json`,
+  `sampler_check.json`, a `model_<name>.json` record per model, prediction
+  run and sampled point forecast, `tables.md` and the logs.
+
+### How to run round 2
+
+Written after the plan above, with the code. From the repository root, on
+the machine of round 1, after round 1 (its models, records and predictions
+in place):
+
+```bash
+make supplementary2         # python scripts/supplementary_server.py --set server2 --device cuda --threads 4 --cpu_jobs 6
+make supplementary2-tables  # python scripts/supplementary_server.py --set server2 --steps tables
+```
+
+The first checks every input and stops with the full list of what is
+missing; builds the random-hour index; runs the 21 trainings, the 12
+prediction runs of round 1's models, the sampler check and the 6 sampling
+runs (B, the check and the sampling one after another on the GPU, A and C
+on the CPU alongside, 8 processes of 4 threads); scores; and writes the
+tables below. It is resumable: after an interruption the same command skips
+every job whose records exist and runs the others from the start. The
+second rewrites only the round 2 results from the stored files; round 1's
+results section is left as it is. `python scripts/supplementary_server.py
+--set server2 --smoke --device cuda --threads 4 --cpu_jobs 2` runs the whole
+chain on tiny models and a handful of windows (set `smoke2`, which first
+trains round 1's smoke models).
+
+**Inputs** beyond round 1's: the 2023 validation predictions of `A2`, `B2`,
+`C1`, `nwp_fitted` and `published_windfm`, and `published_windfm`'s `test`
+and `confirmation` predictions (`data/study/processed/predictions/<method>/<split>.parquet`
+and `.json`), and `models/study/B/B2.pt`.
+
+**Details not fixed by the plan.** The random-hour index leaves the `aeroup`
+column empty (no design reads it). The sampler check reads the histories
+from the study's hourly tables, as the sampling runs do. In the smoke run the
+sampler check passes with all but one of its three windows.
+
+### Results of round 2
+
+<!-- results of round 2: begin (written by scripts/supplementary_r2_tables.py --write) -->
+
+Not run yet.
+
+<!-- results of round 2: end -->
