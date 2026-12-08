@@ -849,3 +849,25 @@ of day, a different hour for each turbine of a farm, so a design that reads
 the hour of day can infer the turbine from it, which C did
 ([`posthoc/start_hour.json`](../outputs/study/posthoc/start_hour.json)). The
 question answered is therefore narrower than the one written above.
+
+### 8 December 2026: a second round of supplementary experiments
+
+Made after the one scoring. It changes no rule, design, prediction or score
+of this protocol.
+
+Twenty-one further models were trained, and both WindFMs sampled again, after
+the scores and the results of the first round of supplementary experiments
+had been read. Experiment H trained A2, A2 without the turbine feature, B2, C1
+and C1 with a learned turbine embedding, with seeds 0, 1 and 2, on 2017–2022
+training windows whose start hours were drawn at random, so that the start
+hour no longer identifies the turbine; experiment T sampled published WindFM
+and the frozen B2 with the WindFM paper's sampling settings beside the
+study's; experiment F trained A2, C1 and B2 on the issued forecasts of the
+dense 2024 windows, alone and together with the random-hour windows, and
+tested them at Hill of Towie in 2025, so it trains on the 2024 test year.
+Their plan (first committed in `f71be44`, before any of their code was written
+or any of their models was trained), the run (at commit `f194c31`) and every
+result are in [supplementary.md](supplementary.md), section "Round 2"; the
+records are under `outputs/study/supplementary/server2/`. They are post hoc
+and outside this protocol: they do not replace the frozen designs, the one
+scoring or its verdicts.
