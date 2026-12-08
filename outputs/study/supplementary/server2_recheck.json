@@ -1,0 +1,115 @@
+{
+ "command": "python scripts/supplementary_r2_recheck.py",
+ "git_commit": "59cff9f1443d64946b1d83f4f82bfe2eec54e94b",
+ "git_dirty": false,
+ "inputs_md5": {
+  "outputs/study/supplementary/server2_sha256.txt": "915c0bd025b6e81deb73ce15efaaf993",
+  "outputs/study/supplementary/server2/scores_H_validation.json": "dcc0751b4ed9e88277a04ef08c883955",
+  "outputs/study/supplementary/server2/scores_H_test.json": "5c40b38e2adb6f8a458bba55b70928a8",
+  "outputs/study/supplementary/server2/scores_H_confirmation.json": "5b0ca3158f15b8e7b36a709568bc4e43",
+  "outputs/study/supplementary/server2/scores_H_test_dense.json": "8f82835f379eebb0b022eaf3211e88e5",
+  "outputs/study/supplementary/server2/scores_H_confirmation_dense.json": "7c1a1a8154e812d686be942068c4d30d",
+  "outputs/study/supplementary/server2/scores_F_confirmation.json": "cddfb2b08e4617ed084b0014173d3ce7",
+  "outputs/study/supplementary/server2/scores_F_confirmation_dense.json": "815ac48f715ccaa834af34fa99a50930",
+  "outputs/study/supplementary/server2/scores_T_pub_validation.json": "e84039eef4574bd7c37e0fcc0b32c1c8",
+  "outputs/study/supplementary/server2/scores_T_pub_test.json": "8fd1cc9e916333fd46a5b3d34ec0d2b2",
+  "outputs/study/supplementary/server2/scores_T_pub_confirmation.json": "54a4a722d878f45b32eb9cf33a75e30a",
+  "outputs/study/supplementary/server2/scores_T_B2_validation.json": "7553fc094d7342c9136bd1e6a270a785",
+  "outputs/study/supplementary/server2/scores_T_B2_test.json": "1a17fbd9b37341d9d9b5051e32bb0b92",
+  "outputs/study/supplementary/server2/scores_T_B2_confirmation.json": "29284c7f0a5476e4b942a6bf3940b318",
+  "outputs/study/supplementary/server2/shortcut.json": "95b2e27460f03f96acc7531d7c19c75b",
+  "outputs/study/supplementary/server2/tables.md": "3a08d2088fc129a6ce447a14a81ce9cb"
+ },
+ "outputs_md5": {},
+ "what": "round 2's files checked after copying from the server, and round 2 scored again on this machine from the copied predictions with the scorer's own functions",
+ "machine": {
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "python": "3.12.13"
+ },
+ "copy_sha256": {
+  "files": 381,
+  "equal": 381,
+  "not_equal_or_missing": []
+ },
+ "score_inputs_md5_differ": [],
+ "scores_again": {
+  "numbers": 269177,
+  "identical": 269101,
+  "largest_difference": 4.440892098500626e-16,
+  "other_differences": [],
+  "files": {
+   "scores_H_validation.json": {
+    "numbers": 54946,
+    "identical": 54946,
+    "largest_difference": 0.0
+   },
+   "scores_H_test.json": {
+    "numbers": 54946,
+    "identical": 54946,
+    "largest_difference": 0.0
+   },
+   "scores_H_confirmation.json": {
+    "numbers": 28736,
+    "identical": 28736,
+    "largest_difference": 0.0
+   },
+   "scores_H_test_dense.json": {
+    "numbers": 54946,
+    "identical": 54946,
+    "largest_difference": 0.0
+   },
+   "scores_H_confirmation_dense.json": {
+    "numbers": 28736,
+    "identical": 28736,
+    "largest_difference": 0.0
+   },
+   "scores_F_confirmation.json": {
+    "numbers": 6424,
+    "identical": 6424,
+    "largest_difference": 0.0
+   },
+   "scores_F_confirmation_dense.json": {
+    "numbers": 6424,
+    "identical": 6424,
+    "largest_difference": 0.0
+   },
+   "scores_T_pub_validation.json": {
+    "numbers": 4907,
+    "identical": 4907,
+    "largest_difference": 0.0
+   },
+   "scores_T_pub_test.json": {
+    "numbers": 4907,
+    "identical": 4907,
+    "largest_difference": 0.0
+   },
+   "scores_T_pub_confirmation.json": {
+    "numbers": 2453,
+    "identical": 2453,
+    "largest_difference": 0.0
+   },
+   "scores_T_B2_validation.json": {
+    "numbers": 6800,
+    "identical": 6800,
+    "largest_difference": 0.0
+   },
+   "scores_T_B2_test.json": {
+    "numbers": 6800,
+    "identical": 6800,
+    "largest_difference": 0.0
+   },
+   "scores_T_B2_confirmation.json": {
+    "numbers": 3400,
+    "identical": 3400,
+    "largest_difference": 0.0
+   },
+   "shortcut.json": {
+    "numbers": 4752,
+    "identical": 4676,
+    "largest_difference": 4.440892098500626e-16
+   }
+  }
+ },
+ "tables_md_rendered_again_equal": true
+}

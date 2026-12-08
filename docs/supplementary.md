@@ -1260,7 +1260,8 @@ The first checks every input and stops with the full list of what is
 missing; builds the random-hour index; runs the 21 trainings, the 12
 prediction runs of round 1's models, the sampler check and the 6 sampling
 runs (B, the check and the sampling one after another on the GPU, A and C
-on the CPU alongside, 8 processes of 4 threads); scores; and writes the
+on the CPU alongside, 6 processes of 4 threads; written as 8 when this
+section was committed, see below); scores; and writes the
 tables below. It is resumable: after an interruption the same command skips
 every job whose records exist and runs the others from the start. The
 second rewrites only the round 2 results from the stored files; round 1's
@@ -1281,28 +1282,39 @@ sampler check passes with all but one of its three windows.
 
 ### What was run, and where (round 2)
 
-**One run of `make supplementary2`**, on the machine of round 1 (Linux
+**One run** of `python scripts/supplementary_server.py --set server2
+--device cuda --threads 4 --cpu_jobs 6`, on the machine of round 1 (Linux
 x86_64, 32 CPU cores, 52 GB RAM, NVIDIA RTX PRO 6000 Blackwell Workstation
 Edition), at commit `f194c31` with no tracked file changed (every record
 says so), on 7 December 2026 from 17:05 to 20:37 UTC (211 minutes). All 40
 jobs finished at the first attempt: the 21 trainings, the 12 prediction runs
 of round 1's models, the sampler check and the 6 sampling runs; then one run
-of the scorer and one of the tables. No job was repeated and nothing in the
-plan or in the commands above was changed.
+of the scorer and one of the tables. No job was repeated.
+
+**One deviation.** The plan ([Common rules](#common-rules-1): "8 processes
+at a time") and `make supplementary2` at `f194c31` (`--cpu_jobs 8`) ran
+eight CPU processes at once; the run was started with six, the number round
+1 had run with. Each process still used 4 threads, as every record states
+(`cpu_jobs` 6, `threads` 4); the change sets how many models trained side by
+side, not what any of them computed. The Makefile and the command above were
+changed to 6 afterwards (`e21cf89`).
 
 **Sampler check.** Passed in every setting (43, 45 and 44 of 45 windows; the
 rule asks for 41), so published WindFM was sampled with the cached sampler on
 all 9,762 validation windows.
 
 **Copied and checked.** The records, score files, tables and logs (101
-files), the models (22) and the predictions (258) were copied from the
-server; each file's SHA-256 equals the server's. On the copy, on a laptop
-(Apple silicon, macOS), every score file and `shortcut.json` were computed
-again with the same code from the copied predictions: every input had the
-MD5 its record gives, and of the 269,177 numbers 269,101 are identical and
-the other 76 differ by at most 4.4 × 10⁻¹⁶ (rounding). `make
-supplementary2-tables` run on the copy writes `tables.md` and the results
-below byte for byte as the server wrote them.
+files), the 21 models and the random-hour index (22 files) and the
+predictions (258) were copied from the server, with the server's SHA-256 of
+each file (`outputs/study/supplementary/server2_sha256.txt`).
+`scripts/supplementary_r2_recheck.py`, run on the copy on a laptop (Apple
+silicon, macOS), found every file equal to that list and every input of the
+score files equal to the MD5 its record gives; it computed every score file
+and `shortcut.json` again with the scorer's own functions from the copied
+predictions, and of their 269,177 numbers 269,101 are identical: the other
+76, all in `shortcut.json`, differ by at most 4.4 × 10⁻¹⁶ (rounding). The
+tables rendered again equal `tables.md`. Its record is
+`outputs/study/supplementary/server2_recheck.json`.
 
 ### Results of round 2
 
