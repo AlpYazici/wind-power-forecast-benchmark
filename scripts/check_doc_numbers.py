@@ -79,7 +79,8 @@ def _paper_numbers():
     spec = importlib.util.spec_from_file_location("make_numbers", PROJECT_ROOT / "paper" / "make_numbers.py")
     mn = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mn)
-    return mn, {**mn.special(), **mn.posthoc(), **mn.posthoc_checks(), **mn.supplementary()}
+    return mn, {**mn.special(), **mn.posthoc(), **mn.posthoc_checks(), **mn.supplementary(),
+                **mn.supplementary2()}
 
 
 def P(key: str) -> str:
@@ -1288,7 +1289,49 @@ def supplementary_claims() -> list[tuple[str, str]]:
         f"without it gradient boosting lost {100 * min(shares):.0f}% to {100 * max(shares):.0f}% of its day-ahead "
         f"lead over them",
         f"{frozen_b} on the primary windows",
-    )] + rerun_claims() + posthoc_claims()
+    )] + rerun_claims() + posthoc_claims() + round2_claims()
+
+
+def round2_claims() -> list[tuple[str, str]]:
+    """(file, passage) pairs of the README's and docs/study.md's summary of the second round of post hoc
+    models (docs/supplementary.md, Round 2), with the numbers the paper gives for them
+    (paper/make_numbers.py, supplementary2(), from outputs/study/supplementary/server2/; that function
+    refuses records that contradict these sentences)."""
+    S, R = "docs/study.md", "README.md"
+    sampling = f"WindFM's MAE fell by more than {P('r2.T.maxgain')} at any horizon"
+    issued = (f"a higher MAE than when trained on the analysis on days 1 to 4 and a lower one on days 5 to 7 "
+              f"(day 7: {P('r2.F.A.d7')} against {P('r2.F.Aan.d7')})")
+    share = (f"{P('r2.F.A.le95')} of its day-7 hours lay at or below its 95% quantile, against "
+             f"{P('r2.F.Aan.le95')}")
+    return [(R, p) for p in (
+        f"the small transformer's day-ahead MAE on the primary set was {P('r2.t.C.mae')} over three seeds, and its "
+        f"gap to gradient boosting shrank by {P('r2.gapcut.t')} points ({P('r2.gapcut.td')} on the daily 2024 set), "
+        f"less than that estimate; also given the turbine ({P('r2.t.Ct.mae')}), it met the success criterion in no "
+        f"pairing of seeds",
+        f"{sampling}; the mean of the samples lowered their RMSE by {P('r2.T.rmse.mean')}",
+        f"of the {P('r2.F.n')} daily windows of 2024",
+        f"{issued}, and {share}",
+    )] + [(S, p) for p in (
+        f"lowered neither model's MAE by more than {P('r2.T.maxgain')}",
+        f"its gap grew from validation to the primary test set by {P('r2.grow.random')} points instead of "
+        f"{P('r2.grow.fixed')}",
+        f"(correlation {P('r2.sh.C.own')} on the primary and second-year test sets), not those of the start hour's "
+        f"owner ({P('r2.sh.C.owner')}, against {P('r2.sh.Cfix.owner')} with fixed hours)",
+        f"MAE on the primary windows was {P('r2.t.C.mae')} ({P('r2.t.Cfix.mae')} with fixed hours), and its gap to "
+        f"gradient boosting shrank by {P('r2.gapcut.t')} points on the primary set and {P('r2.gapcut.td')} on the "
+        f"daily 2024 set",
+        f"Given the turbine as well, its day-ahead MAE was {P('r2.t.Ct.mae')}, its 24 h MAE skill {P('r2.t.CtA')} "
+        f"against gradient boosting and {P('r2.t.CtAnt')} against gradient boosting without the turbine",
+        f"boosting and of the fine-tuned WindFM by at most {P('r2.same.AB')}",
+        f"{sampling}; on the validation windows the paper's MAE setting raised the fine-tuned WindFM's MAE by up to "
+        f"{P('r2.T.B.maeloss')}",
+        f"lowered both models' RMSE on validation by {P('r2.T.rmse.mean')}",
+        f"day-ahead MAE on the primary windows was {P('r2.T.pub.t')} in every setting",
+        f"{P('r2.F.n')} daily windows of 2024",
+        f"{issued}; {share}, and over 168 h its MAE tied ({P('r2.F.A.168')}; {P('r2.F.A.168:ci')})",
+        f"(day-ahead MAE {P('r2.F.B.mae24')} against {P('r2.F.Ban.mae24')})",
+        f"(skills {P('r2.F.Amix')})",
+    )]
 
 
 def rerun_claims() -> list[tuple[str, str]]:

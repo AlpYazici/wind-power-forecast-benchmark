@@ -85,14 +85,16 @@ results](#test-results-2024-and-2025).
   transformer corrects the fitted curve and outputs quantiles). Part of the
   small transformer's loss is the start-hour shortcut; nothing in the study
   separates the rest.
-- How the small transformer would do without that shortcut: it was not
-  retrained with start hours that do not identify the turbine.
-- How the two WindFMs would do with the WindFM paper's own point-forecast
-  settings: both were sampled at temperature 1 and top-p 1 and scored on the
-  median of 50 samples, not the mean of 20 samples at temperature 0.6 and
-  top-p 0.9 that paper uses for the MAE, and over 168 hours, beyond that
-  paper's longest test. Their point errors may be higher than those settings
-  would give, which was not measured.
+- How the planned small transformer would do without that shortcut: only
+  models retrained after scoring show it ([Second round](#second-round-start-hours-sampling-settings-and-issued-forecasts), post hoc).
+  Retrained with random start hours, it lost less to gradient boosting, and
+  still lost.
+- How the two WindFMs would do over the WindFM paper's own horizons and
+  history lengths: both were scored over 168 hours, beyond that paper's
+  longest test, with 240 h of history. Its point-forecast sampling settings
+  (the mean of 20 samples at temperature 0.6 and top-p 0.9 for the MAE) were
+  tried only after scoring and lowered neither model's MAE by more than 3.5%
+  (same section).
 - Anything beyond three farms in Great Britain, three turbine models, one
   weather model (ECMWF IFS HRES through Open-Meteo) and the years 2024 and
   2025.
@@ -125,7 +127,9 @@ curve, which learns nothing, lost most of what gradient boosting lost: its
 (post hoc). At 24 h the gap was small except for the small transformer, and
 most of its growth comes from the changed start hours, not from issued
 forecasts: 63% to 83% of it, if the effect measured on 2023 carries over
-(post hoc, [Start hours](#start-hours)).
+(post hoc, [Start hours](#start-hours)). Retrained with random start hours,
+its gap grew from validation to the primary test set by 0.55 points instead of
+1.20 (post hoc, [Second round](#second-round-start-hours-sampling-settings-and-issued-forecasts)).
 
 **The pre-specified threats** ([Known threats](study_protocol.md#known-threats)):
 
@@ -136,7 +140,10 @@ forecasts: 63% to 83% of it, if the effect measured on 2023 carries over
   or below its 95% quantile on day 7. At 24 h the validation-to-test gap was
   small except for the small transformer, and that mostly through the start
   hours (post hoc). The protocol's answer, the rolling recalibration, made
-  the forecasts worse.
+  the forecasts worse. Training on the issued forecasts of 2024, tried after
+  scoring, widened gradient boosting's band and lowered its day-7 error at
+  Hill of Towie in 2025, but raised its error on the first days (post hoc,
+  [Second round](#second-round-start-hours-sampling-settings-and-issued-forecasts)).
 - *Few test windows* (the second): **as predicted for the per-farm
   comparisons, not for the primary ones.** B against A at Penmanshiel, −0.209
   with an interval of −0.543 to +0.067, is a tie; the farm-averaged verdicts
@@ -172,8 +179,8 @@ stored benchmark. Everything else is on the plan of the one scoring.
 None of these checks was in the plan of the one scoring. Each reads stored
 forecasts, score files or the frozen models, writes its own record under
 [`outputs/study/posthoc/`](../outputs/study/posthoc/) (scripts
-`scripts/posthoc_*.py`), and retrains nothing, except the retrained seeds of
-[supplementary.md](supplementary.md). They describe the planned results and
+`scripts/posthoc_*.py`), and retrains nothing, except the models retrained in
+the two rounds of [supplementary.md](supplementary.md). They describe the planned results and
 do not replace them; the paper reports them in its section "Checks added
 after scoring".
 
@@ -212,9 +219,10 @@ The direction of the result does not rest on it: gradient boosting without
 the turbine, which shows no sign of using the hour, came before the small
 transformer in every seed on every test set (the retrained small
 transformers' skills against it were −0.064 to −0.048 on the daily 2024 set).
-The small transformer was not retrained with start hours that do not
-identify the turbine, so its deficit without the shortcut is not known. The
-fine-tuned WindFM's stored forecasts show no sign of the shortcut.
+Retrained with start hours that do not identify the turbine, the small
+transformer's gap shrank by less than this estimate, and it still lost
+([Second round](#second-round-start-hours-sampling-settings-and-issued-forecasts)). The fine-tuned WindFM's stored forecasts show no sign
+of the shortcut.
 
 ### Late forecast days, RMSE and whole farms
 
@@ -268,13 +276,62 @@ without the turbine; no pairing met the success criterion, on any set of
 windows. Without the turbine's identity gradient boosting's day-ahead MAE was
 9.3% on the primary windows, still below both transformers' in every seed; it
 lost 18% to 33% of its day-ahead lead over the two transformers on the
-primary and 2025 windows. What the transformers would gain from being given
-the identity was not tested. Retraining did not reproduce the frozen models:
+primary and 2025 windows. What the fine-tuned WindFM would gain from being
+given the identity was not tested; for the small transformer see [Second
+round](#second-round-start-hours-sampling-settings-and-issued-forecasts). Retraining did not reproduce the frozen models:
 on the primary windows the original fine-tuned WindFM's day-ahead MAE, 10.7%,
 was below that of each retrained one (10.8% to 11.0%), though not in 2025, so
 the planned result shows it at the favourable end of what its training gives.
 The small transformer with a turbine embedding and training on issued
-forecasts were planned with these models and not run.
+forecasts were planned with these models and not run with them; the second
+round ran both.
+
+### Second round: start hours, sampling settings and issued forecasts
+
+After the first round's results had been read, a second round was planned
+(commit `f71be44`, before any of its models was trained) and run once at
+commit `f194c31`
+([supplementary.md](supplementary.md#round-2-start-hours-sampling-settings-and-issued-forecasts);
+descriptive, outside the protocol). It changes no verdict on this page.
+
+- **Start hours.** Every method was retrained with three seeds on training
+  windows whose start hours were drawn at random, and the small transformer
+  also with a learned turbine vector. The small transformer's corrections at
+  Hill of Towie then followed the turbine's own (correlation +0.70 to +0.86 on
+  the primary and second-year test sets), not those of the start hour's owner
+  (−0.11 to +0.13, against +0.87 to +0.92 with fixed hours). Its day-ahead
+  MAE on the primary windows was 9.9% to 10.0% (10.4% to 10.6% with fixed
+  hours), and its gap to gradient boosting shrank by 0.52 points on the
+  primary set and 0.24 on the daily 2024 set, less than the estimate under
+  [Start hours](#start-hours). Given the turbine as well, its day-ahead MAE
+  was 9.2% to 9.4%, its 24 h MAE skill −0.05 to −0.03 against gradient
+  boosting and −0.01 to +0.01 against gradient boosting without the turbine.
+  No pairing of seeds met the success criterion against gradient boosting on
+  any set of windows. Random start hours moved the day-ahead MAE of gradient
+  boosting and of the fine-tuned WindFM by at most 1%.
+- **Sampling settings.** Published WindFM and the frozen fine-tuned WindFM
+  were sampled again with the WindFM paper's settings (the mean of 20 samples
+  at temperature 0.6 for the MAE and temperature 0.9 for the RMSE, top-p 0.9)
+  beside the median of 50 samples at temperature 1. Neither WindFM's MAE fell
+  by more than 3.5% at any horizon; on the validation windows the paper's MAE
+  setting raised the fine-tuned WindFM's MAE by up to 8%. The mean of the
+  samples lowered both models' RMSE on validation by 3% to 7%. Published
+  WindFM's day-ahead MAE on the primary windows was 17.8% to 18.7% in every
+  setting, and the fine-tuned WindFM lost to gradient boosting on the MAE in
+  every setting.
+- **Issued forecasts.** Gradient boosting, the small transformer and the
+  fine-tuned WindFM (seed 0) were trained on the issued forecasts of the
+  7,633 daily windows of 2024, the test year, alone or added to the
+  random-hour windows of the analysis, and tested at Hill of Towie in 2025.
+  On the daily 2025 set, trained on issued forecasts alone, gradient boosting
+  had a higher MAE than when trained on the analysis on days 1 to 4 and a
+  lower one on days 5 to 7 (day 7: 19.9% against 22.3%); 88% of its day-7
+  hours lay at or below its 95% quantile, against 70%, and over 168 h its MAE
+  tied (+0.019; −0.028 to +0.061). The fine-tuned WindFM trained on issued
+  forecasts alone was far worse (day-ahead MAE 18.8% against 12.7%). Added to
+  the analysis, the issued forecasts lowered gradient boosting's MAE slightly
+  at every horizon (skills +0.007 to +0.009). Trained either way, gradient
+  boosting stayed ahead of both transformers trained alike.
 
 ### Other checks
 
@@ -340,8 +397,9 @@ design's configuration.
 
 After that scoring, with its results known, each design was retrained on
 another machine with three seeds, and A also without the turbine's identity.
-Those post hoc models are reported in [supplementary.md](supplementary.md),
-summarised under [What this does and does not
+A second round followed (random start hours, the WindFM paper's sampling
+settings, training on issued forecasts). Those post hoc models are reported in
+[supplementary.md](supplementary.md), summarised under [What this does and does not
 show](#what-this-does-and-does-not-show), and change none of the verdicts on
 this page.
 

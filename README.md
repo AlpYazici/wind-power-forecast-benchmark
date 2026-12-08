@@ -17,7 +17,9 @@ comparison were committed to the project's version history before any model
 was trained. A check made after scoring found that part of the small
 transformer's gap is an artefact of the test layout: in training it had
 learned to recognise each turbine from the fixed hour at which its forecasts
-started, and the test used other hours.
+started, and the test used other hours. Retrained after scoring with start
+hours that do not identify the turbine, it lost less, but still lost
+([the second round of post hoc models](docs/supplementary.md#round-2-start-hours-sampling-settings-and-issued-forecasts)).
 <!-- check_doc_numbers: end -->
 
 The paper is [paper/paper.pdf](paper/paper.pdf) (source:
@@ -85,8 +87,12 @@ scoring; they describe the planned results and do not replace them
   between 8.78% and 8.82%. If that effect carries over to 2024, which is an
   assumption, it is about half of the small transformer's day-ahead gap to
   gradient boosting (52% of 0.89 points on the daily 2024 set, 49% of 1.46 on
-  the primary set). Its size without the shortcut is not known: it was not
-  retrained with start hours that do not identify the turbine.
+  the primary set). Retrained after scoring with random start hours
+  ([second round](docs/supplementary.md#round-2-start-hours-sampling-settings-and-issued-forecasts)),
+  the small transformer's day-ahead MAE on the primary set was 9.9% to 10.0%
+  over three seeds, and its gap to gradient boosting shrank by 0.52 points
+  (0.24 on the daily 2024 set), less than that estimate; also given the
+  turbine (9.2% to 9.4%), it met the success criterion in no pairing of seeds.
 - *Seeds and the turbine's identity.* Each method was retrained on another
   machine with three seeds, and gradient boosting also without the turbine's
   identity ([docs/supplementary.md](docs/supplementary.md)). Each retrained
@@ -95,9 +101,23 @@ scoring; they describe the planned results and do not replace them
   success criterion. Gradient boosting without the turbine's identity
   (day-ahead MAE 9.3%) still came before both transformers in every seed;
   without it gradient boosting lost 18% to 33% of its day-ahead lead over them,
-  and what the transformers would gain from being given the identity was not
-  tested. The original fine-tuned WindFM's day-ahead MAE, 10.7%, was below
-  that of each retrained one (10.8% to 11.0%) on the primary windows.
+  and what the fine-tuned WindFM would gain from being given the identity was
+  not tested (the small transformer: above). The original fine-tuned WindFM's
+  day-ahead MAE, 10.7%, was below that of each retrained one (10.8% to 11.0%)
+  on the primary windows.
+- *WindFM's sampling settings.* Sampled again after scoring with the WindFM
+  paper's settings (the mean of 20 samples at temperature 0.6 for the MAE and
+  temperature 0.9 for the RMSE, top-p 0.9) beside the median of 50 samples at
+  temperature 1, neither WindFM's MAE fell by more than 3.5% at any horizon;
+  the mean of the samples lowered their RMSE by 3% to 7%, and the fine-tuned
+  WindFM still lost to gradient boosting on the MAE in every setting.
+- *Training on issued forecasts.* Trained after scoring on the issued forecasts
+  of the 7,633 daily windows of 2024, the test year, and tested on the daily
+  2025 set at Hill of Towie, gradient boosting had a higher MAE than when
+  trained on the analysis on days 1 to 4 and a lower one on days 5 to 7
+  (day 7: 19.9% against 22.3%), and 88% of its day-7 hours lay at or below its
+  95% quantile, against 70%. Trained this way or on both kinds of weather, it
+  stayed ahead of both transformers trained alike.
 - *Late forecast days and RMSE.* Over forecast days 5 to 7 together, gradient
   boosting's MAE was higher than the fitted power curve's by +0.49 points on
   the primary test set (95% interval +0.12 to +0.87), but not at Hill of Towie
@@ -284,8 +304,8 @@ the dated amendments are in the protocol.
   also take `--device cpu` or `--device cuda` (`make DEVICE=cuda ...`; the
   Makefile's default is `mps`), but samples drawn on another device come from
   another random stream. The
-  post hoc retraining (`make supplementary`) was run on a Linux machine with
-  an NVIDIA graphics card (CUDA).
+  post hoc retraining (`make supplementary`, `make supplementary2`) was run on
+  a Linux machine with an NVIDIA graphics card (CUDA).
 - `make paper` also needs a LaTeX installation with `latexmk`.
 
 ### 1. Get the code
@@ -575,7 +595,15 @@ make supplementary-tables   # the results section of docs/supplementary.md, from
 Records, score files and tables go to
 [`outputs/study/supplementary/server/`](outputs/study/supplementary/server/);
 the inputs, the deviations from the plan and every table are in
-[docs/supplementary.md](docs/supplementary.md).
+[docs/supplementary.md](docs/supplementary.md). Its second round (random start
+hours, the WindFM paper's sampling settings, training on issued forecasts)
+runs after the first, in the same way, into
+[`outputs/study/supplementary/server2/`](outputs/study/supplementary/server2/):
+
+```bash
+make supplementary2         # the random-hour index, the second round's models and sampling runs, scoring, tables
+make supplementary2-tables  # the second round's results section of docs/supplementary.md, from its stored score files
+```
 
 ## What was measured before the study
 
@@ -748,7 +776,7 @@ wind-power-forecast-benchmark/
 ├── docs/
 │   ├── study_protocol.md         # Pre-specified protocol, with its dated amendments and changes
 │   ├── study.md                  # The study's results: question and answer, what they show, test, breakdowns, validation
-│   ├── supplementary.md          # Post hoc: plan, what was trained, deviations and tables of the retrained seeds and A without turbine
+│   ├── supplementary.md          # Post hoc: plan, what was trained, deviations and tables of the retrained seeds and A without turbine, and of the second round
 │   └── archive.md                # The archive prepared for the stored forecasts, models and inputs: parts, files, sizes, MD5s
 ├── scripts/
 │   ├── study_baselines.py        # The study's baselines into the prediction store
@@ -763,8 +791,8 @@ wind-power-forecast-benchmark/
 │   ├── supplementary_*.py        # Post hoc models: train, score, tables; supplementary_server.py runs them end to end
 │   ├── compare_rerun.py          # A rerun's records and score files against the committed ones; scores nothing
 │   └── build_archive.py          # The archive's parts as tar files, checked against the records (docs/archive.md); uploads nothing
-├── src/study/                    # Study inputs with leakage guards, baselines, prediction store and score-once guard, recalibration, design B's model and cached sampler (windfm_b.py), design C's transformer (transformer_c.py), the post hoc models' shared code (supplementary.py, which also holds the code of two planned variants that were never run)
-├── outputs/study/                # Reports and provenance of the study's steps; frozen/<design>.json; scores_<set>.json; posthoc/ (the four post hoc reports); supplementary/ (post hoc: laptop records, server/ records, scores and tables)
+├── src/study/                    # Study inputs with leakage guards, baselines, prediction store and score-once guard, recalibration, design B's model and cached sampler (windfm_b.py), design C's transformer (transformer_c.py), the post hoc models' shared code (supplementary.py, with the turbine-embedding and issued-forecast variants that the second round ran)
+├── outputs/study/                # Reports and provenance of the study's steps; frozen/<design>.json; scores_<set>.json; posthoc/ (the four post hoc reports); supplementary/ (post hoc: laptop records, server/ and server2/ records, scores and tables)
 └── paper/                        # The paper (paper.tex, paper.pdf); make_numbers.py and make_figures.py write its numbers, tables and figure data to generated/ from outputs/ (make paper)
 ```
 

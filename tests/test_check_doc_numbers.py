@@ -98,6 +98,12 @@ def test_a_changed_post_hoc_number_is_reported():
     assert any("9.60% not traced" in p for p in problems)
 
 
+def test_a_changed_second_round_number_is_reported():
+    problems = _check_with("shrank by 0.52 points on the", "shrank by 0.53 points on the", "docs/study.md")
+    assert any(p.startswith("docs/study.md: claim not found: MAE on the primary windows was") for p in problems)
+    assert any("0.53 not traced" in p for p in problems)
+
+
 def test_a_post_hoc_interval_that_no_longer_supports_a_verdict_is_reported(monkeypatch):
     """If the 2025 late-day interval no longer contained zero, 'but not at Hill of Towie in 2025' would be wrong."""
     real = cdn.P
