@@ -1,0 +1,41 @@
+S_r2_B2_seed0: training on 65048 windows
+Loading weights from local directory
+  tokenised 65048 windows (30 s)
+Loading weights from local directory
+  step 200/4068: loss 3.767 (coarse 4.004, fine 3.529), 6 s
+  step 400/4068: loss 3.546 (coarse 3.790, fine 3.303), 12 s
+  step 600/4068: loss 3.467 (coarse 3.710, fine 3.223), 18 s
+  step 800/4068: loss 3.411 (coarse 3.653, fine 3.169), 24 s
+  step 1000/4068: loss 3.373 (coarse 3.615, fine 3.131), 30 s
+  step 1200/4068: loss 3.331 (coarse 3.573, fine 3.090), 35 s
+  step 1400/4068: loss 3.304 (coarse 3.544, fine 3.063), 41 s
+  step 1600/4068: loss 3.287 (coarse 3.526, fine 3.047), 47 s
+  step 1800/4068: loss 3.263 (coarse 3.501, fine 3.026), 53 s
+  step 2000/4068: loss 3.244 (coarse 3.482, fine 3.005), 59 s
+  step 2200/4068: loss 3.221 (coarse 3.459, fine 2.984), 65 s
+  step 2400/4068: loss 3.213 (coarse 3.449, fine 2.977), 71 s
+  step 2600/4068: loss 3.202 (coarse 3.439, fine 2.965), 77 s
+  step 2800/4068: loss 3.194 (coarse 3.430, fine 2.957), 83 s
+  step 3000/4068: loss 3.182 (coarse 3.419, fine 2.945), 89 s
+  step 3200/4068: loss 3.179 (coarse 3.415, fine 2.942), 95 s
+  step 3400/4068: loss 3.171 (coarse 3.406, fine 2.936), 101 s
+  step 3600/4068: loss 3.172 (coarse 3.409, fine 2.936), 107 s
+  step 3800/4068: loss 3.168 (coarse 3.403, fine 2.932), 113 s
+  step 4000/4068: loss 3.168 (coarse 3.405, fine 2.931), 120 s
+  step 4068/4068: loss 3.170 (coarse 3.406, fine 2.935), 122 s
+Loading weights from local directory
+Loading weights from local directory
+  validation: 9762 windows (450 s)
+Loading weights from local directory
+Loading weights from local directory
+  test: 253 windows (12 s)
+Loading weights from local directory
+Loading weights from local directory
+  confirmation: 194 windows (10 s)
+Loading weights from local directory
+Loading weights from local directory
+  test_dense: 7633 windows (353 s)
+Loading weights from local directory
+Loading weights from local directory
+  confirmation_dense: 5804 windows (267 s)
+saved outputs/study/supplementary/server2/model_S_r2_B2_seed0.json

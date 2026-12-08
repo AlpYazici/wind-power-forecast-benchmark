@@ -1,0 +1,59 @@
+S_r2_C1_seed2: training on 65048 windows
+  inputs of 65048 windows (15 s)
+  step 200/10170: loss 0.04381, 86 s
+  step 400/10170: loss 0.03851, 170 s
+  step 600/10170: loss 0.03761, 255 s
+  step 800/10170: loss 0.03651, 339 s
+  step 1000/10170: loss 0.03624, 426 s
+  step 1200/10170: loss 0.03582, 511 s
+  step 1400/10170: loss 0.03561, 594 s
+  step 1600/10170: loss 0.03563, 682 s
+  step 1800/10170: loss 0.03560, 766 s
+  step 2000/10170: loss 0.03510, 834 s
+  step 2200/10170: loss 0.03507, 904 s
+  step 2400/10170: loss 0.03483, 969 s
+  step 2600/10170: loss 0.03486, 1029 s
+  step 2800/10170: loss 0.03461, 1091 s
+  step 3000/10170: loss 0.03470, 1148 s
+  step 3200/10170: loss 0.03442, 1211 s
+  step 3400/10170: loss 0.03450, 1269 s
+  step 3600/10170: loss 0.03441, 1325 s
+  step 3800/10170: loss 0.03406, 1382 s
+  step 4000/10170: loss 0.03408, 1436 s
+  step 4200/10170: loss 0.03413, 1490 s
+  step 4400/10170: loss 0.03383, 1548 s
+  step 4600/10170: loss 0.03402, 1603 s
+  step 4800/10170: loss 0.03409, 1656 s
+  step 5000/10170: loss 0.03402, 1713 s
+  step 5200/10170: loss 0.03359, 1762 s
+  step 5400/10170: loss 0.03392, 1815 s
+  step 5600/10170: loss 0.03361, 1865 s
+  step 5800/10170: loss 0.03347, 1913 s
+  step 6000/10170: loss 0.03345, 1959 s
+  step 6200/10170: loss 0.03353, 2003 s
+  step 6400/10170: loss 0.03356, 2046 s
+  step 6600/10170: loss 0.03365, 2088 s
+  step 6800/10170: loss 0.03312, 2130 s
+  step 7000/10170: loss 0.03314, 2172 s
+  step 7200/10170: loss 0.03329, 2214 s
+  step 7400/10170: loss 0.03329, 2256 s
+  step 7600/10170: loss 0.03318, 2299 s
+  step 7800/10170: loss 0.03315, 2341 s
+  step 8000/10170: loss 0.03328, 2382 s
+  step 8200/10170: loss 0.03315, 2424 s
+  step 8400/10170: loss 0.03305, 2467 s
+  step 8600/10170: loss 0.03300, 2510 s
+  step 8800/10170: loss 0.03302, 2553 s
+  step 9000/10170: loss 0.03325, 2595 s
+  step 9200/10170: loss 0.03308, 2637 s
+  step 9400/10170: loss 0.03307, 2681 s
+  step 9600/10170: loss 0.03307, 2724 s
+  step 9800/10170: loss 0.03324, 2767 s
+  step 10000/10170: loss 0.03288, 2810 s
+  step 10170/10170: loss 0.03301, 2847 s
+  validation: 9762 windows (7 s)
+  test: 253 windows (1 s)
+  confirmation: 194 windows (0 s)
+  test_dense: 7633 windows (7 s)
+  confirmation_dense: 5804 windows (4 s)
+saved outputs/study/supplementary/server2/model_S_r2_C1_seed2.json

@@ -1,0 +1,227 @@
+{
+ "command": "python scripts/supplementary_train.py --model S_r2_C1_issued --device cpu --threads 4 --cpu_jobs 6 --gpu_jobs 1",
+ "git_commit": "f194c31c631bb2d736b8451bf97990e5d4e01970",
+ "git_dirty": false,
+ "inputs_md5": {
+  "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360",
+  "data/hill_of_towie/processed/study_hourly.parquet": "6e63748f84636dc8549877ac38a67cbd",
+  "data/kelmarsh/processed/study_hourly.parquet": "d86ad352f7ff32e160b5053a6ba3f720",
+  "data/penmanshiel/processed/study_hourly.parquet": "f791287a34454dcd640adc8ea8b464ec",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2017.json": "b602dfc98f0e26f0dfdfb0027da18b86",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2018.json": "502645c9317600ba9e28eb70e4196a42",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2019.json": "9132f188a574e4b369350b5c1d935911",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2020.json": "cbc1af64023c48cdba579d90ff94b5a1",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2021.json": "9c73660ee3259fa722405e3b2deede99",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2022.json": "17220d69a4f3ddb0cc894fc9ade423b9",
+  "data/open_meteo/raw/ifs_analysis_57.5058_-3.0684_2023.json": "6502cb93ddbb77012b07778b6786e25a",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2017.json": "bf3e872a76b9db13cb3ee8922f330abf",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2018.json": "abd0d66566a8dd1102ba25f259e6f2f2",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2019.json": "d3bef202b5847ad9d5e4503e6638c461",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2020.json": "0378dbd5138020db52c4aa379f3a2b86",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2021.json": "6f0027028a5ed82c7806d09f92ededb5",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2022.json": "1fffaf091c41f963c84b373a68476d14",
+  "data/open_meteo/raw/ifs_analysis_52.4015_-0.9431_2023.json": "4a88ad27a0ff93c2e634373bc9dfd947",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2017.json": "087d78093e2b6494d92b2a3f8da31171",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2018.json": "381c9e8dada048e8767357c24e21d7f8",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2019.json": "1069aa4e53194d4ccb0142a59cce75ea",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2020.json": "c4e4897d7a1666c3ae51355f3481decb",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2021.json": "1d628debae0e8799c3e207e6a1c89d53",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2022.json": "8fbc3291ca6a149d279ab0ac0918bc5d",
+  "data/open_meteo/raw/ifs_analysis_55.9048_-2.2836_2023.json": "9e9c9638906ecdcdbc5b4fe1cb81795a",
+  "data/turbine_specs.json": "9a91bed17ec7f453e2707f37a46f4c92"
+ },
+ "outputs_md5": {
+  "models/study/supplementary/server2/S_r2_C1_issued.pt": "dff655fe3f1200069c07492e22808f2f",
+  "data/study/processed/predictions/S_r2_C1_issued/confirmation.parquet": "2d8ea5be3b320ff6fe67ab6b6166b822",
+  "data/study/processed/predictions/S_r2_C1_issued/confirmation_dense.parquet": "54d827d391932245fce4315caa4bd35a"
+ },
+ "name": "S_r2_C1_issued",
+ "set": "server2",
+ "experiment": "F",
+ "design": "C",
+ "base_configuration": "C1",
+ "seed": 0,
+ "variant": "full",
+ "training": "issued",
+ "splits": [
+  "confirmation",
+  "confirmation_dense"
+ ],
+ "post_hoc": "docs/supplementary.md: trained after the 2024 and 2025 windows were scored once",
+ "training_windows": {
+  "set": "issued",
+  "what": "the 2024 dense windows of the three farms with their issued runs",
+  "n_windows": {
+   "hill_of_towie": 5397,
+   "kelmarsh": 1175,
+   "penmanshiel": 1061
+  },
+  "by_split": {
+   "test_dense": 7633
+  },
+  "first_origin": "2024-03-15 00:00:00+00:00",
+  "last_target_hour": "2024-12-31 23:00:00+00:00",
+  "s3_guard": {
+   "cutoff": "2025-01-01 00:00:00+00:00",
+   "rule": "the last target hour (origin + 167 h) of every training window lies before the cutoff",
+   "issued_windows_in_index": 7633,
+   "issued_windows_dropped": 0,
+   "last_target_hour": "2024-12-31 23:00:00+00:00"
+  }
+ },
+ "issued_runs_read": {
+  "files": 1159,
+  "md5_of_listing": "bece4c3c58b8cb46f028fb7a1617be46",
+  "listing": "'<path> <md5>' of each run file, sorted by path, joined by newlines"
+ },
+ "hyperparameters": {
+  "patch_hours": 6,
+  "dropout": 0.1,
+  "batch_windows": 64,
+  "epochs": 10,
+  "learning_rate": 0.001,
+  "warmup_steps": 200,
+  "weight_decay": 0.01,
+  "grad_clip_norm": 1.0,
+  "d_model": 32,
+  "n_heads": 4,
+  "encoder_layers": 2,
+  "decoder_layers": 2,
+  "ff_dim": 64
+ },
+ "history_inputs": [
+  "power",
+  "wind_speed",
+  "dir_sin",
+  "dir_cos",
+  "density",
+  "temperature",
+  "pressure",
+  "hour_sin",
+  "hour_cos"
+ ],
+ "query_inputs": [
+  "curve",
+  "wind_speed",
+  "dir_sin",
+  "dir_cos",
+  "shear",
+  "density",
+  "hour_sin",
+  "hour_cos",
+  "year_sin",
+  "year_cos"
+ ],
+ "scaler": {
+  "history": {
+   "mean": [
+    0.0,
+    6.5372519828243805,
+    0.0,
+    0.0,
+    1.2051986892802693,
+    282.6804882753728,
+    97769.97236096555,
+    0.0,
+    0.0
+   ],
+   "std": [
+    1.0,
+    3.4144974314780567,
+    1.0,
+    1.0,
+    0.019917358930213565,
+    4.946758370325464,
+    930.1987007976887,
+    1.0,
+    1.0
+   ]
+  },
+  "query": {
+   "mean": [
+    0.0,
+    6.5413657002728876,
+    0.0,
+    0.0,
+    0.23574112974520225,
+    1.2089950296109988,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "std": [
+    1.0,
+    3.087552021369335,
+    1.0,
+    1.0,
+    0.09933837552102263,
+    0.024740085211686268,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ },
+ "torch": "2.15.0+cu132",
+ "flush_denormal": true,
+ "fit": {
+  "train_windows": 7633,
+  "steps": 1200,
+  "parameters": 52275,
+  "seconds": 311,
+  "train_loss_by_epoch": [
+   0.0671016720123589,
+   0.05629146248102188,
+   0.052561350135753554,
+   0.05045205044249693,
+   0.04878358533605933,
+   0.04760660668835044,
+   0.04665693783511718,
+   0.04616626063361764,
+   0.045790081315984325,
+   0.045728289832671486
+  ],
+  "loss": "mean pinball loss of the residual / rated over the 19 levels, dropout on, averaged over the epoch's steps"
+ },
+ "threads": 4,
+ "device": "cpu",
+ "hardware": {
+  "system": "Linux",
+  "machine": "x86_64",
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "cpu_count": 32,
+  "python": "3.12.16",
+  "torch": "2.15.0+cu132"
+ },
+ "jobs_at_once": {
+  "cpu_jobs": 6,
+  "gpu_jobs": 1
+ },
+ "peak_memory_mb": {
+  "cpu_max_rss_mb": 2217
+ },
+ "model_files_md5": {
+  "models/study/supplementary/server2/S_r2_C1_issued.pt": "dff655fe3f1200069c07492e22808f2f"
+ },
+ "predictions": {
+  "confirmation": {
+   "file": "data/study/processed/predictions/S_r2_C1_issued/confirmation.parquet",
+   "md5": "2d8ea5be3b320ff6fe67ab6b6166b822",
+   "n_windows": 194,
+   "seconds": 1
+  },
+  "confirmation_dense": {
+   "file": "data/study/processed/predictions/S_r2_C1_issued/confirmation_dense.parquet",
+   "md5": "54d827d391932245fce4315caa4bd35a",
+   "n_windows": 5804,
+   "seconds": 6
+  }
+ },
+ "seconds": {
+  "training": 314,
+  "predictions": 7,
+  "total": 321
+ }
+}

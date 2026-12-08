@@ -1,0 +1,14 @@
+S_r2_B2_issued: training on 7633 windows
+Loading weights from local directory
+  tokenised 7633 windows (12 s)
+Loading weights from local directory
+  step 200/480: loss 3.722 (coarse 3.942, fine 3.501), 6 s
+  step 400/480: loss 3.360 (coarse 3.589, fine 3.131), 12 s
+  step 480/480: loss 3.301 (coarse 3.529, fine 3.072), 14 s
+Loading weights from local directory
+Loading weights from local directory
+  confirmation: 194 windows (9 s)
+Loading weights from local directory
+Loading weights from local directory
+  confirmation_dense: 5804 windows (266 s)
+saved outputs/study/supplementary/server2/model_S_r2_B2_issued.json

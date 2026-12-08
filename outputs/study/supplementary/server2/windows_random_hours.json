@@ -1,0 +1,159 @@
+{
+ "command": "python scripts/supplementary_train.py --random_hours_index --set server2 --threads 4",
+ "git_commit": "f194c31c631bb2d736b8451bf97990e5d4e01970",
+ "git_dirty": false,
+ "inputs_md5": {
+  "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360",
+  "data/hill_of_towie/processed/study_hourly.parquet": "6e63748f84636dc8549877ac38a67cbd",
+  "data/kelmarsh/processed/study_hourly.parquet": "d86ad352f7ff32e160b5053a6ba3f720",
+  "data/penmanshiel/processed/study_hourly.parquet": "f791287a34454dcd640adc8ea8b464ec"
+ },
+ "outputs_md5": {
+  "models/study/supplementary/server2/windows_random_hours.parquet": "ff40fb1a5be6bab95c44ced4cbe470aa"
+ },
+ "what": "2017-2022 training windows of the study's training turbines, one per turbine and day, each start hour drawn at random: round 2's experiment H (docs/supplementary.md, Round 2)",
+ "rule": "start hour uniform on 0..23 UTC, numpy default_rng(seed), one draw per window in farm, turbine and day order; kept if all 408 hours are in the turbine's hourly table; analysis weather",
+ "seed": 0,
+ "days": {
+  "first": "2017-01-11",
+  "last": "2022-12-24",
+  "n": 2174
+ },
+ "candidate_windows": 89134,
+ "complete_windows": 65048,
+ "md5": "ff40fb1a5be6bab95c44ced4cbe470aa",
+ "random_hours": {
+  "hill_of_towie": {
+   "windows": 34490,
+   "cramers_v_turbine_start_hour": 0.025413651954023533,
+   "start_hours_per_turbine": {
+    "min": 24,
+    "max": 24
+   }
+  },
+  "kelmarsh": {
+   "windows": 9578,
+   "cramers_v_turbine_start_hour": 0.05093222018649199,
+   "start_hours_per_turbine": {
+    "min": 24,
+    "max": 24
+   }
+  },
+  "penmanshiel": {
+   "windows": 20980,
+   "cramers_v_turbine_start_hour": 0.03487052817692747,
+   "start_hours_per_turbine": {
+    "min": 24,
+    "max": 24
+   }
+  }
+ },
+ "study_index": {
+  "hill_of_towie": {
+   "windows": 34509,
+   "cramers_v_turbine_start_hour": 1.0,
+   "start_hours_per_turbine": {
+    "min": 1,
+    "max": 1
+   }
+  },
+  "kelmarsh": {
+   "windows": 9590,
+   "cramers_v_turbine_start_hour": 1.0,
+   "start_hours_per_turbine": {
+    "min": 1,
+    "max": 1
+   }
+  },
+  "penmanshiel": {
+   "windows": 20937,
+   "cramers_v_turbine_start_hour": 1.0,
+   "start_hours_per_turbine": {
+    "min": 1,
+    "max": 1
+   }
+  }
+ },
+ "windows_per_start_hour": {
+  "hill_of_towie": [
+   1421,
+   1536,
+   1398,
+   1424,
+   1492,
+   1396,
+   1401,
+   1478,
+   1401,
+   1462,
+   1508,
+   1432,
+   1434,
+   1415,
+   1446,
+   1470,
+   1428,
+   1414,
+   1431,
+   1417,
+   1535,
+   1345,
+   1376,
+   1430
+  ],
+  "kelmarsh": [
+   380,
+   391,
+   379,
+   405,
+   385,
+   399,
+   390,
+   416,
+   409,
+   395,
+   417,
+   405,
+   392,
+   418,
+   370,
+   416,
+   418,
+   393,
+   394,
+   427,
+   403,
+   396,
+   399,
+   381
+  ],
+  "penmanshiel": [
+   896,
+   922,
+   894,
+   865,
+   843,
+   901,
+   846,
+   869,
+   871,
+   896,
+   863,
+   858,
+   871,
+   848,
+   910,
+   876,
+   893,
+   841,
+   880,
+   870,
+   896,
+   853,
+   809,
+   909
+  ]
+ },
+ "aeroup": "not set: no design reads the column",
+ "wall_time_seconds": 0
+}

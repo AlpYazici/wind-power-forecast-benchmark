@@ -1,0 +1,6 @@
+Loading weights from local directory
+Loading weights from local directory
+  validation: 9762 windows (222 s)
+  test: 253 windows (6 s)
+  confirmation: 194 windows (5 s)
+saved model_S_r2_T_B2_rmse.json

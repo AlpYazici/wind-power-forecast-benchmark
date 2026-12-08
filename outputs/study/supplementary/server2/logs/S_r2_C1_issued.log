@@ -1,0 +1,11 @@
+S_r2_C1_issued: training on 7633 windows
+  inputs of 7633 windows (3 s)
+  step 200/1200: loss 0.06282, 56 s
+  step 400/1200: loss 0.05292, 107 s
+  step 600/1200: loss 0.04937, 159 s
+  step 800/1200: loss 0.04735, 211 s
+  step 1000/1200: loss 0.04606, 261 s
+  step 1200/1200: loss 0.04576, 311 s
+  confirmation: 194 windows (1 s)
+  confirmation_dense: 5804 windows (6 s)
+saved outputs/study/supplementary/server2/model_S_r2_C1_issued.json

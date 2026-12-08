@@ -1,0 +1,3 @@
+S_r2_fixed_A2_no_turbine_seed1: S_srv_A2_no_turbine_seed1 on its splits ['validation']
+  validation: 9762 windows (256 s)
+saved outputs/study/supplementary/server2/model_S_r2_fixed_A2_no_turbine_seed1.json

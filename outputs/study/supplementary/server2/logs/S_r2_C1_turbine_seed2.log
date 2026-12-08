@@ -1,0 +1,59 @@
+S_r2_C1_turbine_seed2: training on 65048 windows
+  inputs of 65048 windows (17 s)
+  step 200/10170: loss 0.04332, 90 s
+  step 400/10170: loss 0.03702, 175 s
+  step 600/10170: loss 0.03602, 247 s
+  step 800/10170: loss 0.03495, 317 s
+  step 1000/10170: loss 0.03480, 387 s
+  step 1200/10170: loss 0.03434, 447 s
+  step 1400/10170: loss 0.03420, 507 s
+  step 1600/10170: loss 0.03437, 567 s
+  step 1800/10170: loss 0.03421, 627 s
+  step 2000/10170: loss 0.03371, 687 s
+  step 2200/10170: loss 0.03384, 744 s
+  step 2400/10170: loss 0.03350, 800 s
+  step 2600/10170: loss 0.03352, 858 s
+  step 2800/10170: loss 0.03330, 909 s
+  step 3000/10170: loss 0.03341, 967 s
+  step 3200/10170: loss 0.03309, 1022 s
+  step 3400/10170: loss 0.03305, 1075 s
+  step 3600/10170: loss 0.03301, 1128 s
+  step 3800/10170: loss 0.03270, 1178 s
+  step 4000/10170: loss 0.03278, 1226 s
+  step 4200/10170: loss 0.03274, 1277 s
+  step 4400/10170: loss 0.03239, 1328 s
+  step 4600/10170: loss 0.03261, 1374 s
+  step 4800/10170: loss 0.03260, 1420 s
+  step 5000/10170: loss 0.03254, 1463 s
+  step 5200/10170: loss 0.03215, 1506 s
+  step 5400/10170: loss 0.03249, 1549 s
+  step 5600/10170: loss 0.03218, 1592 s
+  step 5800/10170: loss 0.03202, 1635 s
+  step 6000/10170: loss 0.03200, 1677 s
+  step 6200/10170: loss 0.03215, 1719 s
+  step 6400/10170: loss 0.03215, 1762 s
+  step 6600/10170: loss 0.03219, 1805 s
+  step 6800/10170: loss 0.03169, 1847 s
+  step 7000/10170: loss 0.03169, 1890 s
+  step 7200/10170: loss 0.03184, 1933 s
+  step 7400/10170: loss 0.03182, 1975 s
+  step 7600/10170: loss 0.03166, 2018 s
+  step 7800/10170: loss 0.03172, 2061 s
+  step 8000/10170: loss 0.03181, 2104 s
+  step 8200/10170: loss 0.03172, 2146 s
+  step 8400/10170: loss 0.03160, 2189 s
+  step 8600/10170: loss 0.03162, 2232 s
+  step 8800/10170: loss 0.03159, 2275 s
+  step 9000/10170: loss 0.03174, 2317 s
+  step 9200/10170: loss 0.03163, 2355 s
+  step 9400/10170: loss 0.03161, 2394 s
+  step 9600/10170: loss 0.03166, 2433 s
+  step 9800/10170: loss 0.03175, 2471 s
+  step 10000/10170: loss 0.03143, 2509 s
+  step 10170/10170: loss 0.03155, 2541 s
+  validation: 9762 windows (6 s)
+  test: 253 windows (0 s)
+  confirmation: 194 windows (0 s)
+  test_dense: 7633 windows (6 s)
+  confirmation_dense: 5804 windows (4 s)
+saved outputs/study/supplementary/server2/model_S_r2_C1_turbine_seed2.json

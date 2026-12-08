@@ -1,0 +1,3 @@
+S_r2_fixed_A2_seed2: S_srv_A2_seed2 on its splits ['validation']
+  validation: 9762 windows (172 s)
+saved outputs/study/supplementary/server2/model_S_r2_fixed_A2_seed2.json

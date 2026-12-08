@@ -1,0 +1,58 @@
+H_validation: 47 s
+H_test: 9 s
+H_confirmation: 5 s
+H_test_dense: 36 s
+H_confirmation_dense: 26 s
+F_confirmation: 1 s
+F_confirmation_dense: 9 s
+T_pub_validation: 6 s
+T_pub_test: 1 s
+T_pub_confirmation: 0 s
+T_B2_validation: 7 s
+T_B2_test: 1 s
+T_B2_confirmation: 1 s
+  shortcut: frozen A
+  shortcut: frozen B
+  shortcut: frozen C
+  shortcut: fixed A seed0
+  shortcut: fixed A_nt seed0
+  shortcut: fixed B seed0
+  shortcut: fixed C seed0
+  shortcut: random A seed0
+  shortcut: random A_nt seed0
+  shortcut: random B seed0
+  shortcut: random C seed0
+  shortcut: random C_t seed0
+  shortcut: fixed A seed1
+  shortcut: fixed A_nt seed1
+  shortcut: fixed B seed1
+  shortcut: fixed C seed1
+  shortcut: random A seed1
+  shortcut: random A_nt seed1
+  shortcut: random B seed1
+  shortcut: random C seed1
+  shortcut: random C_t seed1
+  shortcut: fixed A seed2
+  shortcut: fixed A_nt seed2
+  shortcut: fixed B seed2
+  shortcut: fixed C seed2
+  shortcut: random A seed2
+  shortcut: random A_nt seed2
+  shortcut: random B seed2
+  shortcut: random C seed2
+  shortcut: random C_t seed2
+shortcut: 27 s
+saved scores_H_validation.json
+saved scores_H_test.json
+saved scores_H_confirmation.json
+saved scores_H_test_dense.json
+saved scores_H_confirmation_dense.json
+saved scores_F_confirmation.json
+saved scores_F_confirmation_dense.json
+saved scores_T_pub_validation.json
+saved scores_T_pub_test.json
+saved scores_T_pub_confirmation.json
+saved scores_T_B2_validation.json
+saved scores_T_B2_test.json
+saved scores_T_B2_confirmation.json
+saved shortcut.json

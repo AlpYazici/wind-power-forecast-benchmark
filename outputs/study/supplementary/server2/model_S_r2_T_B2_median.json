@@ -1,0 +1,113 @@
+{
+ "command": "python scripts/supplementary_r2_sample.py --run S_r2_T_B2_t1 --device cuda --threads 4 --cpu_jobs 6 --gpu_jobs 1",
+ "git_commit": "f194c31c631bb2d736b8451bf97990e5d4e01970",
+ "git_dirty": false,
+ "inputs_md5": {
+  "data/study/processed/windows.parquet": "4778d0644cf55a2ee5fed9cc005cd360",
+  "models/windfm/config.json": "81e6f92b3bad77fc54c6f7e1603f4a7d",
+  "models/windfm/model.safetensors": "4b879ef1acb6fe4fc919558edada507b",
+  "models/windfm-tokenizer/config.json": "06f3135cc3822e10e6edd49b42bc3132",
+  "models/windfm-tokenizer/model.safetensors": "cf55bc8cff392fca553f45c2ae6591a5",
+  "models/study/B/B2.pt": "84cef614b8e5a3a74f3cd0943b74a96a"
+ },
+ "outputs_md5": {
+  "data/study/processed/predictions/S_r2_T_B2_median/validation.parquet": "37b9f5eb593165e57264aab422a014bd",
+  "data/study/processed/predictions/S_r2_T_B2_median/test.parquet": "dfa7dd5285b11ef1213a1ddf4ffe0e12",
+  "data/study/processed/predictions/S_r2_T_B2_median/confirmation.parquet": "abf07f85e6c603ddc0698856925ebae0"
+ },
+ "name": "S_r2_T_B2_median",
+ "set": "server2",
+ "job": "S_r2_T_B2_t1",
+ "experiment": "T",
+ "design": "B",
+ "model": "B2",
+ "what": "the frozen B2 (models/study/B/B2.pt), clipped to [0, rated]",
+ "post_hoc": "docs/supplementary.md, Round 2: sampled after the 2024 and 2025 windows were scored once",
+ "sampling": {
+  "setting": "t1",
+  "reason": "the study's setting, sampled again; median and mean of the same samples",
+  "n_samples": 50,
+  "temperature": 1.0,
+  "top_p": 1.0,
+  "top_k": 0,
+  "seed": 0,
+  "windows_per_batch": 32,
+  "sampler": "cached",
+  "point": "the 19 quantiles of the samples",
+  "clipped_to_0_rated": true
+ },
+ "validation_windows": "all scored",
+ "runs": {
+  "validation": {
+   "n_windows": 9762,
+   "seconds": 445,
+   "samples_below_0": 0.12150033902108272,
+   "samples_above_rated": 0.014702783387479147
+  },
+  "test": {
+   "n_windows": 253,
+   "seconds": 12,
+   "samples_below_0": 0.12594908714473932,
+   "samples_above_rated": 0.018997270845096934
+  },
+  "confirmation": {
+   "n_windows": 194,
+   "seconds": 9,
+   "samples_below_0": 0.12428816887579774,
+   "samples_above_rated": 0.01762395679921453
+  }
+ },
+ "threads": 4,
+ "device": "cuda",
+ "hardware": {
+  "system": "Linux",
+  "machine": "x86_64",
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "cpu_count": 32,
+  "python": "3.12.16",
+  "torch": "2.15.0+cu132",
+  "cuda": "13.2",
+  "cudnn": 92600,
+  "gpu": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+  "matmul_allow_tf32": false,
+  "cudnn_allow_tf32": true
+ },
+ "jobs_at_once": {
+  "cpu_jobs": 6,
+  "gpu_jobs": 1
+ },
+ "peak_memory_mb": {
+  "cpu_max_rss_mb": 4907,
+  "gpu_max_allocated_mb": 7894
+ },
+ "model_files_md5": {
+  "models/windfm/config.json": "81e6f92b3bad77fc54c6f7e1603f4a7d",
+  "models/windfm/model.safetensors": "4b879ef1acb6fe4fc919558edada507b",
+  "models/windfm-tokenizer/config.json": "06f3135cc3822e10e6edd49b42bc3132",
+  "models/windfm-tokenizer/model.safetensors": "cf55bc8cff392fca553f45c2ae6591a5",
+  "models/study/B/B2.pt": "84cef614b8e5a3a74f3cd0943b74a96a"
+ },
+ "predictions": {
+  "validation": {
+   "file": "data/study/processed/predictions/S_r2_T_B2_median/validation.parquet",
+   "md5": "37b9f5eb593165e57264aab422a014bd",
+   "n_windows": 9762,
+   "seconds": 445
+  },
+  "test": {
+   "file": "data/study/processed/predictions/S_r2_T_B2_median/test.parquet",
+   "md5": "dfa7dd5285b11ef1213a1ddf4ffe0e12",
+   "n_windows": 253,
+   "seconds": 12
+  },
+  "confirmation": {
+   "file": "data/study/processed/predictions/S_r2_T_B2_median/confirmation.parquet",
+   "md5": "abf07f85e6c603ddc0698856925ebae0",
+   "n_windows": 194,
+   "seconds": 9
+  }
+ },
+ "seconds": {
+  "total": 484
+ }
+}

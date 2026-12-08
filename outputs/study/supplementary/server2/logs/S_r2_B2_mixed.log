@@ -1,0 +1,34 @@
+S_r2_B2_mixed: training on 72681 windows
+Loading weights from local directory
+  tokenised 72681 windows (39 s)
+Loading weights from local directory
+  step 200/4544: loss 3.770 (coarse 4.004, fine 3.536), 6 s
+  step 400/4544: loss 3.547 (coarse 3.787, fine 3.307), 12 s
+  step 600/4544: loss 3.479 (coarse 3.724, fine 3.235), 18 s
+  step 800/4544: loss 3.427 (coarse 3.670, fine 3.185), 24 s
+  step 1000/4544: loss 3.389 (coarse 3.631, fine 3.146), 30 s
+  step 1200/4544: loss 3.356 (coarse 3.596, fine 3.117), 36 s
+  step 1400/4544: loss 3.330 (coarse 3.570, fine 3.090), 42 s
+  step 1600/4544: loss 3.309 (coarse 3.547, fine 3.071), 48 s
+  step 1800/4544: loss 3.296 (coarse 3.534, fine 3.058), 54 s
+  step 2000/4544: loss 3.271 (coarse 3.509, fine 3.032), 60 s
+  step 2200/4544: loss 3.256 (coarse 3.494, fine 3.018), 66 s
+  step 2400/4544: loss 3.242 (coarse 3.480, fine 3.004), 72 s
+  step 2600/4544: loss 3.230 (coarse 3.467, fine 2.994), 78 s
+  step 2800/4544: loss 3.220 (coarse 3.457, fine 2.983), 84 s
+  step 3000/4544: loss 3.213 (coarse 3.449, fine 2.976), 90 s
+  step 3200/4544: loss 3.206 (coarse 3.442, fine 2.970), 96 s
+  step 3400/4544: loss 3.198 (coarse 3.434, fine 2.962), 102 s
+  step 3600/4544: loss 3.193 (coarse 3.428, fine 2.958), 108 s
+  step 3800/4544: loss 3.185 (coarse 3.419, fine 2.950), 114 s
+  step 4000/4544: loss 3.191 (coarse 3.426, fine 2.955), 120 s
+  step 4200/4544: loss 3.188 (coarse 3.425, fine 2.952), 126 s
+  step 4400/4544: loss 3.185 (coarse 3.422, fine 2.948), 132 s
+  step 4544/4544: loss 3.186 (coarse 3.423, fine 2.950), 136 s
+Loading weights from local directory
+Loading weights from local directory
+  confirmation: 194 windows (10 s)
+Loading weights from local directory
+Loading weights from local directory
+  confirmation_dense: 5804 windows (267 s)
+saved outputs/study/supplementary/server2/model_S_r2_B2_mixed.json

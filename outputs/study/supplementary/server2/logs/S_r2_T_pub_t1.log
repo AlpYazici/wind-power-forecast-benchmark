@@ -1,0 +1,7 @@
+Loading weights from local directory
+Loading weights from local directory
+  validation: 9762 windows (459 s)
+  test: 253 windows (12 s)
+  confirmation: 194 windows (9 s)
+saved model_S_r2_T_pub_median.json
+saved model_S_r2_T_pub_mean.json

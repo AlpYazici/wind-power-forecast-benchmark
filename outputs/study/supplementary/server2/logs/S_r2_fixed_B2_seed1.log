@@ -1,0 +1,11 @@
+S_r2_fixed_B2_seed1: S_srv_B2_seed1 on its splits ['validation', 'test_dense', 'confirmation_dense']
+Loading weights from local directory
+Loading weights from local directory
+  validation: 9762 windows (455 s)
+Loading weights from local directory
+Loading weights from local directory
+  test_dense: 7633 windows (353 s)
+Loading weights from local directory
+Loading weights from local directory
+  confirmation_dense: 5804 windows (267 s)
+saved outputs/study/supplementary/server2/model_S_r2_fixed_B2_seed1.json

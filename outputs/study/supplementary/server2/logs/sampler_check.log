@@ -1,0 +1,6 @@
+Loading weights from local directory
+Loading weights from local directory
+t1 {'reproduced': 43, 'windows': 45, 'seconds_per_window': {'cached': 0.443, 'released': 1.582}}
+mae {'reproduced': 45, 'windows': 45, 'seconds_per_window': {'cached': 0.408, 'released': 0.729}}
+rmse {'reproduced': 44, 'windows': 45, 'seconds_per_window': {'cached': 0.424, 'released': 0.751}}
+saved sampler_check.json: published WindFM through the cached sampler
