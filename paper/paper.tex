@@ -870,7 +870,8 @@ of it is the step this study did not take.
 
 The code, the protocol with its changes, the frozen configurations, every result record and this paper's
 sources are in the git repository \url{https://github.com/AlpYazici/wind-power-forecast-benchmark}, with
-its full commit history. Each result record stores the command, the git commit and the checksum of every
+its full commit history. The code is under the MIT licence; this paper and the result records are under
+CC~BY~4.0. Each result record stores the command, the git commit and the checksum of every
 input and output. The Makefile has the study's steps as targets, from \texttt{make download} and
 \texttt{make weather} to \texttt{make score}, \texttt{make tables} and \texttt{make posthoc}; \texttt{make
 test} runs the test suite, which needs no network, model weights or downloaded data, and \texttt{make
@@ -926,17 +927,35 @@ Makefile passes \texttt{mps}); other devices run, but draw samples from another 
 \texttt{make score} refuses to run while any of the twelve score files exists, so scoring again means
 deleting them and, for a retrained model, committing a new frozen file.
 
+\section*{Acknowledgements}
+
+This work was done with the help of Claude Code, Anthropic's AI coding agent, running the Claude Opus 5.5
+model. Its use is described in the next section.
+
 \section*{Use of AI tools}
 
-% TODO(author): fill in the AI tool's name, model, version and developer.
-% TODO(author): fill in the list of what the author checked.
-The author chose the question, the data and the rules of the comparison. AI coding agents ([tool, model
-and version, developer]) wrote the protocol text, the software and the first draft of this manuscript
-under the author's direction and ran the analyses, between 4 and 8 December 2026, the dates of the
-repository's commits; the protocol was committed before any model was trained. The software was tested by
-an automated test suite and by a script that traces the numbers of the study's report to the result
-files. The author read and edited every section, checked [list of what the author checked] and takes full
-responsibility for the content. No AI tool is an author.
+The author chose the question, the data and the rules of the comparison. Claude Code (Anthropic), with the
+Claude Opus 5.5 model, was used between 4 and 8 December 2026, the dates of the repository's commits, under
+the author's direction, for:
+\begin{itemize}
+\item writing code, and helping the author write it;
+\item research: finding related work and data sources;
+\item collecting data: downloading the wind-farm records and the weather and preparing them;
+\item checking: running the analyses and checking their results against the stored files;
+\item tests: writing the automated test suite;
+\item writing: the protocol text, the first draft of this manuscript and the correction of its grammar.
+\end{itemize}
+The protocol was committed before any model was trained. The software was tested by the automated test
+suite and by a script that traces the numbers of the study's report to the result files. The author read
+and edited every section and takes full responsibility for the content. No AI tool is an author.
+
+\section*{Funding}
+
+This study received no funding.
+
+\section*{Competing interests}
+
+The author declares no competing interests.
 
 \renewcommand{\bibfont}{\small}
 \setlength{\bibsep}{2pt}

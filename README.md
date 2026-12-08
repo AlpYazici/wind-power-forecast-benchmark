@@ -915,9 +915,12 @@ Forecasting. arXiv:2509.06311.
 
 ## Licence
 
-- **This repository's own files**, the code, the documents, the paper and the
-  result files under `outputs/`, are under the MIT licence in
-  [LICENSE](LICENSE), except the files listed below.
+- **This repository's own files**: the code and the documents are under the
+  MIT licence in [LICENSE](LICENSE), and so are `paper/make_numbers.py` and
+  `paper/make_figures.py`; the paper (the rest of `paper/`) and the result
+  files under `outputs/` are under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The files listed
+  below keep their own terms.
 - **WindFM**: the model code is the `WindFM/` git submodule under its own MIT
   licence. The weights are not in this repository; the model cards of their
   Hugging Face repositories (`NeoQuasar/WindFM`, `NeoQuasar/WindFM-Tokenizer`)
