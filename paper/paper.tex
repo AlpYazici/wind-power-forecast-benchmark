@@ -74,12 +74,16 @@ a denser set of 2024 cases and at one farm in 2025. The small transformer's gap 
 2024 sets, each value lying outside the other's 95\% interval, and a check after scoring showed that part
 of it is an artefact of the test layout: in training each turbine had its own fixed start hour, the
 transformer learned to recognise the turbine from it, and the test used other hours. The result held for
-three retrained versions of each method and when gradient boosting was not told the turbine
-(\R{s.nt.t.mae24}); on the primary test cases the original fine-tuned WindFM scored better than each
-retrained one. By forecast day, the power-curve baseline had a slightly lower error than gradient boosting
-on days 5 to 7 in 2024, but not at the one farm tested in 2025; the fine-tuned WindFM and gradient boosting
-could not be told apart on those days. Uncertainty ranges were too narrow at long range, and the one
-correction rule tried made the forecasts worse.
+three retrained versions of each method, when gradient boosting was not told the turbine
+(\R{s.nt.t.mae24}), and when the small transformer was retrained with random start hours
+(\R{r2.t.C.mae}), also when told the turbine (\R{r2.t.Ct.mae}); on the primary test cases the original
+fine-tuned WindFM scored better than each retrained one, and the WindFM paper's sampling settings lowered
+neither WindFM's mean absolute error by more than \R{r2.T.maxgain}. By forecast day, the power-curve
+baseline had a slightly lower error than gradient boosting on days 5 to 7 in 2024, but not at the one
+farm tested in 2025; the fine-tuned WindFM and gradient boosting could not be told apart on those days.
+Uncertainty ranges were too narrow at long range, and the one correction rule tried made the forecasts
+worse; trained after scoring on issued forecasts, gradient boosting gave wider ranges and, at one farm, a
+lower error on day 7 but a higher one on days 1 to 4.
 \end{abstract}
 
 \section{Introduction}\label{sec:intro}
@@ -131,7 +135,9 @@ pretraining in general.
 Neither transformer met the protocol's rule for success (Section~\ref{sec:planned}). Checks added after
 scoring (\emph{post hoc}; Section~\ref{sec:posthoc}) found that the small transformer had recognised
 turbines by their start hour in training, which inflates its deficit on the test sets, and that the
-original fine-tuned WindFM scored better than each of its retrained versions. The paper adds four things:
+original fine-tuned WindFM scored better than each of its retrained versions. A second post hoc round
+(random start hours, the WindFM paper's sampling, training on issued forecasts) put neither transformer
+ahead of gradient boosting. The paper adds four things:
 (1) a test of the published WindFM on measured turbine data up to seven days ahead, against persistence
 and a real weather forecast, where the tests on measured data we found were day-ahead only; (2) a simple
 way to give WindFM a weather forecast, which cut its day-ahead error by \R{t.mae24.B-pub.avg:pct}
@@ -329,7 +335,8 @@ and top-p 1 (seed 0), with the median as point forecast, as in WindFM's example 
 The WindFM paper takes its point forecasts as the mean of 20 samples at temperature 0.6 and top-p 0.9
 for the MAE and at temperature 0.9 for the RMSE (100 samples at temperature 1 and top-p 1 only for
 probabilistic scores), tests up to 72 hourly steps (128 hours on 2-hourly data) with a history as long as
-the horizon, and has no persistence or weather-forecast baseline \citep{fan2025windfm}.
+the horizon, and has no persistence or weather-forecast baseline \citep{fan2025windfm}. Tried after scoring,
+its sampling settings lowered neither WindFM's MAE by more than \R{r2.T.maxgain} (Section~\ref{sec:round2}).
 
 \subsection{The three methods}\label{sec:designs}
 
@@ -463,7 +470,7 @@ fitted power curve. The fine-tuned WindFM's skill against it was \R{t.mae24.B-A.
 intervals lie below zero, and both transformers also lost on the MAE at 48, 72 and 168~h and on the
 probabilistic score at all four horizons (Table~\ref{tab:criterion} in Appendix~\ref{app:tables}): neither beat gradient boosting, and
 both lost to it, although for the small transformer the size of the loss is partly an artefact of the
-start hours (Section~\ref{sec:starthour}). By the rule for choosing one method, gradient boosting replaces
+start hours (Sections~\ref{sec:starthour} and~\ref{sec:round2}). By the rule for choosing one method, gradient boosting replaces
 the fitted power curve (24~h MAE skill \R{t.mae24.A-fit.avg@2}, 95\% interval \R{t.mae24.A-fit.avg:ci@2}).
 Figure~\ref{fig:week} shows one example week.
 
@@ -581,7 +588,7 @@ by the confirmation rule the 2024 choice held.
 
 On the 2023 validation windows, with analysed weather, the small transformer's skill against gradient
 boosting was only \R{v.mae24.C-A.avg@2}; most of the growth of its gap comes from the changed start hours,
-not from issued forecasts (Section~\ref{sec:starthour}). The fine-tuned WindFM's deficit was there before
+not from issued forecasts (Sections~\ref{sec:starthour} and~\ref{sec:round2}). The fine-tuned WindFM's deficit was there before
 any forecast error entered: on validation it lost to gradient boosting by \R{v.mae24.B-A.avg@2} and tied
 with the fitted curve that it reads as an input (\R{v.mae24.B-fit.avg@2}, \R{v.mae24.B-fit.avg:ci@2}). Over
 168~h every method that reads the weather lost far more between validation and test, gradient boosting
@@ -614,9 +621,9 @@ with a published curve, is a clean test.
 
 \section{Checks added after scoring}\label{sec:posthoc}
 
-None of these checks was in the plan of the scoring. Each reads stored forecasts, score files or the
-frozen models, writes its own record under \texttt{outputs/study/posthoc/}, and retrains nothing. They
-describe the planned results; they do not replace them.
+None of these checks was in the plan of the scoring. Most read stored records, write their own under
+\texttt{outputs/study/posthoc/} and retrain nothing; Sections~\ref{sec:seeds} and~\ref{sec:round2} retrain
+models, in two rounds planned before training. They describe the planned results; they do not replace them.
 
 \subsection{Did the small transformer recognise turbines by their start hour?}\label{sec:starthour}
 
@@ -657,9 +664,9 @@ sets is therefore partly an artefact of the test layout: when the start hour cha
 applies another turbine's correction, or none. The direction of the result does
 not rest on it: gradient boosting without the turbine, which shows no sign of using the hour, came before
 the small transformer in every seed on every test set (Section~\ref{sec:seeds}; the retrained small
-transformers' skills against it were \R{sh.Cnt.td} on the daily 2024 set). The small transformer was not
-retrained with start hours that do not identify the turbine, so its deficit without the shortcut is not
-known. The fine-tuned WindFM's sampler was not run again, but its stored forecasts show no sign of the
+transformers' skills against it were \R{sh.Cnt.td} on the daily 2024 set). Retrained with start hours
+that do not identify the turbine, the small transformer's gap shrank, by less than this estimate, and it
+still lost (Section~\ref{sec:round2}). The fine-tuned WindFM's stored forecasts show no sign of the
 shortcut.
 
 \subsection{Late forecast days, RMSE and whole farms}\label{sec:leadday}
@@ -714,7 +721,8 @@ each retrained gradient boosting, \R{s.pairs} pairings per transformer, and agai
 turbine; no pairing met the success criterion on any test set (Table~\ref{tab:seedpairs}). On the primary windows the
 retrained transformers did slightly worse against gradient boosting than the original ones (skills \R{s.t.BA} for the fine-tuned WindFM and \R{s.t.CA} for the small transformer, against
 \R{t.mae24.B-A.avg@2} and \R{t.mae24.C-A.avg@2} for the originals). In every seed, as originally, the small transformer came before
-the fine-tuned WindFM on the primary windows and after it in 2025, an order the start hours may explain. The original fine-tuned WindFM's day-ahead MAE
+the fine-tuned WindFM on the primary windows and after it in 2025, an order that random start hours reversed in
+2025 (Table~\ref{tab:r2seeds}). The original fine-tuned WindFM's day-ahead MAE
 on the primary windows, \R{s.hw.B.t.frozen}, was below that of each retrained one (\R{s.hw.B.t.seeds}),
 though not in 2025, so the planned result shows it at the favourable end of what its training gives.
 
@@ -726,8 +734,7 @@ the primary windows (Table~\ref{tab:seednt}) its day-ahead error was about \R{s.
 \R{s.nt.t.skill}); the 95\% interval lies below zero, but the stricter 97.5\% interval just touches zero
 (upper end \R{s.nt.t.ub}, depending on the seed). On the probabilistic score it lost up to 72~h and tied at
 168~h, and in 2025 it lost at every horizon. Without the identity gradient boosting thus lost \R{s.share}
-of its day-ahead lead over the two transformers; what the transformers would gain from being given it was
-not tested.
+of its day-ahead lead over the two transformers; what the identity would give the fine-tuned WindFM was not tested.
 
 \subsection{How much of the long-range loss is the weather forecast's own error?}\label{sec:longrange}
 
@@ -735,8 +742,8 @@ Most of it. The fitted power curve learns nothing, yet from validation to test i
 \R{ws.rise.fit.t.168} points, \R{ws.share.t.168} of gradient boosting's rise (\R{ws.rise.A.t.168} points);
 on the same primary windows the curve's 168-hour MAE was \R{ws.curve.t.analysis.168} fed with the analysis
 of the forecast hours and \R{ws.curve.t.issued.168} fed with the issued forecast. Training on past
-forecasts cannot remove this part; it could make the models less sure of themselves, and how much error
-that would save was not measured. The coarse time steps of the issued runs explain only a small part of the
+forecasts cannot remove this part; tried after scoring, it made the models less sure of themselves
+(Section~\ref{sec:round2}). The coarse time steps of the issued runs explain only a small part of the
 long-range results and not the narrow bands (Appendix~\ref{app:details}).
 
 \subsection{Other checks}\label{sec:otherchecks}
@@ -748,6 +755,28 @@ intervals against gradient boosting did not overlap in \R{is.ovl.no}. On the pub
 way of computing the fine token when it generates a forecast fits the data slightly worse than its way on
 whole sequences, by \R{fh.diff} nats of negative log-likelihood (95\% interval \R{fh.diff:ci}), \R{fh.rel}
 of the value (Appendix~\ref{app:windfm}); its cost in forecast error was not measured.
+
+\subsection{A second round: start hours, WindFM's sampling and issued forecasts}\label{sec:round2}
+
+\paragraph{Start hours.} In a second round, planned before its models were trained (commit
+\texttt{f71be44}; Appendix~\ref{app:round2}), each method was retrained with seeds 0 to 2 on windows with
+random start hours. The small transformer no longer followed the start hour's owner
+(Table~\ref{tab:r2shortcut}); its day-ahead MAE on the primary test set was \R{r2.t.C.mae}, and its gap
+to gradient boosting shrank by \R{r2.gapcut.t} points (\R{r2.gapcut.td} on the daily 2024 set), less than
+the estimate of Section~\ref{sec:starthour}. Also given the turbine, it reached \R{r2.t.Ct.mae}, still
+behind gradient boosting and tied with gradient boosting without the turbine (skills \R{r2.t.CtAnt}). No
+pairing met the success criterion against gradient boosting (Table~\ref{tab:r2pairs}).
+
+\paragraph{Sampling.} The WindFM paper's sampling settings (Section~\ref{sec:baselines}) lowered neither
+WindFM's MAE by more than \R{r2.T.maxgain}, the mean of the samples lowered their RMSE by
+\R{r2.T.rmse.mean}, and the fine-tuned WindFM lost to gradient boosting on the MAE in each
+(Table~\ref{tab:r2sampling}).
+
+\paragraph{Issued forecasts.} Trained on the issued forecasts of the \R{r2.F.n} daily windows of 2024,
+gradient boosting had at Hill of Towie in 2025 a higher MAE than when trained on the analysis on days 1
+to 4 and a lower one on days 5 to 7 (day 7: \R{r2.F.A.d7} against \R{r2.F.Aan.d7}), with \R{r2.F.A.le95}
+of day-7 hours at or below its 95\% quantile against \R{r2.F.Aan.le95}; it stayed ahead of both
+transformers trained alike (Table~\ref{tab:r2issued}).
 
 \section{Discussion}\label{sec:discussion}
 
@@ -761,8 +790,8 @@ the order the same (Section~\ref{sec:farmlevel}). These statements rest on three
 
 Fine-tuning with the forecast made WindFM far better than the published model, but not better than a
 transformer of \R{c.params.C1} parameters trained from scratch. The methods differ in inputs, target, loss,
-size and training length, and the post hoc checks bear on three differences only (seeds, the turbine's
-identity, the start-hour shortcut), so the study shows neither that pretraining does not help here nor that
+size and training length, and the post hoc checks bear on five differences only (seeds, the turbine's
+identity, start hours, WindFM's sampling, the training weather), so the study shows neither that pretraining does not help here nor that
 a transformer cannot match gradient boosting. In
 a study of 82 scored units in Great Britain a recurrent network was more accurate than XGBoost
 \citep{kean2026multisite}; with three farms, this study may favour a model that needs little data.
@@ -770,8 +799,10 @@ a study of 82 scored units in Great Britain a recurrent network was more accurat
 At long range the weather forecast's own error dominated: the fixed power curve lost most of what the
 trained models lost when issued forecasts replaced the analysis, the bands were too narrow, and the
 prescribed rule did not correct this. Training on issued forecasts, as MOS does
-\citep{glahn1972mos,marzban2006mos}, is the obvious next test; it cannot remove the forecast's own error but
-could make the ranges more honest. On the MAE, gradient boosting's advantage over the fitted curve lay in the first three forecast
+\citep{glahn1972mos,marzban2006mos}, cannot remove the forecast's own error; tried after scoring, it
+made the ranges more honest (Section~\ref{sec:round2}), and a planned test with more years of them is
+the obvious next step.
+On the MAE, gradient boosting's advantage over the fitted curve lay in the first three forecast
 days in 2024 and the first five at Hill of Towie in 2025. Not compared, and not covered: MOS or ensemble MOS fitted on
 issued forecasts \citep{glahn1972mos,gneiting2005emos}, ensemble weather forecasts, quantile regression on
 the fitted curve's output, foundation models that take covariates such as Chronos-2
@@ -796,18 +827,15 @@ method alike).
 each; the small transformer's smallest size scored as well as the next and better than the largest
 on validation (\R{sel.C1}, \R{sel.C2}, \R{sel.C3}); whether the larger ones were under-trained was not
 checked.
-\item \emph{Start hours.} The small transformer was not retrained without the start-hour shortcut or with the
-turbine given, so the artefact in its deficit is of unknown size.
-\item \emph{WindFM's settings.} Both WindFMs were sampled at temperature 1 and scored on the median of 50
-samples, not with the WindFM paper's point-forecast settings (the mean of 20 samples at temperature 0.6 and
-top-p 0.9), and over 168 hours, beyond that paper's longest test; their point errors may be higher than those
-settings would give, which was not measured.
+\item \emph{Start hours.} The planned small transformer carries the start-hour artefact; its size is known
+only from models retrained after scoring (Section~\ref{sec:round2}).
+\item \emph{WindFM's settings.} Both WindFMs were scored over 168 hours with 240 hours of history, beyond the
+WindFM paper's tests, and with its sampling settings only after scoring (Section~\ref{sec:round2}).
 \item \emph{Implementation.} All three methods were written and tuned within about one day by AI coding
 agents under the author's direction (see Use of AI tools).
 \item \emph{Scope of the checks.} All planned scores are for single turbines; farm totals and the retrained
-models were added after scoring and only describe. The plan of the post hoc models also named the small
-transformer with the turbine given and training on the issued forecasts of 2024; the author stopped these
-runs and did not resume them, and the record gives no further reason (Appendix~\ref{app:seeds}).
+models were added after scoring and only describe. Training on issued forecasts was tried only then, with
+one seed, on the 2024 test year, and tested at one farm (Section~\ref{sec:round2}).
 \item \emph{Biases, recalibration, forecast days.} The cause of the Hill of Towie bias is unknown, only one
 recalibration rule was tried, and the intervals by forecast day were added after scoring without correction
 for looking at seven days.
@@ -821,7 +849,8 @@ turbine power from a real weather forecast at three wind farms in Great Britain.
 ahead on a denser set of test cases and, at one farm, in a second year, but by a different amount each
 time, so the direction of the result is firmer than its size. Part of the small transformer's gap is an
 artefact: it had learned to recognise each turbine from its fixed start hour in training, and the test used
-other hours. Checks made after scoring point the same way: the result held for all three retrained versions
+other hours; retrained without that shortcut, it still did not beat gradient boosting. Checks made after
+scoring point the same way: the result held for all three retrained versions
 of each model, and when gradient boosting was not told which turbine it was forecasting; without that input
 it lost \R{s.share} of its day-ahead lead over the two transformers. One caution runs the other way: the
 original fine-tuned WindFM did better on the primary test than each of its three retrained versions, so the
@@ -829,8 +858,9 @@ planned comparison shows it at its best. On the mean absolute error, gradient bo
 power-curve baseline over every horizon, but mainly thanks to the first three days in 2024 (the first five
 at the one farm tested in 2025); on the root mean squared error, which the protocol also names, it lost to
 that baseline over 168 hours in 2024. All three models learned from the after-the-fact weather record, not
-from real forecasts, and their long-range forecasts were too confident. Training on real, issued forecasts
-is the step this study did not take.
+from real forecasts, and their long-range forecasts were too confident. Training on issued forecasts, tried
+only after scoring, made gradient boosting less confident; a planned test of it is the step this study did
+not take.
 
 \section*{Reproducibility and data availability}
 
@@ -863,6 +893,8 @@ not the machine. The \R{s.models} post hoc models were trained on a \R{s.mach} s
 cores and an \R{s.gpu} GPU (the fine-tuned WindFM on the GPU, the others on the CPU with \R{s.threads}
 threads each; torch \R{s.torch}), as their records state; \texttt{scripts/supplementary\_server.py}
 (\texttt{make supplementary}) trains, compares, scores and tabulates them (\texttt{docs/supplementary.md}).
+The second round's \R{r2.trained} models and \R{r2.sampled} sampling runs were made on the same server by
+\texttt{make supplementary2}, with records under \texttt{outputs/study/supplementary/server2/}.
 
 The SCADA data are the Zenodo records of Hill of Towie (version 2.1.0), Kelmarsh and Penmanshiel, under
 CC~BY~4.0 \citep{clerc2026hilloftowie,plumley2025kelmarsh,plumley2025penmanshiel}; the weather is
@@ -894,7 +926,7 @@ deleting them and, for a retrained model, committing a new frozen file.
 % TODO(author): fill in the list of what the author checked.
 The author chose the question, the data and the rules of the comparison. AI coding agents ([tool, model
 and version, developer]) wrote the protocol text, the software and the first draft of this manuscript
-under the author's direction and ran the analyses, between 4 and 7 December 2026, the dates of the
+under the author's direction and ran the analyses, between 4 and 8 December 2026, the dates of the
 repository's commits; the protocol was committed before any model was trained. The software was tested by
 an automated test suite and by a script that traces the numbers of the study's report to the result
 files. The author read and edited every section, checked [list of what the author checked] and takes full
@@ -1011,6 +1043,8 @@ described above.
 opening sentence.
 \item \emph{7 December 2026, after scoring}. This paper quotes the primary question word for word and states
 that the methods as built did not receive the same information.
+\item \emph{8 December 2026, after scoring}. The second round of models trained after scoring
+(Section~\ref{sec:round2}) is recorded as outside the protocol.
 \end{enumerate}
 
 \section{Data and protocol details}\label{app:details}
@@ -1263,9 +1297,10 @@ after the one scoring and before any of them was trained; it is kept, with dated
 seed variation; equal inputs, by gradient boosting without the turbine input and by the small transformer
 with a learned turbine embedding; and gradient boosting and the small transformer trained with the issued
 forecasts of 2024 and tested at Hill of Towie in 2025. The small transformer with a turbine embedding and
-the training on issued forecasts were not run: the author stopped these runs during training, before any
-saved a model, reduced the scope, and did not resume them when the remaining models were trained on a
-server; the record gives no further reason. Seed $k$ sets everything the protocol puts under the seed: for
+the training on issued forecasts were not run in this round: the author stopped these runs during
+training, before any saved a model, reduced the scope, and did not resume them when the remaining models
+were trained on a server; the record gives no further reason. Both were run in the second round
+(Appendix~\ref{app:round2}). Seed $k$ sets everything the protocol puts under the seed: for
 gradient boosting the draw of the training rows and the boosting's random state; for the fine-tuned WindFM
 torch's seed during fine-tuning, the order of the training windows and the sampling seed; for the small
 transformer torch's seed (initialisation and dropout) and the order of the training windows.
@@ -1344,6 +1379,139 @@ windows.}\label{tab:seeddense}
 
 Tables~\ref{tab:seederrors} and~\ref{tab:seeddense} give the errors behind the statements of
 Section~\ref{sec:seeds} at every horizon.
+
+\section{The second round of models retrained after scoring: details}\label{app:round2}
+
+\paragraph{Plan and run.} The plan was committed on 7 December 2026 at \texttt{f71be44}, after the first
+round's results had been read and before any of the round's code was written or any of its models
+trained; it is kept in \texttt{docs/supplementary.md} (section ``Round 2''), with the code, the commands
+and every table. One run of \texttt{make supplementary2} on the first round's server, at commit
+\texttt{\R{r2.commit}} with no tracked file changed, trained \R{r2.trained} models, made \R{r2.predicted}
+prediction runs with the first round's models on windows they had not predicted (the validation windows,
+and the daily windows for the fine-tuned WindFM), checked the sampler and made \R{r2.sampled} sampling
+runs; one run of the scorer then scored everything. As in the first round, the scorer checked every model
+and prediction file against its record's checksum, and the records were committed with the score files.
+The success criterion is applied as a description; it decides nothing here.
+
+\paragraph{Start hours.} The random-hour index has one window per training turbine and day from 11
+January 2017 to 24 December 2022, its start hour drawn uniformly from 00 to 23~UTC (numpy seed 0), kept
+when all its hours are in the hourly table: \R{r2.windows} windows, against \R{r2.windows.study} in the
+study's index. Every turbine has windows at all 24 hours, and the association of turbine and start hour
+(Cram\'er's V) is at most \R{r2.cramer} at each farm, against 1 in the study's index. Gradient boosting
+with and without the turbine, the fine-tuned WindFM and the small transformer were trained on it with
+seeds 0 to 2, otherwise as in the first round, and so was the small transformer with a learned turbine
+vector (32 numbers per training turbine, starting at zero, added to every history patch and forecast
+query). The first round's models of the same seeds, trained on the fixed hours, are the reference
+(Table~\ref{tab:r2seeds}). With random hours, the small transformer's corrections at Hill of Towie
+followed the turbine's own validation corrections (correlation \R{r2.sh.C.own} on the primary and
+second-year test sets), not those of the start hour's owner (\R{r2.sh.C.owner}, against
+\R{r2.sh.Cfix.owner} with fixed hours); its day-ahead MAE on the primary test set was \R{r2.t.C.mae},
+against \R{r2.t.Cfix.mae} with fixed hours, and its 24~h MAE skill against gradient boosting rose from
+\R{r2.t.CA.fixed} to \R{r2.t.CA} over the \R{r2.pairs} pairings of seeds (with the turbine vector
+\R{r2.t.CtA}); its gap grew from validation to the primary test set by \R{r2.grow.random} points instead
+of \R{r2.grow.fixed}, so that most of the growth went with the shortcut; and it came before the
+fine-tuned WindFM in every seed on every test set. Random hours changed the day-ahead MAE of gradient
+boosting, with or without the turbine, and of the fine-tuned WindFM by at most \R{r2.same.AB}. No pairing
+met the criterion against gradient boosting without the turbine on a test set either. By the plan's
+readings, the random index breaks the tie; the fixed-hour small transformer uses the start hour to tell
+turbines apart and the random-hour one does not (Table~\ref{tab:r2shortcut}); the random-hour small
+transformer beat the fixed-hour one of the same seed on the 24~h MAE (97.5\% interval) in \R{r2.Cgain} of
+\R{r2.Cgain.n} cases of seed and test set and tied in the others; and its deficit to gradient boosting
+remains (Table~\ref{tab:r2pairs}). On the validation windows, with the analysed weather and the training
+hours kept at two farms, the small transformer met the criterion against gradient boosting without the
+turbine in some pairings, with fixed hours as well as random ones.
+
+\paragraph{Sampling settings.} Published WindFM as released and the frozen fine-tuned WindFM were sampled
+with torch seed 0, 32 windows per batch, and the study's 240~h of history and 168~h of forecast, so that
+only the sampling changed. The WindFM paper states neither top-p nor the number of samples for the RMSE;
+0.9 and 20 were assumed, as for the MAE. The cached sampler, extended by the released code's temperature
+and top-p, was first checked against the released sampler on \R{r2.smp.windows} primary windows, one per
+batch: it reproduced \R{r2.smp.t1}, \R{r2.smp.mae} and \R{r2.smp.rmse} of them in the three sampled
+settings, where the plan's rule asked for \R{r2.smp.gate}, so published WindFM was sampled with it on
+every window. No setting lowered either model's MAE by more than \R{r2.T.maxgain} against the study's at
+any horizon on the validation, primary or second-year windows; on validation, where the plan judges a
+setting, the WindFM paper's MAE setting tied for published WindFM and raised the fine-tuned WindFM's MAE
+by up to \R{r2.T.B.maeloss}. The mean of the samples lowers the RMSE, as expected for a squared error.
+Published WindFM's day-ahead MAE on the primary test set was \R{r2.T.pub.t} in every setting, about twice
+gradient boosting's, and the fine-tuned WindFM lost to gradient boosting on the MAE in every setting, at
+every horizon and on every set of windows. By the plan's reading on the validation windows, the study's
+setting understated published WindFM's RMSE accuracy (the paper's RMSE setting against it:
+\R{r2.T.pub.rmse} at the four horizons, each a win), the fine-tuned WindFM's at 24~h only
+(\R{r2.T.B.rmse24}), and neither model's MAE accuracy (Table~\ref{tab:r2sampling}).
+
+\paragraph{Issued forecasts.} Gradient boosting, the small transformer and the fine-tuned WindFM, each in
+its chosen setting with seed 0, were trained on the \R{r2.F.n} daily windows of 2024 at the three farms
+with their issued runs (\emph{issued}), and on these together with the random-hour windows
+(\emph{mixed}), with measured power as the target and the fitted power curve of 2017--2022. A guard
+admits no training window with an hour in 2025; it dropped none. The daily 2025 set at Hill of Towie,
+whose windows start at 00~UTC like the 2024 training windows, is the plan's main test; the second-year
+set starts at seven hours of the day and so adds a start-hour mismatch; the numbers of
+Section~\ref{sec:round2} are those of the daily set. On it, gradient boosting trained on issued forecasts
+had a day-ahead MAE of \R{r2.F.A.d1} against \R{r2.F.Aan.d1} when trained on the analysis, a median too
+low on every day (mean error \R{r2.F.A.me} points); over 168~h its MAE tied with that of the model
+trained on the analysis (\R{r2.F.A.168}; 95\% interval \R{r2.F.A.168:ci}) and its probabilistic score was
+lower. The small transformer moved the same way on days 1 and 7, and the fine-tuned WindFM trained on
+issued forecasts alone was far worse (day-ahead MAE \R{r2.F.B.mae24} against \R{r2.F.Ban.mae24}). Mixed
+training lowered gradient boosting's MAE slightly at every horizon (skills \R{r2.F.Amix}). By the plan's
+reading on the daily set, training on issued forecasts helped at long lead times only in gradient
+boosting's mixed model (168~h MAE skill \R{r2.F.Amix.168} against the model trained on the analysis, its
+95\% interval above zero), and every model trained on issued forecasts, alone or mixed, had a share of
+day-7 hours at or below its 95\% quantile nearer 95\% (Table~\ref{tab:r2issued}). The training uses the
+2024 test year, and Hill of Towie in 2025 had been scored, and its results read, before this round was
+planned.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Post hoc, second round: farm-averaged day-ahead MAE, \% of rated power, of each method's seeds 0,
+1 and 2 (lowest--highest), trained with the study's fixed start hours (the first round's models) and with
+random start hours; windows in brackets. A: gradient boosting, B: fine-tuned WindFM, C: small
+transformer.}\label{tab:r2seeds}
+\resizebox{\linewidth}{!}{\input{generated/tab_r2_seeds.tex}}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Post hoc, second round: the success criterion for every pairing of a seed of the fine-tuned WindFM
+(B), the small transformer (C) or the small transformer with a turbine vector with a seed of gradient
+boosting (A), or of gradient boosting without turbine, trained with the same start hours. Skills: the range
+of the nine pairings' 24~h MAE skills; upper end: the highest upper end of their 97.5\% intervals; meeting:
+how many met all three conditions of the criterion.}\label{tab:r2pairs}
+\resizebox{\linewidth}{!}{\input{generated/tab_r2_pairs.tex}}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Post hoc, second round: the start-hour shortcut at Hill of Towie. A correction is a model's median
+minus the fitted power curve's forecast, hours 1--24, averaged over a turbine's windows. Own and owner's:
+correlation over the 21 turbines of the test correction with the turbine's own validation correction and
+with that of the turbine that had the test start hour in training. Spread: largest minus smallest
+correction on the daily sets, points. Seeds 0--2 as a range; A: gradient boosting, B: fine-tuned WindFM,
+C: small transformer.}\label{tab:r2shortcut}
+\resizebox{\linewidth}{!}{\input{generated/tab_r2_shortcut.tex}}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Post hoc, second round: published WindFM and the fine-tuned WindFM in each sampling setting, farm
+average (Hill of Towie only in 2025), MAE / RMSE in \% of rated power, over hours 1--24 and 1--168. ``As
+scored by the study'': the stored forecasts, the median of 50 samples at temperature 1. The mean of 20 at
+temperature 0.6 is the WindFM paper's setting for the MAE, at temperature 0.9 for the RMSE (top-p 0.9 in
+both). Skills against the median of 50 sampled again, with verdicts by 95\% intervals; 48 and 72~h are in
+\texttt{docs/supplementary.md}.}\label{tab:r2sampling}
+\resizebox{\linewidth}{!}{\input{generated/tab_r2_sampling.tex}}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Post hoc, second round: training on issued forecasts, Hill of Towie 2025, MAE and probabilistic
+score, \% of rated power, over hours 1 to $h$ and by forecast day. Trained on the analysis: the random-hour
+model of seed 0; issued: trained on the daily windows of 2024 with their issued runs; mixed: on both. Mean
+error: measured power minus the median, points; $\le q_{95}$: share of day-7 hours at or below the 95\%
+quantile, \% (95 if calibrated). Skill: 168~h MAE skill against the same method trained on the analysis,
+with its verdict (95\% interval). A: gradient boosting, B: fine-tuned WindFM, C: small
+transformer.}\label{tab:r2issued}
+\resizebox{\linewidth}{!}{\input{generated/tab_r2_issued.tex}}
+\end{table}
 
 \section{Further tables}\label{app:tables}
 

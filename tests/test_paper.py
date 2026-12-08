@@ -159,6 +159,68 @@ def test_a_start_hour_record_against_the_text_is_refused(monkeypatch):
         make_numbers.posthoc_checks()
 
 
+def test_the_second_round_keys_come_from_its_records():
+    keys = make_numbers.supplementary2()
+    assert keys["r2.commit"] == "f194c31" and keys["r2.trained"] == "21" and keys["r2.sampled"] == "6"
+    c = make_numbers.r2_errors("t", "random", "C")
+    assert keys["r2.t.C.mae"] == make_numbers.span(make_numbers.pct(min(c)), make_numbers.pct(max(c)))
+    cut = make_numbers.r2_gap("t", "fixed") - make_numbers.r2_gap("t", "random")
+    assert keys["r2.gapcut.t"] == f"{cut:.2f}"
+
+
+def _patched_r2_run(monkeypatch, kind, key, change):
+    """Make r2_run return, for (*kind*, *key*), a copy of the score file changed by *change*."""
+    real = make_numbers.r2_run
+
+    def patched(k, s):
+        record = real(k, s)
+        if (k, s) == (kind, key):
+            record = copy.deepcopy(record)
+            change(record)
+        return record
+
+    monkeypatch.setattr(make_numbers, "r2_run", patched)
+
+
+def test_a_second_round_pairing_that_met_the_criterion_contradicts_the_text(monkeypatch):
+    _patched_r2_run(monkeypatch, "H", "cd",
+                    lambda r: r["pairings"]["random_hours"]["C_t"]["A"].update(n_met=1))
+    with pytest.raises(ValueError, match="no pairing met"):
+        make_numbers.supplementary2()
+
+
+def test_a_random_hour_transformer_that_follows_the_hour_contradicts_the_text(monkeypatch):
+    real = make_numbers.r2_shortcut
+
+    def patched(group, hours):
+        models = real(group, hours)
+        if (group, hours) == ("C", "random"):
+            models = copy.deepcopy(models)
+            models[0]["correlations"]["test"]["owner_of_start_hour"] = 0.99
+        return models
+
+    monkeypatch.setattr(make_numbers, "r2_shortcut", patched)
+    with pytest.raises(ValueError, match="not the hour's owner"):
+        make_numbers.supplementary2()
+
+
+def test_issued_training_better_on_day_one_contradicts_the_text(monkeypatch):
+    def better(r):
+        r["by_lead_day"]["S_r2_A2_issued"]["hill_of_towie"]["1"]["mae"] = 0.0
+    _patched_r2_run(monkeypatch, "F", "cd", better)
+    with pytest.raises(ValueError, match="worse on days 1 to 4"):
+        make_numbers.supplementary2()
+
+
+def test_the_second_round_seed_table_gives_each_seed_range():
+    table = make_numbers.table_r2_seeds()
+    rows = [line.removesuffix(" \\\\").split(" & ") for line in table.splitlines() if line.startswith("C with turbine & ")]
+    assert len(rows) == 1  # random hours only
+    for cell, key in zip(rows[0][1:], make_numbers.R2_RUNS):
+        e = make_numbers.r2_errors(key, "random", "C_t")
+        assert cell == f"{min(e):.2f}--{max(e):.2f}"
+
+
 def test_the_example_week_has_168_hours_where_the_data_are_present():
     week = make_figures.week()
     if week is None:

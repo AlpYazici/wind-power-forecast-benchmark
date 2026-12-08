@@ -24,12 +24,15 @@ FARMS, <h> a horizon of HORIZONS, <d> a lead day 1-7:
                                       width), le5 ... le95 (share of measured hours at or
                                       below the quantile)
   n.<run>.<farm>, blocks.<run>.<farm> windows and 14-day blocks (<farm> all: the sum)
-and the keys of special(), posthoc(), posthoc_checks() and supplementary(). A skill key
+and the keys of special(), posthoc(), posthoc_checks(), supplementary() and
+supplementary2(). A skill key
 ending in @2 is written with two decimals instead of three (running text, where the
 intervals are wide). The post hoc keys read outputs/study/posthoc/; the supplementary keys and tab_seeds*.tex
 read the records and score files of the post hoc supplementary models trained on the
 server (outputs/study/supplementary/server/, docs/supplementary.md) and the laptop's
-seed 0 check (outputs/study/supplementary/seed0_check.json). tests/test_paper.py fails
+seed 0 check (outputs/study/supplementary/seed0_check.json); the supplementary2 keys and
+tab_r2_*.tex those of the second round (outputs/study/supplementary/server2/,
+docs/supplementary.md, Round 2). tests/test_paper.py fails
 if a generated file differs from what this script writes.
 
 Usage (from the repository root):
@@ -122,6 +125,73 @@ def seed_values(key: str, group: str, metric: str = "mae_24") -> dict:
 
 def seed_model(group: str, k: int) -> str:
     return SEED_MODELS[group].format(k)
+
+
+SUPPLEMENTARY2 = "supplementary/server2"
+R2_RUNS = {"v": "validation", **SUPP_RUNS}
+R2_GROUPS = {"A": "A", "A_nt": "A without turbine", "B": "B", "C": "C", "C_t": "C with turbine"}
+R2_SETTINGS = {"median": "median of 50, temperature 1", "mean": "mean of 50, temperature 1",
+               "mae": "mean of 20, temperature 0.6, top-p 0.9", "rmse": "mean of 20, temperature 0.9, top-p 0.9"}
+R2_F = {"seed0": "trained on the analysis", "issued": "trained on issued forecasts", "mixed": "mixed"}
+
+
+def r2_run(kind: str, key: str) -> dict:
+    """A score file of round 2: kind H, F, T_pub or T_B2; key a set of windows of R2_RUNS."""
+    return study(f"{SUPPLEMENTARY2}/scores_{kind}_{R2_RUNS[key]}.json")
+
+
+def r2_models(key: str, hours: str, group: str) -> list[str]:
+    """Experiment H: the names of a group's seeds 0-2 trained with random or fixed start hours."""
+    return r2_run("H", key)["plan"][f"{hours}_hours"][group]
+
+
+def r2_errors(key: str, hours: str, group: str, metric: str = "mae_24") -> list[float]:
+    """Experiment H: farm-averaged errors of a group's seeds 0-2, % of rated power."""
+    by_model = r2_run("H", key)["seeds"][f"{hours}_hours"][group][metric]["by_model"]
+    return [by_model[m] for m in r2_models(key, hours, group)]
+
+
+def r2_skill(kind: str, key: str, pair: str, metric: str = "mae", h: str = "24", farm: str = "farm_average") -> dict:
+    return r2_run(kind, key)["skill"][pair][metric][h][farm]
+
+
+def r2_same_seed(key: str, x: tuple[str, str], y: tuple[str, str]) -> list[dict]:
+    """Experiment H: the 24 h MAE skill of each seed of x = (hours, group) against the same seed of y."""
+    return [r2_skill("H", key, f"{a} vs {b}") for a, b in zip(r2_models(key, *x), r2_models(key, *y))]
+
+
+def r2_gap(key: str, hours: str) -> float:
+    """Experiment H: C's day-ahead MAE minus A's of the same seed, mean over seeds, points of rated power."""
+    c, a = r2_errors(key, hours, "C"), r2_errors(key, hours, "A")
+    return sum(x - y for x, y in zip(c, a)) / len(c)
+
+
+def r2_shortcut(group: str, hours: str) -> list[dict]:
+    """The records of shortcut.json for a group's seeds 0-2 (C_t: C with turbine)."""
+    models = study(f"{SUPPLEMENTARY2}/shortcut.json")["models"]
+    return [models[f"{hours} {group} seed{k}"] for k in SEEDS]
+
+
+def r2_t(model: str, setting: str) -> str:
+    """Experiment T: the name of a sampled point forecast (model pub or B2, setting of R2_SETTINGS)."""
+    return f"S_r2_T_{model}_{setting}"
+
+
+def r2_f(design: str, training: str) -> str:
+    """Experiment F: a model's name; training seed0 is H's random-hour model, trained on the analysis."""
+    return f"S_r2_{CHOSEN_SETTING[design]}_{training}"
+
+
+CHOSEN_SETTING = {"A": "A2", "B": "B2", "C": "C1"}
+
+
+def r2_f_day(key: str, name: str, d: str, kind: str = "mae") -> float:
+    """Experiment F, Hill of Towie 2025: a method's MAE, mean_error, band_5_95 or le95 (share of hours at
+    or below its 95% quantile, %) on lead day d."""
+    r = r2_run("F", key)
+    if kind == "le95":
+        return 100 * r["calibration"][name]["hill_of_towie"][d][LEVELS["le95"]]
+    return r["by_lead_day"][name]["hill_of_towie"][d][kind]
 
 
 # --- Formats ---------------------------------------------------------------
@@ -726,6 +796,193 @@ def supplementary() -> dict[str, str]:
     return out
 
 
+TEST_RUNS = ("t", "c", "td", "cd")
+
+
+def supplementary2() -> dict[str, str]:
+    """Keys of the second round of post hoc models (docs/supplementary.md, Round 2): H, every method retrained
+    with random start hours; T, both WindFMs sampled with the WindFM paper's settings; F, training on issued
+    forecasts. Labelled post hoc in the text."""
+    out = {}
+    folder = ROOT / "outputs/study" / SUPPLEMENTARY2
+    models = [study(f"{SUPPLEMENTARY2}/{p.name}") for p in sorted(folder.glob("model_*.json"))]
+    scores = [study(f"{SUPPLEMENTARY2}/{p.name}") for p in sorted(folder.glob("scores_*.json"))]
+    if any(r["git_dirty"] for r in models + scores):
+        raise ValueError("the text says round 2 ran with no tracked file changed")
+    out.update({"r2.commit": one(r["git_commit"][:7] for r in models + scores),
+                "r2.trained": count(sum("fit" in m for m in models)),
+                "r2.predicted": count(sum(m["experiment"].startswith("H, fixed") for m in models)),
+                "r2.sampled": count(sum(m["experiment"] == "T" and not m["name"].endswith("_mean") for m in models))})
+
+    # H: the random-hour index
+    idx = study(f"{SUPPLEMENTARY2}/windows_random_hours.json")
+    if any(f["start_hours_per_turbine"]["min"] != 24 for f in idx["random_hours"].values()):
+        raise ValueError("the text says every training turbine has windows at all 24 start hours")
+    out.update({"r2.windows": count(idx["complete_windows"]),
+                "r2.windows.study": count(sum(f["windows"] for f in idx["study_index"].values())),
+                "r2.cramer": f"{max(f['cramers_v_turbine_start_hour'] for f in idx['random_hours'].values()):.2f}"})
+
+    # H: errors on the primary test set (seeds 0-2), and the pairings of seeds
+    for key, hours, group in (("t.Cfix", "fixed", "C"), ("t.C", "random", "C"), ("t.Ct", "random", "C_t"),
+                              ("t.A", "random", "A"), ("t.Ant", "random", "A_nt")):
+        e = r2_errors("t", hours, group)
+        out[f"r2.{key}.mae"] = span(pct(min(e)), pct(max(e)))
+
+    def pairing_skills(key: str, hours: str, design: str, ref: str) -> list[dict]:
+        return [r2_skill("H", key, p) for p in r2_run("H", key)["pairings"][f"{hours}_hours"][design][ref]["pairings"]]
+
+    for name, hours, design, ref in (("CA.fixed", "fixed", "C", "A"), ("CA", "random", "C", "A"),
+                                     ("CtA", "random", "C_t", "A"), ("CtAnt", "random", "C_t", "A_nt")):
+        s = [x["skill"] for x in pairing_skills("t", hours, design, ref)]
+        out[f"r2.t.{name}"] = span(signed(min(s), 2), signed(max(s), 2))
+    pairings = r2_run("H", "t")["pairings"]
+    for key in R2_RUNS:
+        for hours, per in r2_run("H", key)["pairings"].items():
+            for design, refs in per.items():
+                if refs["A"]["n_met"] or (key != "v" and refs["A_nt"]["n_met"]):
+                    raise ValueError("the text says no pairing met the criterion against A on any set, "
+                                     "nor against A without turbine on a test set")
+    if not all(s["verdict_975"] == "tie" for key in TEST_RUNS for s in pairing_skills(key, "random", "C_t", "A_nt")):
+        raise ValueError("the text says C with turbine tied with A without turbine in every pairing on every test set")
+    if max(s["skill"] for key in R2_RUNS for s in pairing_skills(key, "random", "C_t", "A")) >= 0:
+        raise ValueError("the text says C with turbine's skill against A was negative in every pairing")
+    out["r2.pairs"] = count(one(len(v["pairings"]) for per in pairings.values() for refs in per.values()
+                                for v in refs.values()))
+
+    # H: the shortcut at Hill of Towie (correlation over turbines of the test correction with the turbine's own
+    # validation correction and with that of the start hour's owner), primary and 2025 windows
+    def corr(group: str, hours: str, which: str) -> list[float]:
+        return [m["correlations"][split][which] for m in r2_shortcut(group, hours) for split in ("test", "confirmation")]
+
+    for m in r2_shortcut("C", "random"):
+        if any(m["correlations"][s]["owner_of_start_hour"] >= m["correlations"][s]["own"] for s in ("test", "confirmation")):
+            raise ValueError("the text says random-hour C follows the turbine's own correction, not the hour's owner")
+    for m in r2_shortcut("C", "fixed"):
+        if any(m["correlations"][s]["owner_of_start_hour"] <= m["correlations"][s]["own"] for s in ("test", "confirmation")):
+            raise ValueError("the text says fixed-hour C follows the hour's owner")
+    for name, group, hours, which in (("C.own", "C", "random", "own"), ("C.owner", "C", "random", "owner_of_start_hour"),
+                                      ("Cfix.owner", "C", "fixed", "owner_of_start_hour")):
+        c = corr(group, hours, which)
+        out[f"r2.sh.{name}"] = span(signed(min(c), 2), signed(max(c), 2))
+
+    # H: how much of C's gap to A the shortcut was, against the estimate from the 2023 reruns
+    gap = posthoc_record("start_hour.json")["share_of_gap"]["cases"]
+    cut = {key: r2_gap(key, "fixed") - r2_gap(key, "random") for key in ("t", "td")}
+    if not (0 < cut["t"] < gap["primary_test_start_hour"]["hour_effect"]
+            and 0 < cut["td"] < gap["all_starts_00_utc"]["hour_effect"]):
+        raise ValueError("the text says retraining narrowed C's gap by less than the 2023 estimate")
+    grow = {hours: r2_gap("t", hours) - r2_gap("v", hours) for hours in ("fixed", "random")}
+    if not 0 < grow["random"] < 0.5 * grow["fixed"]:
+        raise ValueError("the text says most of the growth of C's gap from validation went with the shortcut")
+    out.update({"r2.gapcut.t": f"{cut['t']:.2f}", "r2.gapcut.td": f"{cut['td']:.2f}",
+                "r2.gap.t.fixed": f"{r2_gap('t', 'fixed'):.2f}", "r2.gap.t.random": f"{r2_gap('t', 'random'):.2f}",
+                "r2.grow.fixed": f"{grow['fixed']:.2f}", "r2.grow.random": f"{grow['random']:.2f}"})
+
+    # H: A, A without turbine and B hardly moved; C before B in every seed with random hours
+    same = [s["skill"] for key in TEST_RUNS for g in ("A", "A_nt", "B")
+            for s in r2_same_seed(key, ("random", g), ("fixed", g))]
+    out["r2.same.AB"] = pct(100 * max(map(abs, same)), 0)
+    gain = [s["verdict_975"] for key in TEST_RUNS for s in r2_same_seed(key, ("random", "C"), ("fixed", "C"))]
+    out.update({"r2.Cgain": count(gain.count("beats")), "r2.Cgain.n": count(len(gain))})
+    if "loses" in gain:
+        raise ValueError("the text says random-hour C never lost to fixed-hour C of the same seed on a test set")
+    if not all(c < b for key in TEST_RUNS
+               for c, b in zip(r2_errors(key, "random", "C"), r2_errors(key, "random", "B"))):
+        raise ValueError("the text says random-hour C came before random-hour B in every seed on every test set")
+
+    # T: both WindFMs sampled with the WindFM paper's settings
+    chk = study(f"{SUPPLEMENTARY2}/sampler_check.json")
+    if not chk["passed"] or chk["published_sampler"] != "cached":
+        raise ValueError("the text says the sampler check passed and published WindFM was sampled with the cached sampler")
+    out.update({f"r2.smp.{s}": count(v["reproduced"]) for s, v in chk["settings"].items()})
+    out.update({"r2.smp.windows": count(one(v["windows"] for v in chk["settings"].values())), "r2.smp.gate": count(chk["gate"])})
+
+    def t_skill(model: str, key: str, setting: str, ref: str, metric: str) -> list[dict]:
+        ref_name = ref if ref in ("A", "A2") else r2_t(model, ref)
+        return [r2_skill(f"T_{model}", key, f"{r2_t(model, setting)} vs {ref_name}", metric, h) for h in HORIZONS]
+
+    gains = [s["skill"] for m in ("pub", "B2") for key in ("v", "t", "c") for setting in ("mean", "mae", "rmse")
+             for s in t_skill(m, key, setting, "median", "mae")]
+    out["r2.T.maxgain"] = pct(100 * max(gains))
+    if any(s["verdict"] != "tie" for s in t_skill("pub", "v", "mae", "median", "mae")):
+        raise ValueError("the text says the paper's MAE setting tied with the study's for published WindFM on validation")
+    b_mae = t_skill("B2", "v", "mae", "median", "mae")
+    if any(s["verdict"] != "loses" for s in b_mae):
+        raise ValueError("the text says the paper's MAE setting raised the fine-tuned WindFM's MAE on validation")
+    out["r2.T.B.maeloss"] = pct(100 * abs(min(s["skill"] for s in b_mae)), 0)
+    mean_rmse = [s for m in ("pub", "B2") for s in t_skill(m, "v", "mean", "median", "rmse")]
+    if any(s["verdict"] != "beats" for s in mean_rmse):
+        raise ValueError("the text says the mean of the samples lowered both models' RMSE on validation")
+    out["r2.T.rmse.mean"] = span(pct(100 * min(s["skill"] for s in mean_rmse), 0),
+                                 pct(100 * max(s["skill"] for s in mean_rmse), 0))
+    pub_rmse = t_skill("pub", "v", "rmse", "median", "rmse")
+    b_rmse = t_skill("B2", "v", "rmse", "median", "rmse")
+    if any(s["verdict"] != "beats" for s in pub_rmse) or [s["verdict"] == "beats" for s in b_rmse] != [True] + [False] * 3:
+        raise ValueError("the text says the paper's RMSE setting beat the study's for published WindFM at every "
+                         "horizon on validation and for the fine-tuned WindFM at 24 h only")
+    out.update({"r2.T.pub.rmse": span(signed(min(s["skill"] for s in pub_rmse)), signed(max(s["skill"] for s in pub_rmse))),
+                "r2.T.B.rmse24": signed(b_rmse[0]["skill"])})
+    pub_t = r2_run("T_pub", "t")["errors_pct_rated"]["mae"]["24"]
+    out["r2.T.pub.t"] = span(pct(min(v["farm_average"] for v in pub_t.values())),
+                             pct(max(v["farm_average"] for v in pub_t.values())))
+    for key in ("v", "t", "c"):
+        ref = "A2" if key == "v" else "A"
+        if any(s["verdict"] != "loses" for setting in R2_SETTINGS for s in t_skill("B2", key, setting, ref, "mae")):
+            raise ValueError("the text says the fine-tuned WindFM lost to A on the MAE in every setting, set and horizon")
+
+    # F: training on issued forecasts, Hill of Towie 2025 (cd: the daily set, the plan's main set; c: 194 windows)
+    issued = [m for m in models if m["experiment"] == "F" and m["training"] == "issued"]
+    out["r2.F.n"] = count(one(m["training_windows"]["by_split"]["test_dense"] for m in issued))
+    if any(m["training_windows"]["s3_guard"]["issued_windows_dropped"] for m in issued):
+        raise ValueError("the text says the leakage guard dropped no 2024 window")
+    for key in ("c", "cd"):
+        for d in "1234":
+            if not r2_f_day(key, r2_f("A", "issued"), d) > r2_f_day(key, r2_f("A", "seed0"), d):
+                raise ValueError("the text says A trained on issued forecasts was worse on days 1 to 4")
+        for d in "567":
+            if not r2_f_day(key, r2_f("A", "issued"), d) < r2_f_day(key, r2_f("A", "seed0"), d):
+                raise ValueError("the text says A trained on issued forecasts was better on days 5 to 7")
+        if not (r2_f_day(key, r2_f("C", "issued"), "1") > r2_f_day(key, r2_f("C", "seed0"), "1")
+                and r2_f_day(key, r2_f("C", "issued"), "7") < r2_f_day(key, r2_f("C", "seed0"), "7")):
+            raise ValueError("the text says C trained on issued forecasts was worse on day 1 and better on day 7")
+        if any(r2_f_day(key, r2_f("A", "issued"), d, "mean_error") <= 0 for d in DAYS):
+            raise ValueError("the text says A trained on issued forecasts had a median too low on every day")
+        e = r2_run("F", key)["errors_pct_rated"]["mae"]
+        if not all(e[h][r2_f("A", t)]["hill_of_towie"] < e[h][r2_f(d, t)]["hill_of_towie"]
+                   for t in R2_F for d in "BC" for h in HORIZONS):
+            raise ValueError("the text says A had a lower MAE than B and C trained the same way at every horizon")
+        for d in "ABC":
+            for t in ("issued", "mixed"):
+                if abs(r2_f_day(key, r2_f(d, t), "7", "le95") - 95) >= abs(r2_f_day(key, r2_f(d, "seed0"), "7", "le95") - 95):
+                    raise ValueError("the text says every model trained on issued forecasts was better calibrated on day 7")
+    long = {(d, t): r2_skill("F", "cd", f"{r2_f(d, t)} vs {r2_f(d, 'seed0')}", "mae", "168")
+            for d in "ABC" for t in ("issued", "mixed")}
+    if [k for k, s in long.items() if s["verdict"] == "beats"] != [("A", "mixed")]:
+        raise ValueError("the text says only A mixed beat its analysis-trained model at 168 h on the daily 2025 set")
+    a_mixed = [r2_skill("F", "cd", f"{r2_f('A', 'mixed')} vs {r2_f('A', 'seed0')}", "mae", h) for h in HORIZONS]
+    if any(s["verdict"] != "beats" for s in a_mixed):
+        raise ValueError("the text says mixed training lowered A's MAE at every horizon on the daily 2025 set")
+    a168 = long[("A", "issued")]
+    me = [r2_f_day("cd", r2_f("A", "issued"), d, "mean_error") for d in DAYS]
+    b24 = r2_run("F", "cd")["errors_pct_rated"]["mae"]["24"]
+    out.update({
+        "r2.F.A.d1": pct(r2_f_day("cd", r2_f("A", "issued"), "1")), "r2.F.Aan.d1": pct(r2_f_day("cd", r2_f("A", "seed0"), "1")),
+        "r2.F.A.d7": pct(r2_f_day("cd", r2_f("A", "issued"), "7")), "r2.F.Aan.d7": pct(r2_f_day("cd", r2_f("A", "seed0"), "7")),
+        "r2.F.A.me": span(signed(min(me), 1), signed(max(me), 1)),
+        "r2.F.A.le95": pct(r2_f_day("cd", r2_f("A", "issued"), "7", "le95"), 0),
+        "r2.F.Aan.le95": pct(r2_f_day("cd", r2_f("A", "seed0"), "7", "le95"), 0),
+        "r2.F.A.168": signed(a168["skill"]), "r2.F.A.168:ci": interval(a168["ci95"]),
+        "r2.F.Amix": span(signed(min(s["skill"] for s in a_mixed)), signed(max(s["skill"] for s in a_mixed))),
+        "r2.F.Amix.168": signed(long[("A", "mixed")]["skill"]),
+        "r2.F.B.mae24": pct(b24[r2_f("B", "issued")]["hill_of_towie"]),
+        "r2.F.Ban.mae24": pct(b24[r2_f("B", "seed0")]["hill_of_towie"])})
+    if a168["verdict"] != "tie" or r2_skill("F", "cd", f"{r2_f('A', 'issued')} vs {r2_f('A', 'seed0')}", "prob",
+                                            "168")["verdict"] != "beats":
+        raise ValueError("the text says A trained on issued forecasts tied on the 168 h MAE and beat on the "
+                         "probabilistic score")
+    return out
+
+
 def resolve(key: str, specials: dict[str, str]) -> str:
     """The value of one key of the text."""
     if key in specials:
@@ -771,7 +1028,7 @@ def keys_used(text: str) -> list[str]:
 
 
 def numbers_tex(text: str) -> str:
-    specials = {**special(), **posthoc(), **posthoc_checks(), **supplementary()}
+    specials = {**special(), **posthoc(), **posthoc_checks(), **supplementary(), **supplementary2()}
     lines = [HEADER,
              "\\newcommand{\\R}[1]{\\ifcsname R@#1\\endcsname\\csname R@#1\\endcsname\\else"
              "\\PackageError{numbers}{No number for key #1 in generated/numbers.tex}"
@@ -1213,6 +1470,141 @@ def table_farm_level() -> str:
     return tabular("@{}lrlrl@{}", [head], rows)
 
 
+R2_NAMES = {"v": "2023 validation", **SUPP_NAMES}
+R2_HOURS = {"fixed": ("A", "A_nt", "B", "C"), "random": ("A", "A_nt", "B", "C", "C_t")}
+
+
+def table_r2_seeds() -> str:
+    """Post hoc, round 2 (H): farm-averaged day-ahead MAE of the three seeds, lowest and highest, of every
+    method trained with fixed and with random start hours, on every set of windows."""
+    rows = []
+    for hours, label in (("fixed", "Fixed start hours (the first round's models)"), ("random", "Random start hours")):
+        if rows:
+            rows.append("\\addlinespace")
+        rows.append(panel(len(R2_RUNS) + 1, label))
+        for g in R2_HOURS[hours]:
+            rows.append([R2_GROUPS[g]] + [span(num(min(e), 2), num(max(e), 2)).replace(" to ", "--")
+                                          for e in (r2_errors(k, hours, g) for k in R2_RUNS)])
+    head = ["Method"] + [f"{R2_NAMES[k]} ({count(sum(r2_run('H', k)['n_windows'].values()))})" for k in R2_RUNS]
+    return tabular("@{}l" + "r" * len(R2_RUNS) + "@{}", head, rows)
+
+
+def table_r2_pairs() -> str:
+    """Post hoc, round 2 (H): the success criterion for every pairing of a B, C or C-with-turbine seed with a
+    seed of A or of A without turbine trained with the same start hours, every set of windows."""
+    rows = []
+    for k in R2_RUNS:
+        r = r2_run("H", k)
+        if rows:
+            rows.append("\\midrule")
+        first = True
+        for hours, designs in (("fixed", ("B", "C")), ("random", ("B", "C", "C_t"))):
+            for d in designs:
+                cells = []
+                for ref in ("A", "A_nt"):
+                    v = r["pairings"][f"{hours}_hours"][d][ref]
+                    s = [r2_skill("H", k, p) for p in v["pairings"]]
+                    cells += [span(signed(min(x["skill"] for x in s)), signed(max(x["skill"] for x in s))),
+                              signed(max(x["ci975"][1] for x in s)), f"{v['n_met']} of {len(v['pairings'])}"]
+                rows.append([R2_NAMES[k] if first else "", hours, R2_GROUPS[d]] + cells)
+                first = False
+    head = ("& & & \\multicolumn{3}{c}{Against A} & \\multicolumn{3}{c}{Against A without turbine} \\\\\n"
+            "\\cmidrule(lr){4-6}\\cmidrule(l){7-9}\nWindows & Hours & Method & Skills & Upper end & Meeting "
+            "& Skills & Upper end & Meeting")
+    return tabular("@{}llllrrlrr@{}", [head], rows)
+
+
+def table_r2_shortcut() -> str:
+    """Post hoc, round 2 (H): the shortcut at Hill of Towie. Correlation over the 21 turbines of each turbine's
+    day-ahead correction with its own validation correction and with that of its start hour's owner, and the
+    spread of the corrections on the daily sets; seeds 0-2 as a range."""
+    sc = study(f"{SUPPLEMENTARY2}/shortcut.json")["models"]
+    groups = [("frozen", d, [sc[f"frozen {d}"]]) for d in "ABC"]
+    groups += [(hours, g, r2_shortcut(g, hours)) for hours in ("fixed", "random") for g in R2_HOURS[hours]]
+
+    def corr(ms: list[dict], split: str, which: str) -> str:
+        c = [m["correlations"][split][which] for m in ms]
+        return span(signed(min(c), 2), signed(max(c), 2))
+
+    def spread(ms: list[dict], split: str) -> str:
+        s = [m["spread_pct_rated"][split]["hill_of_towie"] for m in ms]
+        return span(num(min(s)), num(max(s)))
+
+    rows = []
+    for i, (hours, g, ms) in enumerate(groups):
+        if i and hours != groups[i - 1][0]:
+            rows.append("\\midrule")
+        rows.append([hours if i == 0 or hours != groups[i - 1][0] else "", R2_GROUPS[g],
+                     *(corr(ms, split, which) for split in ("test", "confirmation") for which in ("own", "owner_of_start_hour")),
+                     *(spread(ms, split) for split in ("test_dense", "confirmation_dense"))])
+    head = ("& & \\multicolumn{2}{c}{2024 primary} & \\multicolumn{2}{c}{2025 second year} & "
+            "\\multicolumn{2}{c}{Spread, daily} \\\\\n\\cmidrule(lr){3-4}\\cmidrule(lr){5-6}\\cmidrule(l){7-8}\n"
+            "Models & Method & Own & Owner's & Own & Owner's & 2024 & 2025")
+    return tabular("@{}llllllrr@{}", [head], rows)
+
+
+def table_r2_sampling() -> str:
+    """Post hoc, round 2 (T): MAE / RMSE of both WindFMs in each sampling setting, and each setting's skill
+    against the study's (median of 50 samples at temperature 1), farm average."""
+    sets = ("v", "t", "c")
+    stored = {"pub": "published_windfm", "B2": {"v": "B2", "t": "B", "c": "B"}}
+    rows = []
+    for model, label in (("pub", "Published WindFM"), ("B2", "Fine-tuned WindFM")):
+        if rows:
+            rows.append("\\addlinespace")
+        rows.append(panel(7, f"{label}: MAE / RMSE"))
+        for setting, name in [("stored", "as scored by the study")] + list(R2_SETTINGS.items()):
+            cells = []
+            for k in sets:
+                e = r2_run(f"T_{model}", k)["errors_pct_rated"]
+                m = (stored[model] if model == "pub" else stored[model][k]) if setting == "stored" else r2_t(model, setting)
+                cells += [f"{num(e['mae'][h][m]['farm_average'], 2)} / {num(e['rmse'][h][m]['farm_average'], 2)}"
+                          for h in ("24", "168")]
+            rows.append([name] + cells)
+        rows.append("\\addlinespace")
+        rows.append(panel(7, f"{label}: skill against the median of 50, temperature 1"))
+        for setting, metric, name in (("mean", "mae", "mean of 50, MAE"), ("mean", "rmse", "mean of 50, RMSE"),
+                                      ("mae", "mae", "mean of 20, temperature 0.6, MAE"),
+                                      ("rmse", "rmse", "mean of 20, temperature 0.9, RMSE")):
+            pair = f"{r2_t(model, setting)} vs {r2_t(model, 'median')}"
+            rows.append([name] + [f"{signed(s['skill'])} {s['verdict']}" for s in
+                                  (r2_skill(f"T_{model}", k, pair, metric, h) for k in sets for h in ("24", "168"))])
+    head = ("& \\multicolumn{2}{c}{2023 validation} & \\multicolumn{2}{c}{2024 primary} & "
+            "\\multicolumn{2}{c}{2025 second year} \\\\\n\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(l){6-7}\n"
+            "Setting & 24 h & 168 h & 24 h & 168 h & 24 h & 168 h")
+    return tabular("@{}lllllll@{}", [head], rows)
+
+
+def table_r2_issued() -> str:
+    """Post hoc, round 2 (F): Hill of Towie 2025, models trained on the analysis (H's random-hour seed 0), on
+    issued forecasts and on both (mixed); the daily set first, the plan's main set."""
+    rows = []
+    for k in ("cd", "c"):
+        r = r2_run("F", k)
+        e = r["errors_pct_rated"]
+        if rows:
+            rows.append("\\addlinespace")
+        rows.append(panel(10, f"{R2_NAMES[k]} ({count(sum(r['n_windows'].values()))} windows)"))
+        methods = [("nwp_fitted", NAMES["nwp_fitted"], None)]
+        methods += [(r2_f(d, t), f"{d}, {R2_F[t]}", None if t == "seed0" else r2_f(d, "seed0"))
+                    for d in "ABC" for t in R2_F]
+        for name, label, ref in methods:
+            skill_168 = "--"
+            if ref is not None:
+                s = r2_skill("F", k, f"{name} vs {ref}", "mae", "168")
+                skill_168 = f"{signed(s['skill'])} {s['verdict']}"
+            rows.append([label, num(e["mae"]["24"][name]["hill_of_towie"]), num(e["mae"]["168"][name]["hill_of_towie"]),
+                         num(e["prob"]["168"][name]["hill_of_towie"]), num(r2_f_day(k, name, "4")),
+                         num(r2_f_day(k, name, "5")), num(r2_f_day(k, name, "7")),
+                         signed(r2_f_day(k, name, "7", "mean_error"), 1), num(r2_f_day(k, name, "7", "le95"), 0),
+                         skill_168])
+    head = ("& \\multicolumn{3}{c}{Hours 1 to $h$} & \\multicolumn{5}{c}{By forecast day} & \\\\\n"
+            "\\cmidrule(lr){2-4}\\cmidrule(lr){5-9}\n"
+            "Method & MAE 24 & MAE 168 & Prob.\\ 168 & MAE 4 & MAE 5 & MAE 7 & Mean error 7 & $\\le q_{95}$, 7 "
+            "& Skill, MAE 168")
+    return tabular("@{}lrrrrrrrrl@{}", [head], rows)
+
+
 def tables() -> dict[str, str]:
     return {
         "tab_starthour.tex": table_start_hour(),
@@ -1220,6 +1612,11 @@ def tables() -> dict[str, str]:
         "tab_leadday.tex": table_lead_day(),
         "tab_rmse.tex": table_rmse(),
         "tab_farmlevel.tex": table_farm_level(),
+        "tab_r2_seeds.tex": table_r2_seeds(),
+        "tab_r2_pairs.tex": table_r2_pairs(),
+        "tab_r2_shortcut.tex": table_r2_shortcut(),
+        "tab_r2_sampling.tex": table_r2_sampling(),
+        "tab_r2_issued.tex": table_r2_issued(),
         "tab_seeds.tex": table_seeds(),
         "tab_seeds_errors.tex": table_seed_errors(["t", "c"]),
         "tab_seeds_dense.tex": table_seed_errors(["td", "cd"]),
