@@ -90,9 +90,10 @@ scoring; they describe the planned results and do not replace them
   the primary set). Retrained after scoring with random start hours
   ([second round](docs/supplementary.md#round-2-start-hours-sampling-settings-and-issued-forecasts)),
   the small transformer's day-ahead MAE on the primary set was 9.9% to 10.0%
-  over three seeds, and its gap to gradient boosting shrank by 0.52 points
-  (0.24 on the daily 2024 set), less than that estimate; also given the
-  turbine (9.2% to 9.4%), it met the success criterion in no pairing of seeds.
+  over three seeds, and its gap to gradient boosting shrank by a quarter to a
+  third (0.52 of 1.54 points; 0.24 of 0.88 on the daily 2024 set), less than
+  that estimate; also given the turbine (9.2% to 9.4%), it met the success
+  criterion in no pairing of seeds on any test set.
 - *Seeds and the turbine's identity.* Each method was retrained on another
   machine with three seeds, and gradient boosting also without the turbine's
   identity ([docs/supplementary.md](docs/supplementary.md)). Each retrained
@@ -108,16 +109,18 @@ scoring; they describe the planned results and do not replace them
 - *WindFM's sampling settings.* Sampled again after scoring with the WindFM
   paper's settings (the mean of 20 samples at temperature 0.6 for the MAE and
   temperature 0.9 for the RMSE, top-p 0.9) beside the median of 50 samples at
-  temperature 1, neither WindFM's MAE fell by more than 3.5% at any horizon;
-  the mean of the samples lowered their RMSE by 3% to 7%, and the fine-tuned
-  WindFM still lost to gradient boosting on the MAE in every setting.
-- *Training on issued forecasts.* Trained after scoring on the issued forecasts
-  of the 7,633 daily windows of 2024, the test year, and tested on the daily
-  2025 set at Hill of Towie, gradient boosting had a higher MAE than when
-  trained on the analysis on days 1 to 4 and a lower one on days 5 to 7
+  temperature 1 drawn again, neither WindFM's MAE fell by more than 3.5% at
+  any horizon (4.3% against the forecasts the study scored); on the validation
+  windows the mean of the samples lowered their RMSE by 3% to 7%, and the
+  fine-tuned WindFM still lost to gradient boosting on the MAE in every
+  setting.
+- *Training on issued forecasts.* Trained after scoring, with one seed, on the
+  issued forecasts of the 7,633 daily windows of 2024, the test year, and
+  tested on the daily 2025 set at Hill of Towie, gradient boosting had a higher
+  MAE than when trained on the analysis on days 1 to 4 and a lower one on days 5 to 7
   (day 7: 19.9% against 22.3%), and 88% of its day-7 hours lay at or below its
   95% quantile, against 70%. Trained this way or on both kinds of weather, it
-  stayed ahead of both transformers trained alike.
+  had a lower MAE than both transformers trained the same way.
 - *Late forecast days and RMSE.* Over forecast days 5 to 7 together, gradient
   boosting's MAE was higher than the fitted power curve's by +0.49 points on
   the primary test set (95% interval +0.12 to +0.87), but not at Hill of Towie

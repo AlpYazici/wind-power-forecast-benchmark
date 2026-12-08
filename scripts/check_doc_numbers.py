@@ -1298,30 +1298,38 @@ def round2_claims() -> list[tuple[str, str]]:
     (paper/make_numbers.py, supplementary2(), from outputs/study/supplementary/server2/; that function
     refuses records that contradict these sentences)."""
     S, R = "docs/study.md", "README.md"
-    sampling = f"WindFM's MAE fell by more than {P('r2.T.maxgain')} at any horizon"
+    sampling = (f"WindFM's MAE fell by more than {P('r2.T.maxgain')} at any horizon ({P('r2.T.maxgain.stored')} "
+                f"against the forecasts the study scored)")
     issued = (f"a higher MAE than when trained on the analysis on days 1 to 4 and a lower one on days 5 to 7 "
               f"(day 7: {P('r2.F.A.d7')} against {P('r2.F.Aan.d7')})")
     share = (f"{P('r2.F.A.le95')} of its day-7 hours lay at or below its 95% quantile, against "
              f"{P('r2.F.Aan.le95')}")
+    cut = (f"{P('r2.gapcut.t')} of {P('r2.gap.t.fixed')} points", f"{P('r2.gapcut.td')} of {P('r2.gap.td.fixed')}")
     return [(R, p) for p in (
         f"the small transformer's day-ahead MAE on the primary set was {P('r2.t.C.mae')} over three seeds, and its "
-        f"gap to gradient boosting shrank by {P('r2.gapcut.t')} points ({P('r2.gapcut.td')} on the daily 2024 set), "
-        f"less than that estimate; also given the turbine ({P('r2.t.Ct.mae')}), it met the success criterion in no "
-        f"pairing of seeds",
-        f"{sampling}; the mean of the samples lowered their RMSE by {P('r2.T.rmse.mean')}",
+        f"gap to gradient boosting shrank by a quarter to a third ({cut[0]}; {cut[1]} on the daily 2024 set), less "
+        f"than that estimate; also given the turbine ({P('r2.t.Ct.mae')}), it met the success criterion in no "
+        f"pairing of seeds on any test set",
+        f"{sampling}; on the validation windows the mean of the samples lowered their RMSE by {P('r2.T.rmse.mean')}",
         f"of the {P('r2.F.n')} daily windows of 2024",
         f"{issued}, and {share}",
     )] + [(S, p) for p in (
-        f"lowered neither model's MAE by more than {P('r2.T.maxgain')}",
+        f"lowered neither model's MAE by more than {P('r2.T.maxgain.both')}",
         f"its gap grew from validation to the primary test set by {P('r2.grow.random')} points instead of "
-        f"{P('r2.grow.fixed')}",
+        f"{P('r2.grow.fixed')}, {P('r2.growshare')} less",
+        f"commit `{P('r2.commit')}`, with {P('r2.cpu_jobs')} CPU processes at a time",
         f"(correlation {P('r2.sh.C.own')} on the primary and second-year test sets), not those of the start hour's "
         f"owner ({P('r2.sh.C.owner')}, against {P('r2.sh.Cfix.owner')} with fixed hours)",
-        f"MAE on the primary windows was {P('r2.t.C.mae')} ({P('r2.t.Cfix.mae')} with fixed hours), and its gap to "
-        f"gradient boosting shrank by {P('r2.gapcut.t')} points on the primary set and {P('r2.gapcut.td')} on the "
-        f"daily 2024 set",
+        f"MAE on the primary windows was {P('r2.t.C.mae')} ({P('r2.t.Cfix.mae')} with fixed hours). Its gap to "
+        f"gradient boosting shrank by {cut[0]} ({P('r2.gapshare.t')}) on the primary set and {cut[1]} "
+        f"({P('r2.gapshare.td')}) on the daily 2024 set, and its growth from validation by {P('r2.growshare')}",
+        f"(about half of the gap and {P('sh.share.growth.primary')} to {P('sh.share.growth.zero')} of its growth)",
         f"Given the turbine as well, its day-ahead MAE was {P('r2.t.Ct.mae')}, its 24 h MAE skill {P('r2.t.CtA')} "
-        f"against gradient boosting and {P('r2.t.CtAnt')} against gradient boosting without the turbine",
+        f"against gradient boosting ({P('r2.t.CtA.ties')} of {P('r2.pairs')} pairings a tie at 97.5% on the primary "
+        f"set) and {P('r2.t.CtAnt')} against gradient boosting without the turbine",
+        f"the small transformer met it in {P('r2.v.met.Cfix')} of {P('r2.pairs')} pairings with fixed hours, "
+        f"{P('r2.v.met.C')} of {P('r2.pairs')} with random hours and {P('r2.v.met.Ct')} of {P('r2.pairs')} with the "
+        f"turbine vector",
         f"boosting and of the fine-tuned WindFM by at most {P('r2.same.AB')}",
         f"{sampling}; on the validation windows the paper's MAE setting raised the fine-tuned WindFM's MAE by up to "
         f"{P('r2.T.B.maeloss')}",

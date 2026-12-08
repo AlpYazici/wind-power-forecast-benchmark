@@ -212,6 +212,36 @@ def test_issued_training_better_on_day_one_contradicts_the_text(monkeypatch):
         make_numbers.supplementary2()
 
 
+def test_the_sampling_gain_against_the_scored_forecasts_comes_from_the_errors():
+    keys = make_numbers.supplementary2()
+    e = make_numbers.r2_run("T_pub", "c")["errors_pct_rated"]["mae"]["24"]
+    drop = 1 - e["S_r2_T_pub_mae"]["farm_average"] / e["published_windfm"]["farm_average"]
+    assert keys["r2.T.maxgain.stored"] == make_numbers.pct(100 * drop) == "4.3\\%"
+    assert keys["r2.T.maxgain"] == "3.5\\%" and keys["r2.T.maxgain.both"] == keys["r2.T.maxgain.stored"]
+
+
+def test_a_fine_tuned_windfm_tie_at_97_5_contradicts_the_text(monkeypatch):
+    _patched_r2_run(monkeypatch, "T_B2", "t",
+                    lambda r: r["skill"]["S_r2_T_B2_mae vs A"]["mae"]["24"]["farm_average"].update(verdict_975="tie"))
+    with pytest.raises(ValueError, match="lost to A on the MAE in every setting"):
+        make_numbers.supplementary2()
+
+
+def test_a_recheck_that_found_a_difference_contradicts_the_text(monkeypatch):
+    real = make_numbers.study
+
+    def patched(name):
+        record = real(name)
+        if name == "supplementary/server2_recheck.json":
+            record = copy.deepcopy(record)
+            record["copy_sha256"]["equal"] -= 1
+        return record
+
+    monkeypatch.setattr(make_numbers, "study", patched)
+    with pytest.raises(ValueError, match="every copied file matched"):
+        make_numbers.supplementary2()
+
+
 def test_the_second_round_seed_table_gives_each_seed_range():
     table = make_numbers.table_r2_seeds()
     rows = [line.removesuffix(" \\\\").split(" & ") for line in table.splitlines() if line.startswith("C with turbine & ")]

@@ -99,7 +99,8 @@ def test_a_changed_post_hoc_number_is_reported():
 
 
 def test_a_changed_second_round_number_is_reported():
-    problems = _check_with("shrank by 0.52 points on the", "shrank by 0.53 points on the", "docs/study.md")
+    problems = _check_with("shrank by 0.52 of 1.54 points (34%)", "shrank by 0.53 of 1.54 points (34%)",
+                           "docs/study.md")
     assert any(p.startswith("docs/study.md: claim not found: MAE on the primary windows was") for p in problems)
     assert any("0.53 not traced" in p for p in problems)
 

@@ -812,7 +812,18 @@ def supplementary2() -> dict[str, str]:
     out.update({"r2.commit": one(r["git_commit"][:7] for r in models + scores),
                 "r2.trained": count(sum("fit" in m for m in models)),
                 "r2.predicted": count(sum(m["experiment"].startswith("H, fixed") for m in models)),
-                "r2.sampled": count(sum(m["experiment"] == "T" and not m["name"].endswith("_mean") for m in models))})
+                "r2.sampled": count(sum(m["experiment"] == "T" and not m["name"].endswith("_mean") for m in models)),
+                "r2.cpu_jobs": str(one(m["jobs_at_once"]["cpu_jobs"] for m in models)),
+                "r2.threads": str(one(m["threads"] for m in models))})
+
+    # The copy to another machine and the scoring again there (outputs/study/supplementary/server2_recheck.json)
+    rc = study("supplementary/server2_recheck.json")
+    again = rc["scores_again"]
+    if (rc["git_dirty"] or rc["copy_sha256"]["equal"] != rc["copy_sha256"]["files"] or rc["score_inputs_md5_differ"]
+            or again["other_differences"] or not rc["tables_md_rendered_again_equal"]):
+        raise ValueError("the text says every copied file matched and every score and table was reproduced")
+    out.update({"r2.rc.files": count(rc["copy_sha256"]["files"]), "r2.rc.numbers": count(again["numbers"]),
+                "r2.rc.identical": count(again["identical"]), "r2.rc.largest": sci(again["largest_difference"])})
 
     # H: the random-hour index
     idx = study(f"{SUPPLEMENTARY2}/windows_random_hours.json")
@@ -820,7 +831,7 @@ def supplementary2() -> dict[str, str]:
         raise ValueError("the text says every training turbine has windows at all 24 start hours")
     out.update({"r2.windows": count(idx["complete_windows"]),
                 "r2.windows.study": count(sum(f["windows"] for f in idx["study_index"].values())),
-                "r2.cramer": f"{max(f['cramers_v_turbine_start_hour'] for f in idx['random_hours'].values()):.2f}"})
+                "r2.cramer": f"{max(f['cramers_v_turbine_start_hour'] for f in idx['random_hours'].values()):.3f}"})
 
     # H: errors on the primary test set (seeds 0-2), and the pairings of seeds
     for key, hours, group in (("t.Cfix", "fixed", "C"), ("t.C", "random", "C"), ("t.Ct", "random", "C_t"),
@@ -848,6 +859,13 @@ def supplementary2() -> dict[str, str]:
         raise ValueError("the text says C with turbine's skill against A was negative in every pairing")
     out["r2.pairs"] = count(one(len(v["pairings"]) for per in pairings.values() for refs in per.values()
                                 for v in refs.values()))
+    out["r2.t.CtA.ties"] = count([s["verdict_975"] for s in pairing_skills("t", "random", "C_t", "A")].count("tie"))
+    if not all(s["verdict_975"] == "loses" for key in TEST_RUNS for s in pairing_skills(key, "random", "C", "A")):
+        raise ValueError("the text says random-hour C still lost to A in every pairing on every test set")
+    v_met = r2_run("H", "v")["pairings"]
+    out.update({"r2.v.met.Cfix": count(v_met["fixed_hours"]["C"]["A_nt"]["n_met"]),
+                "r2.v.met.C": count(v_met["random_hours"]["C"]["A_nt"]["n_met"]),
+                "r2.v.met.Ct": count(v_met["random_hours"]["C_t"]["A_nt"]["n_met"])})
 
     # H: the shortcut at Hill of Towie (correlation over turbines of the test correction with the turbine's own
     # validation correction and with that of the start hour's owner), primary and 2025 windows
@@ -874,9 +892,15 @@ def supplementary2() -> dict[str, str]:
     grow = {hours: r2_gap("t", hours) - r2_gap("v", hours) for hours in ("fixed", "random")}
     if not 0 < grow["random"] < 0.5 * grow["fixed"]:
         raise ValueError("the text says most of the growth of C's gap from validation went with the shortcut")
+    share = {key: cut[key] / r2_gap(key, "fixed") for key in ("t", "td")}
+    if not all(0.25 <= s <= 0.36 for s in share.values()):
+        raise ValueError("the text says retraining narrowed C's gap by a quarter to a third")
     out.update({"r2.gapcut.t": f"{cut['t']:.2f}", "r2.gapcut.td": f"{cut['td']:.2f}",
                 "r2.gap.t.fixed": f"{r2_gap('t', 'fixed'):.2f}", "r2.gap.t.random": f"{r2_gap('t', 'random'):.2f}",
-                "r2.grow.fixed": f"{grow['fixed']:.2f}", "r2.grow.random": f"{grow['random']:.2f}"})
+                "r2.gap.td.fixed": f"{r2_gap('td', 'fixed'):.2f}",
+                "r2.gapshare.t": pct(100 * share["t"], 0), "r2.gapshare.td": pct(100 * share["td"], 0),
+                "r2.grow.fixed": f"{grow['fixed']:.2f}", "r2.grow.random": f"{grow['random']:.2f}",
+                "r2.growshare": pct(100 * (1 - grow["random"] / grow["fixed"]), 0)})
 
     # H: A, A without turbine and B hardly moved; C before B in every seed with random hours
     same = [s["skill"] for key in TEST_RUNS for g in ("A", "A_nt", "B")
@@ -903,7 +927,14 @@ def supplementary2() -> dict[str, str]:
 
     gains = [s["skill"] for m in ("pub", "B2") for key in ("v", "t", "c") for setting in ("mean", "mae", "rmse")
              for s in t_skill(m, key, setting, "median", "mae")]
-    out["r2.T.maxgain"] = pct(100 * max(gains))
+    stored = {("pub", k): "published_windfm" for k in ("v", "t", "c")} | {("B2", "v"): "B2", ("B2", "t"): "B",
+                                                                          ("B2", "c"): "B"}
+    stored_gains = [1 - e[h][r2_t(m, setting)]["farm_average"] / e[h][stored[(m, key)]]["farm_average"]
+                    for m in ("pub", "B2") for key in ("v", "t", "c")
+                    for e in [r2_run(f"T_{m}", key)["errors_pct_rated"]["mae"]]
+                    for setting in ("mean", "mae", "rmse") for h in HORIZONS]
+    out.update({"r2.T.maxgain": pct(100 * max(gains)), "r2.T.maxgain.stored": pct(100 * max(stored_gains)),
+                "r2.T.maxgain.both": pct(100 * max(gains + stored_gains))})
     if any(s["verdict"] != "tie" for s in t_skill("pub", "v", "mae", "median", "mae")):
         raise ValueError("the text says the paper's MAE setting tied with the study's for published WindFM on validation")
     b_mae = t_skill("B2", "v", "mae", "median", "mae")
@@ -927,7 +958,8 @@ def supplementary2() -> dict[str, str]:
                              pct(max(v["farm_average"] for v in pub_t.values())))
     for key in ("v", "t", "c"):
         ref = "A2" if key == "v" else "A"
-        if any(s["verdict"] != "loses" for setting in R2_SETTINGS for s in t_skill("B2", key, setting, ref, "mae")):
+        if any(s["verdict_975" if h == "24" else "verdict"] != "loses" for setting in R2_SETTINGS
+               for h, s in zip(HORIZONS, t_skill("B2", key, setting, ref, "mae"))):
             raise ValueError("the text says the fine-tuned WindFM lost to A on the MAE in every setting, set and horizon")
 
     # F: training on issued forecasts, Hill of Towie 2025 (cd: the daily set, the plan's main set; c: 194 windows)
@@ -945,6 +977,10 @@ def supplementary2() -> dict[str, str]:
         if not (r2_f_day(key, r2_f("C", "issued"), "1") > r2_f_day(key, r2_f("C", "seed0"), "1")
                 and r2_f_day(key, r2_f("C", "issued"), "7") < r2_f_day(key, r2_f("C", "seed0"), "7")):
             raise ValueError("the text says C trained on issued forecasts was worse on day 1 and better on day 7")
+        if not all(r2_f_day(key, r2_f("A", "issued"), d, "band_5_95") > r2_f_day(key, r2_f("A", "seed0"), d, "band_5_95")
+                   for d in "567") or r2_f_day(key, r2_f("A", "issued"), "7", "le95") >= 95:
+            raise ValueError("the text says A trained on issued forecasts had wider bands on days 5 to 7, still too "
+                             "narrow on day 7")
         if any(r2_f_day(key, r2_f("A", "issued"), d, "mean_error") <= 0 for d in DAYS):
             raise ValueError("the text says A trained on issued forecasts had a median too low on every day")
         e = r2_run("F", key)["errors_pct_rated"]["mae"]
@@ -955,6 +991,9 @@ def supplementary2() -> dict[str, str]:
             for t in ("issued", "mixed"):
                 if abs(r2_f_day(key, r2_f(d, t), "7", "le95") - 95) >= abs(r2_f_day(key, r2_f(d, "seed0"), "7", "le95") - 95):
                     raise ValueError("the text says every model trained on issued forecasts was better calibrated on day 7")
+                if r2_f_day(key, r2_f(d, t), "7", "le95") >= 95:
+                    raise ValueError("the text says training on issued forecasts moved the day-7 ranges towards, "
+                                     "not to, the nominal level")
     long = {(d, t): r2_skill("F", "cd", f"{r2_f(d, t)} vs {r2_f(d, 'seed0')}", "mae", "168")
             for d in "ABC" for t in ("issued", "mixed")}
     if [k for k, s in long.items() if s["verdict"] == "beats"] != [("A", "mixed")]:
