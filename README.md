@@ -915,12 +915,9 @@ Forecasting. arXiv:2509.06311.
 
 ## Licence
 
-- **This repository's own files**: the code and the documents are under the
-  MIT licence in [LICENSE](LICENSE), and so are `paper/make_numbers.py` and
-  `paper/make_figures.py`; the paper (the rest of `paper/`) and the result
-  files under `outputs/` are under
-  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The files listed
-  below keep their own terms.
+- **This repository's own files**, the code, the documents, the paper and the
+  result files under `outputs/`, are under the MIT licence in
+  [LICENSE](LICENSE), except the files listed below.
 - **WindFM**: the model code is the `WindFM/` git submodule under its own MIT
   licence. The weights are not in this repository; the model cards of their
   Hugging Face repositories (`NeoQuasar/WindFM`, `NeoQuasar/WindFM-Tokenizer`)
@@ -940,9 +937,10 @@ Forecasting. arXiv:2509.06311.
   ECMWF's IFS model, through Open-Meteo. The cached answers are not in this
   repository.
 - **The archive** of stored forecasts, trained models and inputs
-  ([docs/archive.md](docs/archive.md)), once published, is to be under CC BY
-  4.0, with the credits above; the WindFM weights and design B's models in it
-  also keep WindFM's MIT notice.
+  ([docs/archive.md](docs/archive.md)), once published, is to be under the
+  MIT licence, with the credits above; its wind-farm data and weather keep
+  their CC BY 4.0 terms, and the WindFM weights and design B's models in it
+  keep WindFM's MIT notice.
 
 ## The removed web app
 

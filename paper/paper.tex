@@ -870,8 +870,7 @@ of it is the step this study did not take.
 
 The code, the protocol with its changes, the frozen configurations, every result record and this paper's
 sources are in the git repository \url{https://github.com/AlpYazici/wind-power-forecast-benchmark}, with
-its full commit history. The code is under the MIT licence; this paper and the result records are under
-CC~BY~4.0. Each result record stores the command, the git commit and the checksum of every
+its full commit history, under the MIT licence. Each result record stores the command, the git commit and the checksum of every
 input and output. The Makefile has the study's steps as targets, from \texttt{make download} and
 \texttt{make weather} to \texttt{make score}, \texttt{make tables} and \texttt{make posthoc}; \texttt{make
 test} runs the test suite, which needs no network, model weights or downloaded data, and \texttt{make
@@ -890,7 +889,7 @@ and the published WindFM weights), \texttt{dense} (the forecasts of the daily te
 the models retrained after scoring) and \texttt{posthoc2} (those of the second round, retrained or
 sampled).
 % TODO(author): add the archive's identifier (DOI) here once it is assigned.
-The archive is under CC~BY~4.0; its inputs keep their own terms, and the published WindFM weights and the
+The archive is under the MIT licence; its inputs keep their own terms, and the published WindFM weights and the
 fine-tuned WindFM models keep WindFM's MIT notice.
 
 The frozen models were trained on a laptop with Apple silicon (the fine-tuned WindFM on its MPS device,
@@ -943,11 +942,11 @@ the author's direction, for:
 \item collecting data: downloading the wind-farm records and the weather and preparing them;
 \item checking: running the analyses and checking their results against the stored files;
 \item tests: writing the automated test suite;
-\item writing: the protocol text, the first draft of this manuscript and the correction of its grammar.
+\item writing: the protocol text and the correction of this manuscript's grammar.
 \end{itemize}
 The protocol was committed before any model was trained. The software was tested by the automated test
-suite and by a script that traces the numbers of the study's report to the result files. The author read
-and edited every section and takes full responsibility for the content. No AI tool is an author.
+suite and by a script that traces the numbers of the study's report to the result files. No AI tool is an
+author.
 
 \section*{Funding}
 

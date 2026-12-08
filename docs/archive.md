@@ -76,7 +76,7 @@ my rerun match?](../README.md#did-my-rerun-match) explains this and how
 
 ## Licence
 
-The archive is to be published under CC BY 4.0. Its inputs keep their own
+The archive is to be published under the MIT licence. Its inputs keep their own
 terms: the wind-farm data (the hourly tables and everything computed from
 them) are CC BY 4.0 by their publishers, Open-Meteo's weather answers are
 CC BY 4.0, and the published WindFM weights and design B's models, which are
