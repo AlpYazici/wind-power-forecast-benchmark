@@ -292,7 +292,9 @@ the dated amendments are in the protocol.
 - About 2 GB of disk for the Python packages and the WindFM weights. The
   full study needs about 34 GB more: 23.1 GB of wind-farm files, 9.8 GB of
   stored forecasts, 1.2 GB of trained models, and about 0.2 GB of weather
-  answers, hourly tables and window index.
+  answers, hourly tables and window index. The second post hoc round
+  ([docs/supplementary.md](docs/supplementary.md)) adds 14.0 GB of forecasts
+  and 0.7 GB of models.
 - Time: the durations recorded under `outputs/study/` for the model steps add
   up to about 13 hours (gradient boosting 2.1 h, published WindFM 2.0 h, the
   fine-tuned WindFM 6.9 h with its sampler check, the small transformer

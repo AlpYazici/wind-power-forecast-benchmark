@@ -70,6 +70,8 @@ PARTS = [
                                   ("scores_*_recalibrated.json", "inputs_md5")]),
     ("posthoc", "the predictions of the post hoc models retrained on the server",
      [("supplementary/server/scores_*.json", "inputs_md5")]),
+    ("posthoc2", "the predictions of the second round of post hoc models, retrained or sampled on the server",
+     [("supplementary/server2/scores_*.json", "inputs_md5"), ("supplementary/server2/shortcut.json", "inputs_md5")]),
 ]
 
 

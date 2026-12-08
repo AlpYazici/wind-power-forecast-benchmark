@@ -1294,6 +1294,16 @@ plan or in the commands above was changed.
 rule asks for 41), so published WindFM was sampled with the cached sampler on
 all 9,762 validation windows.
 
+**Copied and checked.** The records, score files, tables and logs (101
+files), the models (22) and the predictions (258) were copied from the
+server; each file's SHA-256 equals the server's. On the copy, on a laptop
+(Apple silicon, macOS), every score file and `shortcut.json` were computed
+again with the same code from the copied predictions: every input had the
+MD5 its record gives, and of the 269,177 numbers 269,101 are identical and
+the other 76 differ by at most 4.4 × 10⁻¹⁶ (rounding). `make
+supplementary2-tables` run on the copy writes `tables.md` and the results
+below byte for byte as the server wrote them.
+
 ### Results of round 2
 
 <!-- results of round 2: begin (written by scripts/supplementary_r2_tables.py --write) -->

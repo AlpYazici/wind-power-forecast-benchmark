@@ -32,6 +32,7 @@ def test_the_parts_of_the_committed_records():
     assert all("_dense." in p for p in parts["dense"])
     assert all(p.endswith(("/validation.parquet", "/validation.json")) for p in parts["validation"])
     assert all("/predictions/S_srv_" in p for p in parts["posthoc"])
+    assert parts["posthoc2"] and all("/predictions/S_r2_" in p for p in parts["posthoc2"])
 
 
 @pytest.fixture

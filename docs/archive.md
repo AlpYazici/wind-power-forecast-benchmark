@@ -26,6 +26,7 @@ page lists every file). A file belongs to the first part that needs it.
 | Recompute the scores of the daily test sets | `core`, `dense` |
 | Recompute the validation scores and the recalibrated scores | `core`, `validation` (and `dense` for the daily test sets) |
 | Recompute the post hoc server scores of [supplementary.md](supplementary.md) | `core`, `dense`, `posthoc` |
+| Recompute the scores of its second round | `core`, `dense`, `validation`, `posthoc`, `posthoc2` |
 | Predict again with the frozen models, or run the post hoc time-step analysis | `core`, `weather`, `models` |
 
 Not in the archive: the wind-farm files as published (Zenodo; `python
@@ -94,6 +95,7 @@ fine-tuned from them, keep WindFM's MIT notice. The credits are in
 | `dense` | the predictions of the daily test sets | 48 | 2,130,173,653 |
 | `validation` | the predictions of the 2023 validation windows, which the validation scores and the recalibrated scores read | 46 | 3,601,618,632 |
 | `posthoc` | the predictions of the post hoc models retrained on the server | 84 | 2,985,172,117 |
+| `posthoc2` | the predictions of the second round of post hoc models, retrained or sampled on the server | 258 | 13,957,586,404 |
 
 ### Part `core`: 56 files, 234,425,061 bytes
 
@@ -1869,5 +1871,268 @@ fine-tuned from them, keep WindFM's MIT notice. The credits are in
 | `data/study/processed/predictions/S_srv_C1_seed2/test.parquet` | 7,328,441 | `2e241e4aeff645de6dc97716d57e5e1f` |
 | `data/study/processed/predictions/S_srv_C1_seed2/test_dense.json` | 276 | `738faf764b3b577cffab203277e6727b` (not recorded) |
 | `data/study/processed/predictions/S_srv_C1_seed2/test_dense.parquet` | 191,420,804 | `58532c880ff373b8866476d17b1bf100` |
+
+### Part `posthoc2`: 258 files, 13,957,586,404 bytes
+
+| File | Bytes | MD5 |
+|---|---|---|
+| `data/study/processed/predictions/S_r2_A2_issued/confirmation.json` | 279 | `a4d3cdfd22cf274dffed4ea1b505892d` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_issued/confirmation.parquet` | 5,279,101 | `c2af2e089250756da068367eb05e981d` |
+| `data/study/processed/predictions/S_r2_A2_issued/confirmation_dense.json` | 285 | `f3a79d87a1675793a8a0d4f05e28b81f` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_issued/confirmation_dense.parquet` | 133,927,035 | `55b2ddd89eaa397bd909f3db8af43350` |
+| `data/study/processed/predictions/S_r2_A2_mixed/confirmation.json` | 277 | `0cfc42a5e5e6f1294c3f6b04617677a5` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_mixed/confirmation.parquet` | 5,234,445 | `2b7d77048084e8ae16998701d65e565a` |
+| `data/study/processed/predictions/S_r2_A2_mixed/confirmation_dense.json` | 283 | `8e02abbcf3da4f95806f8e08090ae159` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_mixed/confirmation_dense.parquet` | 133,090,868 | `5f3dba0bf026548de1fff4f6229c7504` |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed0/confirmation.json` | 305 | `02a8d3f0d1302567976d06242f617db4` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed0/confirmation.parquet` | 5,253,132 | `3a5102d20438453a64a4b27de0784c31` |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed0/confirmation_dense.json` | 311 | `122a5213b8741496b915467a6017f1f0` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed0/confirmation_dense.parquet` | 130,788,400 | `a1e0304a7149e87ee2f95ad89937264a` |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed0/test.json` | 297 | `59c344b8b2a24a36a1225b63d4bc4cdd` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed0/test.parquet` | 6,846,573 | `94b8971d542faef8d464606c47e50d1d` |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed0/test_dense.json` | 303 | `ca71beec6d6702023ee9ba48e6516462` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed0/test_dense.parquet` | 172,611,427 | `a9426283d48bec6362adcad30b2eb940` |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed0/validation.json` | 303 | `f3f17d0b648e7afa4533e53f1348a6b0` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed0/validation.parquet` | 217,881,175 | `07ccf53b658f7d266cd6cb1593de932e` |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed1/confirmation.json` | 305 | `51a11ff0fa3f9a758cd4b167f03b0f3a` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed1/confirmation.parquet` | 5,251,918 | `84e526aa2f78c8e9385964c18a3096ed` |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed1/confirmation_dense.json` | 311 | `3a8e219daac3b9801f16a3a052b2a632` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed1/confirmation_dense.parquet` | 130,827,942 | `d7c17b99b9d135dc4ff41e0e193ecd98` |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed1/test.json` | 297 | `29212959ea82f65694970e31995b09fb` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed1/test.parquet` | 6,849,405 | `0afaa3e13a3b80e7151b737f47deab66` |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed1/test_dense.json` | 303 | `fa8c2c4c25d1db667008814b5fc1235f` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed1/test_dense.parquet` | 172,806,123 | `97e511d159b7e5d85952afabc1987c92` |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed1/validation.json` | 303 | `6d22c620fe2beecece999e82006bd3a0` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed1/validation.parquet` | 218,272,194 | `a78e02b471a3cb95cd9fc66ca4d4e8e3` |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed2/confirmation.json` | 305 | `0303a63a60d09813567de48a3cb4dded` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed2/confirmation.parquet` | 5,253,625 | `8fb3c63b50d3268ae2c73d0a7668694c` |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed2/confirmation_dense.json` | 311 | `a86cc082fdfe2751aac8e8243988c9a0` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed2/confirmation_dense.parquet` | 130,672,799 | `679437d88eb0f88a9578b284df2170e6` |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed2/test.json` | 297 | `a84ce6f0bbbd64179ef2c89b626f6603` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed2/test.parquet` | 6,852,664 | `5c102d2d6955792f72ed38601a2790d3` |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed2/test_dense.json` | 303 | `b582dbe30fdcace052060e858ecf29de` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed2/test_dense.parquet` | 172,477,224 | `2282e1f49108e61c1f8b8f4915d04aae` |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed2/validation.json` | 303 | `e399289ad85cd155e943ab40fa31021b` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_no_turbine_seed2/validation.parquet` | 217,416,983 | `f2b637609b9ca29d58d6e49a4c91165d` |
+| `data/study/processed/predictions/S_r2_A2_seed0/confirmation.json` | 277 | `c53b5044eae74e17361be80ee8cad2aa` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_seed0/confirmation.parquet` | 5,226,909 | `094398faf29f5b4bb2f9a20cb77f8361` |
+| `data/study/processed/predictions/S_r2_A2_seed0/confirmation_dense.json` | 283 | `5236399cae8013e040e0b443b0156fe4` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_seed0/confirmation_dense.parquet` | 133,154,747 | `1066b3bd48344c504b2c3e2a9ad2cfd4` |
+| `data/study/processed/predictions/S_r2_A2_seed0/test.json` | 269 | `7e60f3ec37ec95c485be12dfaca82383` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_seed0/test.parquet` | 6,806,021 | `b23317bcf85682bd8e00dcda9accfdfb` |
+| `data/study/processed/predictions/S_r2_A2_seed0/test_dense.json` | 275 | `48b68c347fa16b22bf9f9906bf49a368` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_seed0/test_dense.parquet` | 177,842,066 | `c595307ed84f7db196a1c9c3629b8986` |
+| `data/study/processed/predictions/S_r2_A2_seed0/validation.json` | 275 | `26ef24f387e2d9cfeafc56a25ef05b19` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_seed0/validation.parquet` | 203,598,742 | `d1b0b9fbf1de05f4d4bcb7b681f5d82a` |
+| `data/study/processed/predictions/S_r2_A2_seed1/confirmation.json` | 277 | `5b6894c16e899c51070c5393b2d078e0` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_seed1/confirmation.parquet` | 5,231,061 | `18dbea81180d5d472e5f42a68e7f3c8c` |
+| `data/study/processed/predictions/S_r2_A2_seed1/confirmation_dense.json` | 283 | `86d06e4a05bb0057b7a61c9d19b00d54` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_seed1/confirmation_dense.parquet` | 133,233,646 | `76438ec2c8e135ec3a902fa9a0726c56` |
+| `data/study/processed/predictions/S_r2_A2_seed1/test.json` | 269 | `6a0401f7f2ca0fb4d17e500607555e5e` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_seed1/test.parquet` | 6,814,098 | `ebef977833f8808d989c231cae4c5c38` |
+| `data/study/processed/predictions/S_r2_A2_seed1/test_dense.json` | 275 | `59e1f2988cca2264ad14dece18b1ba7f` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_seed1/test_dense.parquet` | 177,910,676 | `ee16c1b629010466c7653cd094e9c122` |
+| `data/study/processed/predictions/S_r2_A2_seed1/validation.json` | 275 | `0902089cab5072a25c1bc0f0a7340eaa` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_seed1/validation.parquet` | 205,513,496 | `06283c26da98336093307ebb3876c4f6` |
+| `data/study/processed/predictions/S_r2_A2_seed2/confirmation.json` | 277 | `d32392dce41d6243bb55d8c52019a0b8` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_seed2/confirmation.parquet` | 5,229,901 | `2c5e0e5d25e67a59adc92675f907248d` |
+| `data/study/processed/predictions/S_r2_A2_seed2/confirmation_dense.json` | 283 | `81767850e492d457acc78ff91bf5da87` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_seed2/confirmation_dense.parquet` | 133,195,452 | `1fd725b5edc2298be2f2536c12e7c9bb` |
+| `data/study/processed/predictions/S_r2_A2_seed2/test.json` | 269 | `f255b3b6c6e28da7776e89ad9053479e` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_seed2/test.parquet` | 6,814,558 | `96cceb15ffe5cfc2bacba342dc12ef76` |
+| `data/study/processed/predictions/S_r2_A2_seed2/test_dense.json` | 275 | `03b4d66207df3d6eb1b597c9fc74f3c9` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_seed2/test_dense.parquet` | 177,990,739 | `3b17cdc6f46aff3aa692ebbc7d77bdee` |
+| `data/study/processed/predictions/S_r2_A2_seed2/validation.json` | 275 | `058750dcf240e13048398720e9dffe52` (not recorded) |
+| `data/study/processed/predictions/S_r2_A2_seed2/validation.parquet` | 202,324,699 | `9622d9519cfb70d1b195b7c733fee268` |
+| `data/study/processed/predictions/S_r2_B2_issued/confirmation.json` | 278 | `9f34691b6e7b688a9a957b341345c1cd` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_issued/confirmation.parquet` | 4,631,401 | `afa1abc90574de29e78a1631d500392a` |
+| `data/study/processed/predictions/S_r2_B2_issued/confirmation_dense.json` | 284 | `b0e0301a76f645afd8b16887551e8f6b` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_issued/confirmation_dense.parquet` | 112,553,300 | `8476abfb76fffcec37171c293b1f687b` |
+| `data/study/processed/predictions/S_r2_B2_mixed/confirmation.json` | 276 | `aa4c2e966b4374b9f93d34f3e8529c6d` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_mixed/confirmation.parquet` | 4,654,021 | `4cf408b1d51ef855043c4ed3a5748a5d` |
+| `data/study/processed/predictions/S_r2_B2_mixed/confirmation_dense.json` | 282 | `23b479bf9f6b1c9d94b80385bc44464b` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_mixed/confirmation_dense.parquet` | 112,253,936 | `1dd5b7e794ff2ac50881623135500d4f` |
+| `data/study/processed/predictions/S_r2_B2_seed0/confirmation.json` | 276 | `5aa920359e2a41d8c3f1231d1e07d73c` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_seed0/confirmation.parquet` | 4,612,091 | `6f6f205d7dc458b61a99d145342dbcf5` |
+| `data/study/processed/predictions/S_r2_B2_seed0/confirmation_dense.json` | 282 | `0d4f61d00117bee6081b68a00ff2b849` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_seed0/confirmation_dense.parquet` | 111,258,640 | `8d9e11d0e1f4fd0c6153bdc95150aa9f` |
+| `data/study/processed/predictions/S_r2_B2_seed0/test.json` | 268 | `481b96447224578e7d8cb29d40098ced` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_seed0/test.parquet` | 6,041,127 | `ff67980b9e4a073174921b9bdca233c7` |
+| `data/study/processed/predictions/S_r2_B2_seed0/test_dense.json` | 274 | `02cf73ed60730f585935901365e342c9` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_seed0/test_dense.parquet` | 150,190,799 | `6a821fe3765801c68075edd226e502c3` |
+| `data/study/processed/predictions/S_r2_B2_seed0/validation.json` | 274 | `d0a2d77d4f42cb53bad6f0f43d70ac86` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_seed0/validation.parquet` | 191,400,257 | `c98b714ac9ee5449b63398d4b77abb1a` |
+| `data/study/processed/predictions/S_r2_B2_seed1/confirmation.json` | 276 | `4687334db6605cad77b368018188878b` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_seed1/confirmation.parquet` | 4,615,014 | `0b8907ab94544e57e3c2f342467bac08` |
+| `data/study/processed/predictions/S_r2_B2_seed1/confirmation_dense.json` | 282 | `4efce9c693863160d49e2d05f38161aa` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_seed1/confirmation_dense.parquet` | 111,331,714 | `4bb89def5f183f07898768f8ee5024a5` |
+| `data/study/processed/predictions/S_r2_B2_seed1/test.json` | 268 | `8b779c464d2482ee9c9ffed13bab4980` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_seed1/test.parquet` | 6,045,430 | `dc8a007bae8e65eb241f354f7506a738` |
+| `data/study/processed/predictions/S_r2_B2_seed1/test_dense.json` | 274 | `22578cb6f879f7beaf7561c6dd05401a` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_seed1/test_dense.parquet` | 150,361,794 | `c65d6e503c0a0c66c0c3016c97c114a3` |
+| `data/study/processed/predictions/S_r2_B2_seed1/validation.json` | 274 | `71443c426f1aeee3dd5a66ea359d2cbe` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_seed1/validation.parquet` | 191,633,016 | `9bfee74f54d20cbc9689f2b984ecd6e8` |
+| `data/study/processed/predictions/S_r2_B2_seed2/confirmation.json` | 276 | `6bc0a90588354e93d37ca4987f11818b` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_seed2/confirmation.parquet` | 4,598,857 | `422ec9a2dbe01985ecdd38e0d2b621d3` |
+| `data/study/processed/predictions/S_r2_B2_seed2/confirmation_dense.json` | 282 | `67453145a171e78e051ca8910bd61038` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_seed2/confirmation_dense.parquet` | 111,027,955 | `2c610f60ab743be5e15981e7aa7c035b` |
+| `data/study/processed/predictions/S_r2_B2_seed2/test.json` | 268 | `0453ffd4d3790444b7f95ff6f56f5b88` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_seed2/test.parquet` | 6,026,252 | `010cfc5f3e833c8f64ac15d9df874cab` |
+| `data/study/processed/predictions/S_r2_B2_seed2/test_dense.json` | 274 | `c3f1aceeb7502d93931c5834c295a795` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_seed2/test_dense.parquet` | 150,148,847 | `a35949df75a6765af51721cbdae53636` |
+| `data/study/processed/predictions/S_r2_B2_seed2/validation.json` | 274 | `0600f152adb27078831c2d264d73a207` (not recorded) |
+| `data/study/processed/predictions/S_r2_B2_seed2/validation.parquet` | 191,181,531 | `bdfda81a9a9f8d8f34e35e73069e4b44` |
+| `data/study/processed/predictions/S_r2_C1_issued/confirmation.json` | 278 | `e2672c3333d21b672baeaa0e3224f9e4` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_issued/confirmation.parquet` | 5,353,350 | `2d8ea5be3b320ff6fe67ab6b6166b822` |
+| `data/study/processed/predictions/S_r2_C1_issued/confirmation_dense.json` | 284 | `4f39c9ba6260aba1ad9c101e0882d8b5` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_issued/confirmation_dense.parquet` | 137,100,705 | `54d827d391932245fce4315caa4bd35a` |
+| `data/study/processed/predictions/S_r2_C1_mixed/confirmation.json` | 276 | `94b3aed65d9d0f15218aab3dec0e3528` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_mixed/confirmation.parquet` | 5,653,530 | `6e4cad305e16be7e676896a39280bece` |
+| `data/study/processed/predictions/S_r2_C1_mixed/confirmation_dense.json` | 282 | `621f80de53abb06154e59a7278d6163e` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_mixed/confirmation_dense.parquet` | 142,665,041 | `6c6aa3dbf8aca13f1ba7106369d2e26c` |
+| `data/study/processed/predictions/S_r2_C1_seed0/confirmation.json` | 276 | `4036b78d0921aee4742affb23e93ee59` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_seed0/confirmation.parquet` | 5,603,977 | `3a6ac01ac3efad674389c09289f5c177` |
+| `data/study/processed/predictions/S_r2_C1_seed0/confirmation_dense.json` | 282 | `2deaccfaa2e57cfd8b485216a157ab6a` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_seed0/confirmation_dense.parquet` | 142,878,291 | `8074df7ef840c3e85952bcf5d838f7b3` |
+| `data/study/processed/predictions/S_r2_C1_seed0/test.json` | 268 | `29a4983981d4d818f83155aa3a3a2004` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_seed0/test.parquet` | 7,257,790 | `b4d23d95fe78306d11a46cdd8a337b5b` |
+| `data/study/processed/predictions/S_r2_C1_seed0/test_dense.json` | 274 | `8ef54ca1724efacde336ab450f27570e` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_seed0/test_dense.parquet` | 189,762,245 | `c55c365ffda27905a0fb531be9414295` |
+| `data/study/processed/predictions/S_r2_C1_seed0/validation.json` | 274 | `59ad9dd7d5122a40641a4b2c5adc2671` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_seed0/validation.parquet` | 237,921,644 | `df60daac47bdbdc389cce2742935894e` |
+| `data/study/processed/predictions/S_r2_C1_seed1/confirmation.json` | 276 | `350912dd01cb263b12f99c4e59bf6396` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_seed1/confirmation.parquet` | 5,616,454 | `3cbfbec322600088a5f385cfe0075f66` |
+| `data/study/processed/predictions/S_r2_C1_seed1/confirmation_dense.json` | 282 | `7e516d5caa18579a5f0e401a594dd77f` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_seed1/confirmation_dense.parquet` | 142,726,253 | `c240459c7c3098bf03ab922ad0083930` |
+| `data/study/processed/predictions/S_r2_C1_seed1/test.json` | 268 | `fc39ce1f922dc73814a5f82849bcd513` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_seed1/test.parquet` | 7,258,728 | `ff0ad4be40e011f254fe325545fd969c` |
+| `data/study/processed/predictions/S_r2_C1_seed1/test_dense.json` | 274 | `7b6240917639ef0150bba3059c3d8f04` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_seed1/test_dense.parquet` | 189,610,504 | `d64b77b79354ff7367b3eba24ac4da46` |
+| `data/study/processed/predictions/S_r2_C1_seed1/validation.json` | 274 | `e685841a9ca960d62e0e319446b312a4` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_seed1/validation.parquet` | 238,332,775 | `39902b14716d9fd0c7e9a934a8edd86b` |
+| `data/study/processed/predictions/S_r2_C1_seed2/confirmation.json` | 276 | `42cfbac93e035b3595f5fc503248c805` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_seed2/confirmation.parquet` | 5,619,009 | `33d796c91fd53748da2890990fa34ce7` |
+| `data/study/processed/predictions/S_r2_C1_seed2/confirmation_dense.json` | 282 | `c7eaf9c7ae4bdacf0d49dff85b7453fb` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_seed2/confirmation_dense.parquet` | 143,183,213 | `0606a10d264531e1d0cbba0b3843d1f1` |
+| `data/study/processed/predictions/S_r2_C1_seed2/test.json` | 268 | `53b75734f5fa36d01357d94c8757ad8b` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_seed2/test.parquet` | 7,278,466 | `b083df17ef9d6de27d19e804b394a64a` |
+| `data/study/processed/predictions/S_r2_C1_seed2/test_dense.json` | 274 | `c5ff27d342c5dfdf22b11317d40f2be0` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_seed2/test_dense.parquet` | 190,193,918 | `7be0abb3999d0f45ed796cec2164cd3f` |
+| `data/study/processed/predictions/S_r2_C1_seed2/validation.json` | 274 | `f06227201ab9cd47ceda9ec3c641378d` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_seed2/validation.parquet` | 238,191,357 | `12b0288f8a8b79ae317c699d6abef21e` |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed0/confirmation.json` | 295 | `26576ec7f526121fa5239e32f9232b32` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed0/confirmation.parquet` | 5,564,787 | `da598bfe92de08464e8944b88614ca94` |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed0/confirmation_dense.json` | 301 | `4b134252c46e991e63d0dcade3ce35d6` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed0/confirmation_dense.parquet` | 142,031,683 | `635398ff13b88ae932a82541e3bcefdf` |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed0/test.json` | 287 | `7fc60ff73a51dcea3035be7fce2f39b4` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed0/test.parquet` | 7,268,238 | `6cfb376ad3802b7a619864a0a39ea090` |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed0/test_dense.json` | 293 | `d6fb9d674cecbe53198a3680041d32ce` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed0/test_dense.parquet` | 189,922,153 | `c95b4216d2d4b19e1d5391018147ca39` |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed0/validation.json` | 293 | `521ea6d5751dfd03db6ec73c4504808c` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed0/validation.parquet` | 238,951,730 | `d4dddb9b36acd2af7d2b2afec514c9b5` |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed1/confirmation.json` | 295 | `54e8851400c398c6a71a313d075a4007` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed1/confirmation.parquet` | 5,617,646 | `e5a7397646f57d375820d9d62eb2a4c5` |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed1/confirmation_dense.json` | 301 | `2ef17614f0b2a5a185896b23391d696c` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed1/confirmation_dense.parquet` | 142,282,360 | `a2917cbaed965f483c8acd650892bd47` |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed1/test.json` | 287 | `d21da5c1ac2b8ae35de53a6fd7b18e47` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed1/test.parquet` | 7,317,173 | `c102dcb0ca6af5990c6d1c2673914574` |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed1/test_dense.json` | 293 | `16801c83c812874b70d12fff9ff1c085` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed1/test_dense.parquet` | 189,991,407 | `3ea7a095fdceb1eae422f4fd23c33fd0` |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed1/validation.json` | 293 | `c8a96eee3487f699dc9f9dee577c261b` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed1/validation.parquet` | 239,696,985 | `55ee1c603754d446b009b54b6c845897` |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed2/confirmation.json` | 295 | `55c9ca1f0b665879657be4d7911f0326` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed2/confirmation.parquet` | 5,561,959 | `a0aa6085d2d1f43d3043412627d5fc0d` |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed2/confirmation_dense.json` | 301 | `c7bbb3a5d8597f74d0baff5e4fa046a7` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed2/confirmation_dense.parquet` | 141,434,976 | `da9264190074dedd6c8d95c7a44bc15e` |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed2/test.json` | 287 | `36a094e81122c6b5436ba0011c2c3513` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed2/test.parquet` | 7,286,415 | `585c993994b3bb5df9e942273fc46a50` |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed2/test_dense.json` | 293 | `27a5fd13ffcad9d4741c911ce29db151` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed2/test_dense.parquet` | 189,686,451 | `ec060c7bab01604ed7102a469d52b843` |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed2/validation.json` | 293 | `2dd252b0516ba0f1563b5b54580c5e72` (not recorded) |
+| `data/study/processed/predictions/S_r2_C1_turbine_seed2/validation.parquet` | 239,104,891 | `59381a81a827028031158aa2c1dcfa7b` |
+| `data/study/processed/predictions/S_r2_T_B2_mae/confirmation.json` | 545 | `17f1621418e3acb527476a8f030d6e34` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_B2_mae/confirmation.parquet` | 4,698,303 | `18ee921c336426e167aaf611dd8f0522` |
+| `data/study/processed/predictions/S_r2_T_B2_mae/test.json` | 537 | `5774143065448b5bd2bdb833ded63559` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_B2_mae/test.parquet` | 6,115,423 | `fc2ceb5448c91c8e9a83816fe863f5ee` |
+| `data/study/processed/predictions/S_r2_T_B2_mae/validation.json` | 543 | `7298b61cb887fd20203b2eadda05dcdc` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_B2_mae/validation.parquet` | 193,102,364 | `f7f2ac45f8196760163fb0da4b928b05` |
+| `data/study/processed/predictions/S_r2_T_B2_mean/confirmation.json` | 546 | `de3a9555bbc002bda69d887bece38c91` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_B2_mean/confirmation.parquet` | 5,084,498 | `e91f8a904d87890f84e2d49c3f6faf2e` |
+| `data/study/processed/predictions/S_r2_T_B2_mean/test.json` | 538 | `ea93031e274bed799f1c9c578188ef98` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_B2_mean/test.parquet` | 6,673,815 | `8e466aebef5e7668caeb8f9d68f5d853` |
+| `data/study/processed/predictions/S_r2_T_B2_mean/validation.json` | 544 | `115c0edad0f77cce1dc1be1f08df27b1` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_B2_mean/validation.parquet` | 211,945,772 | `1c1573af09e39e48edd7fa254604ed0c` |
+| `data/study/processed/predictions/S_r2_T_B2_median/confirmation.json` | 548 | `a2c914b19f65593860ec05e0744cc94e` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_B2_median/confirmation.parquet` | 4,599,575 | `abf07f85e6c603ddc0698856925ebae0` |
+| `data/study/processed/predictions/S_r2_T_B2_median/test.json` | 540 | `e79623869957cd2ebf2158bb380a4c80` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_B2_median/test.parquet` | 6,026,566 | `dfa7dd5285b11ef1213a1ddf4ffe0e12` |
+| `data/study/processed/predictions/S_r2_T_B2_median/validation.json` | 546 | `02b83529a3f978003c7045fa9a8e5002` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_B2_median/validation.parquet` | 191,103,354 | `37b9f5eb593165e57264aab422a014bd` |
+| `data/study/processed/predictions/S_r2_T_B2_rmse/confirmation.json` | 546 | `d3744bcdc54d8cb8f09366a6fd42045c` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_B2_rmse/confirmation.parquet` | 4,819,827 | `ff1022ce9cf53d04c6fbf0db36f543a9` |
+| `data/study/processed/predictions/S_r2_T_B2_rmse/test.json` | 538 | `d74741df94520630bf88ea2a66751283` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_B2_rmse/test.parquet` | 6,298,469 | `9ce18e41a92101a2ffc8dce51046a06a` |
+| `data/study/processed/predictions/S_r2_T_B2_rmse/validation.json` | 544 | `89b8bb5d76f915943523c4f781433763` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_B2_rmse/validation.parquet` | 197,857,914 | `57737401b7ebd05b9c5dc6e2e32c11c0` |
+| `data/study/processed/predictions/S_r2_T_pub_mae/confirmation.json` | 484 | `d9bf72a47f749ee065527d43bcda392f` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_pub_mae/confirmation.parquet` | 5,160,935 | `0f97fbb7215b1910a9c00f4ac3c2889e` |
+| `data/study/processed/predictions/S_r2_T_pub_mae/test.json` | 476 | `8204708b6541ec5c1ea9fdb624428439` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_pub_mae/test.parquet` | 6,798,436 | `8b16c6430338d3d1a52e0d82de2a3d00` |
+| `data/study/processed/predictions/S_r2_T_pub_mae/validation.json` | 482 | `6620910e42059c6b82f319a12b31e21a` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_pub_mae/validation.parquet` | 208,814,857 | `cc2d26e6e9cbccc6cfadad91e19ecd13` |
+| `data/study/processed/predictions/S_r2_T_pub_mean/confirmation.json` | 485 | `57f281079598a5c1493ba5eee337d553` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_pub_mean/confirmation.parquet` | 5,355,059 | `f6a84bad84e5337f8a69f7edeba5b504` |
+| `data/study/processed/predictions/S_r2_T_pub_mean/test.json` | 477 | `1f8d974c7bffdf9426a768e7636a8455` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_pub_mean/test.parquet` | 7,043,118 | `8685531da980c19ac1627478ac266b4b` |
+| `data/study/processed/predictions/S_r2_T_pub_mean/validation.json` | 483 | `f10b5b90bb0c5f51459bb3a4bbe8b801` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_pub_mean/validation.parquet` | 217,311,194 | `e5637354616c7c6d874b1bab1d00f146` |
+| `data/study/processed/predictions/S_r2_T_pub_median/confirmation.json` | 487 | `68ffcb402846284f1fb897371e734fdb` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_pub_median/confirmation.parquet` | 5,198,721 | `3d8ff045f9a2d1fbf63b98a9a126f92c` |
+| `data/study/processed/predictions/S_r2_T_pub_median/test.json` | 479 | `b94381dce233b7a49873d9f2089edaa7` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_pub_median/test.parquet` | 6,837,887 | `fe27b69a8c0c643f334f41244274710b` |
+| `data/study/processed/predictions/S_r2_T_pub_median/validation.json` | 485 | `b82e767d3175af7583d7e2dced7d3609` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_pub_median/validation.parquet` | 209,659,984 | `65b4731c66ffde5f5af801b02005626d` |
+| `data/study/processed/predictions/S_r2_T_pub_rmse/confirmation.json` | 485 | `2aa8fabd73bdb3a1cca94eb5ce0c7417` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_pub_rmse/confirmation.parquet` | 5,158,161 | `c1a164d4bbc705f533abb1bdfe1eaaff` |
+| `data/study/processed/predictions/S_r2_T_pub_rmse/test.json` | 477 | `ba61bd129fc05bdf1a87b1bd5f662c7f` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_pub_rmse/test.parquet` | 6,796,099 | `3ec9b1a3f4910952256c65c8ada75b0d` |
+| `data/study/processed/predictions/S_r2_T_pub_rmse/validation.json` | 483 | `d03aac0b7ba82829e40014c4121395eb` (not recorded) |
+| `data/study/processed/predictions/S_r2_T_pub_rmse/validation.parquet` | 207,927,671 | `2d641ddeab603e6fbb8302ac0b076518` |
+| `data/study/processed/predictions/S_r2_fixed_A2_no_turbine_seed0/validation.json` | 331 | `2fd5a47850a9d794e033142ddac244c0` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_A2_no_turbine_seed0/validation.parquet` | 216,413,858 | `cc8b703efbe25d86d0d96cbfc6748c1f` |
+| `data/study/processed/predictions/S_r2_fixed_A2_no_turbine_seed1/validation.json` | 331 | `55d0a8dffbd4127ccea94a8078347ae7` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_A2_no_turbine_seed1/validation.parquet` | 215,990,115 | `0b9434b6f947796408af681703bc2b72` |
+| `data/study/processed/predictions/S_r2_fixed_A2_no_turbine_seed2/validation.json` | 331 | `dbe269c65bb39abc7bc0520b9e30a192` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_A2_no_turbine_seed2/validation.parquet` | 216,862,178 | `b44bceb471e8d8a58517ff442a473b8d` |
+| `data/study/processed/predictions/S_r2_fixed_A2_seed0/validation.json` | 303 | `c3e7f48c1016a7653f87876315a459a5` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_A2_seed0/validation.parquet` | 211,444,548 | `ca6aff9b33519ad78b97e8f348d0baea` |
+| `data/study/processed/predictions/S_r2_fixed_A2_seed1/validation.json` | 303 | `0733e6c9285ff242a3cdadb49226a097` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_A2_seed1/validation.parquet` | 208,092,010 | `d6e14cf38afc042e34ed05ec464cccd2` |
+| `data/study/processed/predictions/S_r2_fixed_A2_seed2/validation.json` | 303 | `e0601fa97793f483f433c479a39cd728` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_A2_seed2/validation.parquet` | 207,562,096 | `74846caca32939255fdb5441d7aa0bb1` |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed0/confirmation_dense.json` | 310 | `00b196e9be597f877ab356865db14412` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed0/confirmation_dense.parquet` | 111,200,293 | `f92cd6db2fde5e5b8556bede7868c057` |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed0/test_dense.json` | 302 | `36fe80fff43734d15111309ee9a85424` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed0/test_dense.parquet` | 150,244,429 | `06608577f06b0338a15e1d715c47c4a2` |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed0/validation.json` | 302 | `68a5461629bb0b6312850253cffa1e36` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed0/validation.parquet` | 191,143,193 | `addd1251f1961291393f128c9a0700da` |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed1/confirmation_dense.json` | 310 | `42416e5b96f17928b0284cea8eb6a9da` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed1/confirmation_dense.parquet` | 111,270,724 | `6ce37200fe897ac42b2c0b274cceeabc` |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed1/test_dense.json` | 302 | `1c872032c904ac4c45d644347b1cc9fc` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed1/test_dense.parquet` | 150,458,656 | `b460a6be5612fa5338484af9b6806d02` |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed1/validation.json` | 302 | `6bc63ca99f498b2ba03cc43c0c9fd8e6` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed1/validation.parquet` | 191,207,937 | `36905dc2488ec5b88e3b582353d2313d` |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed2/confirmation_dense.json` | 310 | `1e870b9b0f1fb2c2aa24a3ce59775e02` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed2/confirmation_dense.parquet` | 111,095,760 | `c1c630e8ab8e6ba4e460b5b9c8f9f09e` |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed2/test_dense.json` | 302 | `389bd504950b6ff51dba72e5821935ee` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed2/test_dense.parquet` | 150,298,990 | `922331748c65cf632f7d422dd7e7b730` |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed2/validation.json` | 302 | `3a7abce9b8799a632cdcdf24203e2203` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_B2_seed2/validation.parquet` | 191,129,035 | `bff0dbf222ac169d4fcb7d5d87c8d96a` |
+| `data/study/processed/predictions/S_r2_fixed_C1_seed0/validation.json` | 302 | `0eed4edf816e05fb0e54b3f5962861b4` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_C1_seed0/validation.parquet` | 238,573,494 | `429fb0e56ad3786f9d7c02aad1a9c496` |
+| `data/study/processed/predictions/S_r2_fixed_C1_seed1/validation.json` | 302 | `9be6050d74c39aef37974dd2f45a1615` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_C1_seed1/validation.parquet` | 238,625,869 | `e0018d8ca0eda9e5bd99e79e3999a562` |
+| `data/study/processed/predictions/S_r2_fixed_C1_seed2/validation.json` | 302 | `5393c656cac28911af80aafcad56f25d` (not recorded) |
+| `data/study/processed/predictions/S_r2_fixed_C1_seed2/validation.parquet` | 238,570,730 | `091fe44ec30634f9aef23ad980d8e1e4` |
 
 <!-- build_archive: end -->
